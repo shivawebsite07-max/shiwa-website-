@@ -1,0 +1,32 @@
+# Webhook gate for the dev tunnel (Task 2A.4, PRD §10 webhook rule 8, decision 4).
+#
+#   internet → Cloudflare quick tunnel (cloudflared) → this gate → Medusa backend
+#
+# Only /hooks/<name> paths (lowercase letters, digits, dashes) reach the backend. Everything else (the store API, the admin, /app, /health …)
+# gets a plain 404 from here and never touches the backend. Caddy cleans the path before matching, so tricks
+# such as /hooks/../store/products are matched as /store/products and refused.
+{
+	admin off
+	auto_https off
+	persist_config off
+	log {
+		output stdout
+		format json
+		# Webhook bodies and headers can hold signatures and customer details: never log them (rule 10)
+		exclude http.log.access
+	}
+}
+
+:8080 {
+	# Case-sensitive on purpose ("path" would also let /HOOKS/ through)
+	@hooks path_regexp ^/hooks/[a-z0-9-]+$
+	handle @hooks {
+		reverse_proxy medusa:9000 {
+			# Medusa sees the gate as the client; the real caller's address is in X-Forwarded-For
+			header_up X-Forwarded-Host {host}
+		}
+	}
+	handle {
+		respond "Not found" 404
+	}
+}

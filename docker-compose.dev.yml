@@ -18,6 +18,7 @@ x-node-app: &node-app
     - backend_node_modules:/app/apps/backend/node_modules
     - storefront_node_modules:/app/apps/storefront/node_modules
     - shared_node_modules:/app/packages/shared/node_modules
+    - coming_soon_node_modules:/app/apps/coming-soon/node_modules
 
 services:
   postgres:
@@ -78,8 +79,14 @@ services:
     working_dir: /app/apps/backend
     # Dev only: migrations run on every start, then the backend runs with hot reload
     command: ["sh", "-c", "pnpm exec medusa db:migrate && exec pnpm exec medusa develop"]
+    # Your own settings (email, Sentry, Telegram, test payment keys) come from the root .env. The values under
+    # "environment" below win over .env. The backend refuses to start if .env holds a live payment key.
+    env_file:
+      - path: .env
+        required: false
     environment:
       NODE_ENV: development
+      APP_ENV: development
       DATABASE_URL: postgres://${POSTGRES_USER:-medusa}:${POSTGRES_PASSWORD:-devpassword}@postgres:5432/${POSTGRES_DB:-medusa}?sslmode=disable
       REDIS_URL: redis://redis:6379
       STORE_CORS: http://localhost:8000
@@ -90,6 +97,9 @@ services:
       MEDUSA_BACKEND_URL: http://localhost:9000
       MEDUSA_WORKER_MODE: shared
       FILE_STORAGE: local
+      # Email goes to Mailpit unless .env names another server (Gmail: infra/email/README.md)
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
       CHOKIDAR_USEPOLLING: ${DEV_POLLING:-false}
       # Admin hot reload: a fixed websocket port that is published below (read by @medusajs/admin-bundler 2.25.1)
       HMR_PORT: "5173"
@@ -100,6 +110,7 @@ services:
       - backend_node_modules:/app/apps/backend/node_modules
       - storefront_node_modules:/app/apps/storefront/node_modules
       - shared_node_modules:/app/packages/shared/node_modules
+      - coming_soon_node_modules:/app/apps/coming-soon/node_modules
       - medusa_build:/app/apps/backend/.medusa
       - uploads:/app/apps/backend/static
     ports:
@@ -139,6 +150,7 @@ services:
       - backend_node_modules:/app/apps/backend/node_modules
       - storefront_node_modules:/app/apps/storefront/node_modules
       - shared_node_modules:/app/packages/shared/node_modules
+      - coming_soon_node_modules:/app/apps/coming-soon/node_modules
       - storefront_build:/app/apps/storefront/.next
     ports:
       - "127.0.0.1:8000:8000"
@@ -154,6 +166,35 @@ services:
     mem_limit: 1536m
     restart: unless-stopped
 
+  # ---- Webhook tunnel (Task 2A.4). Optional: only with `pnpm tunnel:up` (profile "tunnel"). ----
+  # Lets Razorpay (test mode), Shiprocket and Meta reach /hooks/* on this computer. Nothing else is reachable.
+  hooks-gate:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    profiles: ["tunnel"]
+    user: "1000:1000"
+    command: ["caddy", "run", "--config", "/etc/caddy/Caddyfile", "--adapter", "caddyfile"]
+    volumes:
+      - ./infra/tunnel/Caddyfile:/etc/caddy/Caddyfile:ro
+    ports:
+      - "127.0.0.1:9080:8080" # to test the gate locally: curl http://localhost:9080/hooks/ping
+    depends_on:
+      medusa:
+        condition: service_healthy
+    mem_limit: 64m
+    restart: unless-stopped
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.2@sha256:1984c699f48667554b8249e4f4953bf3d217ec20a9f6974a3770fb79712087e4
+    profiles: ["tunnel"]
+    # A free "quick tunnel": no Cloudflare account or domain needed, and no secret to keep. Its address
+    # (https://<random words>.trycloudflare.com) changes every time it starts; `pnpm tunnel:up` prints it.
+    # When the domain is connected (last step), this becomes a named tunnel on dev-api.<domain>.
+    command: ["tunnel", "--no-autoupdate", "--url", "http://hooks-gate:8080"]
+    depends_on:
+      - hooks-gate
+    mem_limit: 128m
+    restart: "no"
+
 volumes:
   pgdata:
   redisdata:
@@ -161,6 +202,7 @@ volumes:
   backend_node_modules:
   storefront_node_modules:
   shared_node_modules:
+  coming_soon_node_modules:
   medusa_build:
   storefront_build:
   uploads:

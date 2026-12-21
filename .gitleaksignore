@@ -1,0 +1,6 @@
+# Reviewed false alarms from the secret scan (gitleaks). One fingerprint per line: commit:file:rule:line.
+# Add a line only after checking the value is fake, and say why. Real secrets are never "ignored": rotate them.
+#
+# 22 Dec 2026 · fake key "rzp_live_VERYSECRET42" in a test that proves the live-key guard never prints a key
+# (Phase 2A). The test now builds its fake value from parts, so later commits don't trigger the rule.
+604c98515f8eea6e1ab7c76e434cf159b2eb8a06:apps/backend/src/lib/__tests__/live-key-guard.test.ts:generic-api-key:77

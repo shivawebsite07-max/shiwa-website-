@@ -55,6 +55,21 @@ Things that need care while everything runs on your computer:
 - **GitHub stays on the owner's personal account** (`shivawebsite07-max`). There is no organisation. This replaces "GitHub organisation" in step 0-c and decision 3.
 - **The open questions (Part 4, Q6, Q7, Q9–Q14) are asked only when the phase that needs them starts**, not earlier.
 
+### 6 · Owner choices at the start of Phase 2A (21 Dec 2026)
+- **No domain until the end.** The store is built and tested locally; connecting the domain (nameservers to
+  Cloudflare) is the last step before launch, or earlier only if a KYC reviewer insists. Until then: the
+  coming-soon site runs on `*.pages.dev`, and webhooks use a Cloudflare quick tunnel. Steps:
+  `infra/cloudflare/README-2A.md` part 10.
+- **Email: Google (Gmail) SMTP, free** (`infra/email/README.md`). Replaces "email domain verified" in Phase 2A.
+  Before launch, move to a sending address on the domain (SPF, DKIM, DMARC). Gmail sends about 500 emails a day.
+- **OTP:** the owner also mentioned email for OTP. Decision 24 (WhatsApp OTP only) stays until the owner
+  decides otherwise; **to settle at the start of Phase 4** (see Part 4, Q15).
+- **Uptime monitor: UptimeRobot free plan** (50 monitors, 5-minute checks). The owner reads its terms once
+  for business use; Better Stack free is the fallback.
+- **Q6, Q7, Q11: dummy values for now.** `content/site.json` marks them `[DUMMY]`; the coming-soon site's live
+  build refuses to publish them.
+- **Policy drafts reached the lawyer**; publish them with the LAWYER/owner notes removed (the build does this).
+
 ---
 
 ## Part 1 · The 24 decisions
@@ -175,15 +190,16 @@ The draft answers were agreed on 21 Dec 2026. The blanks (Q6, Q7, Q9, Q10) still
 | Q3 | Does store credit expire? | No expiry | Phase 7 |
 | Q4 | How is shipping, the COD fee and gift wrap taxed (HSN/SAC and rate)? | Same rate as the jewellery (3%) until the CA says otherwise | Phase 5 (CA) |
 | Q5 | Invoice number format | `SJ/26-27/000001` (16 characters max) | Phase 8 (CA) |
-| Q6 | GSTIN, legal business name and entity type | ________ | Phase 2A (policy pages, payment KYC) |
-| Q7 | Grievance officer: name, email, phone | ________ | Phase 2A (policy pages) |
+| Q6 | GSTIN, legal business name and entity type | ________ (dummy for now, owner 21 Dec 2026) | Phase 2A (policy pages, payment KYC) |
+| Q7 | Grievance officer: name, email, phone | ________ (dummy for now) | Phase 2A (policy pages) |
 | Q8 | How long to keep abandoned guest carts and their phone numbers | 90 days, then anonymise | Phase 8 |
 | Q9 | Are any current pieces real 925 silver? (decision 23) | ________ | Phase 3 |
 | Q10 | Which staff need admin logins at launch, and with which role (owner / staff)? | Owner (me) as owner; backup person as staff: ________ | Phase 11 |
-| Q11 | Support hours (shown on policy pages, contact page and messages) | ________ | Phase 2A (policy pages) |
+| Q11 | Support hours (shown on policy pages, contact page and messages) | ________ (dummy for now) | Phase 2A (policy pages) |
 | Q12 | Date for the independent security review (conflict C2) | ________ | Book during Phase 12; review in Phase 14 |
 | Q13 | CA confirms GSTIN, HSN 7117 at 3%, and the tax on shipping / COD fee / gift wrap (Q4) | ________ | Phase 5 (tax code), final before Phase 8 |
 | Q14 | Partner signature on this file | ________ | Before launch (Phase 15) |
+| Q15 | OTP by email as well as WhatsApp? (owner mentioned Gmail for "email and otp"; decision 24 says WhatsApp only) | ________ | Start of Phase 4 |
 
 **Owner instruction (21 Dec 2026):** ask these only when the phase in "Needed by" actually needs them, not before.
 

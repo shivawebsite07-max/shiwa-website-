@@ -11,7 +11,7 @@ RUN mkdir -p \
       /app/node_modules \
       /app/apps/backend/node_modules /app/apps/backend/.medusa /app/apps/backend/static \
       /app/apps/storefront/node_modules /app/apps/storefront/.next \
-      /app/packages/shared/node_modules \
+      /app/packages/shared/node_modules /app/apps/coming-soon/node_modules \
   && chown -R node:node /app
 
 USER node

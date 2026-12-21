@@ -1,0 +1,23 @@
+{
+  "name": "@shiva/coming-soon",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Static coming-soon site with the policy pages, for payment-gateway and Meta KYC (Task 2A.2). Hosted on Cloudflare Pages.",
+  "type": "module",
+  "scripts": {
+    "build": "node src/build.ts",
+    "build:live": "SITE_MODE=live node src/build.ts",
+    "preview": "node src/build.ts && node src/serve.ts",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint src",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "marked": "18.4.2"
+  },
+  "devDependencies": {
+    "@types/node": "20.19.43",
+    "typescript": "6.0.3",
+    "vitest": "5.1.2"
+  }
+}

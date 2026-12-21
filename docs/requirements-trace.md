@@ -3,7 +3,7 @@
 Every requirement ID in PRD sections 14 and 17 (GL-01 … AD-23, 137 IDs) and every test T01–T42 from PRD section 22.
 The PRD is the source of truth; the text copies are in `docs/prd/`. Update this file at the end of every task.
 
-Last updated: 21 Dec 2026 (Phase 1, Task 1.5).
+Last updated: 21 Dec 2026 (Phase 2A, Tasks 2A.1–2A.5).
 
 ## How to read this file
 
@@ -24,7 +24,7 @@ Last updated: 21 Dec 2026 (Phase 1, Task 1.5).
 | GL-02 | Announcement bar editable from admin, for example "Free shipping above ₹999 · COD available". (§14.1) | Must | P1 | 13 | todo | | |
 | GL-03 | Navigation: mega menu on desktop; slide-in drawer on mobile with categories, occasions, styles, Track order … (§14.1) | Must | P1 | 13 | todo | | |
 | GL-04 | Floating WhatsApp button. (§14.1) | Must | P1 | 13 | todo | | |
-| GL-05 | Footer: about, policies, contact, store address with map link, hours, social links, payment icons, GSTIN and … (§14.1) | Must | P1 | 13 | todo | | |
+| GL-05 | Footer: about, policies, contact, store address with map link, hours, social links, payment icons, GSTIN and … (§14.1) | Must | P1 | 13 | in progress (coming-soon site footer done; storefront in Phase 13) | `apps/coming-soon/src/render.ts` (footer), `content/site.json` | `apps/coming-soon/src/__tests__/build.test.ts` |
 | GL-06 | Small, non-blocking cookie and consent notice. (§14.1) | Must | P1 | 4 (API), 13 | todo | | |
 | GL-07 | Everything works on screens from 320 px wide (small Android phones) up to 1920 px desktops. (§14.1) | Must | P1 | 13 | todo | | |
 | GL-08 | "Recently viewed" products strip. (§14.1) | Should | P1 | 13 | todo | | |
@@ -129,7 +129,7 @@ Last updated: 21 Dec 2026 (Phase 1, Task 1.5).
 | CP-01 | About us: story, family, years in business, real store photos. (§14.13) | Must | P1 | 13 | todo | | |
 | CP-02 | Contact: form, WhatsApp, phone, email, store address with Google Map, hours. (§14.13) | Must | P1 | 13 | content ready (Phase 0) | `content/policies/contact.md` | see Phase 0 table |
 | CP-03 | FAQs: shipping, COD, what "gram gold", "micro-polish" and "anti-tarnish" mean, plating care, sizes, exchange. (§14.13) | Must | P1 | 13 | todo | | |
-| CP-04 | All policy pages from section 21, plus grievance officer details. (§14.13) | Must | P1 | 13 | content ready (Phase 0) | `content/policies/*.md` | see Phase 0 table |
+| CP-04 | All policy pages from section 21, plus grievance officer details. (§14.13) | Must | P1 | 13 | in progress (published on the coming-soon site, Phase 2A; storefront pages in Phase 13) | `content/policies/*.md`, `apps/coming-soon/` | `apps/coming-soon/src/__tests__/{markdown,build}.test.ts` |
 | CP-05 | Watch & Shop page: all product videos, filterable by category, each linked to its product. (§14.13) | Must | P1 | 13 | todo | | |
 | CP-06 | Size guides: bangle, ring, necklace length (Appendix D). (§14.13) | Must | P1 | 13 | content ready (Phase 0) | `size_options` rules in checker | see Phase 0 table |
 | CP-07 | Jewellery care guide. (§14.13) | Should | P1 | 13 | todo | | |
@@ -145,7 +145,7 @@ Last updated: 21 Dec 2026 (Phase 1, Task 1.5).
 | AD-09 | Store content: a simple page with fixed slots for hero slides, announcement bar, home-section order and menu … (§17) | Must | P1 | 11 | todo | | |
 | AD-10 | Reports: daily and weekly sales; orders by status; prepaid vs COD; RTO %; top products and categories; low … (§17) | Must | P1 | 11 | todo | | |
 | AD-11 | Staff roles and two-factor login. (§17) | Must | P1 | 11 | todo | | |
-| AD-12 | On the phone: admin and staff screens work in a phone browser. (§17) | Must | P1 | 10 (alerts), 11 | todo | | |
+| AD-12 | On the phone: admin and staff screens work in a phone browser. (§17) | Must | P1 | 10 (alerts), 11 | in progress (Telegram alert client, Phase 2A; the alert events come in Phase 10) | `apps/backend/src/lib/telegram.ts` | `apps/backend/src/lib/__tests__/telegram.test.ts` |
 | AD-13 | Settings: shipping zones and rates, COD rules, tax, payment methods, email and WhatsApp templates. (§17) | Must | P1 | 5 | todo | | |
 | AD-15 | Audit log: every admin action, recording who, what, the old and new values, the time and the IP address. (§17) | Must | P1 | 11 | todo | | |
 | AD-16 | Refund approvals: request, then approve, with the two-person rule and the limit from section 11. (§17) | Must | P1 | 7, 11 (screens) | todo | | |
@@ -250,3 +250,20 @@ Phase 1 builds no PRD requirement ID. It builds the base that every later ID sta
 | Test foundation: Vitest, Medusa integration runner, concurrency helper, msw, Playwright; ADR 0004 | 1.4 | `apps/backend/vitest.config.mts`, `jest.config.js`, `tests/helpers/`, `apps/storefront/playwright.config.ts` | `tests/helpers/concurrency.test.ts`, `tests/concurrency-demo.int.test.ts`, `tests/helpers/msw.test.ts`, `e2e/smoke.spec.ts` | done + tested |
 | Money: paise, ₹ format, GST from inclusive prices, Medusa converters; ADR 0003 (CLAUDE.md rule 1) | 1.4 | `apps/backend/src/lib/money.ts` | `apps/backend/src/lib/__tests__/money.test.ts` (100% coverage, enforced) | done + tested |
 | CI, dependency audit gate, secret scan, Dependabot, PR template, CODEOWNERS, branch protection guide | 1.5 | `.github/`, `scripts/audit-check.mjs`, `audit-allowlist.json`, `docs/github-setup.md` | `scripts/audit-check.test.mjs`; `scripts/check-pins.test.mjs` (CI, Docker and `.nvmrc` versions agree); actionlint; CI green on pull request #1 | done + tested (branch protection deferred by owner) |
+
+## Phase 2A · Cloudflare, coming-soon site, email, tunnel, monitoring
+
+Builds parts of GL-05, CP-04 and AD-12 (rows above) and the base for PRD §9, §12, §19 and §20. Set-up guide for
+the owner: `infra/cloudflare/README-2A.md`. Decisions: `docs/decisions.md` Part 0 item 6, ADR 0006.
+
+| Item | Task | Files | Proof | Status |
+|---|---|---|---|---|
+| Cloudflare account, R2 buckets and least-permission keys, Turnstile, free limits, Pages, domain last | 2A.1 | `infra/cloudflare/README-2A.md` | owner follows the guide (no code) | guide done; owner steps open |
+| Coming-soon site from `content/` (footer, policies, grievance, `_headers`, robots, sitemap); live build refuses `[DUMMY]` | 2A.2 | `apps/coming-soon/`, `content/site.json` | 72 tests in `apps/coming-soon/src/__tests__/`; Pages build command tested from a clean copy; screenshots `docs/evidence/task-2a.2/` | done + tested (goes live after Q6, Q7, Q11) |
+| Email through SMTP: Mailpit locally, Gmail when configured; `pnpm email:test` | 2A.3 | `apps/backend/src/lib/email.ts`, `src/scripts/send-test-email.ts`, `infra/email/README.md` | `email.test.ts` (22), `email.int.test.ts` (real Mailpit) | done + tested |
+| Live-key guard and `APP_ENV` | 2A.4 | `apps/backend/src/lib/live-key-guard.ts`, `medusa-config.ts` | `live-key-guard.test.ts` (18); manual: `rzp_live_` key stops `db:migrate` | done + tested |
+| Webhook tunnel: quick tunnel + Caddy `/hooks/*`-only gate, `pnpm tunnel:*`, `/hooks/ping` | 2A.4 | `infra/tunnel/Caddyfile`, `docker-compose.dev.yml` (profile `tunnel`), `scripts/dev.mjs`, `scripts/tunnel-lib.mjs`, `src/api/hooks/ping/route.ts` | `scripts/tunnel-lib.test.mjs`; gate probe of 11 paths on every start; `health-and-hooks.spec.ts` | done + tested (public URL not reachable from the build sandbox; owner checks on their computer) |
+| Health: `/health` (Medusa), `/health/ready` (DB, Redis, migrations), storefront `/api/health` | 2A.5 | `src/lib/health.ts`, `src/api/health/ready/route.ts`, `apps/storefront/src/app/api/health/route.ts` | `health.test.ts`, `health-and-hooks.spec.ts` (503 then 200), `e2e/smoke.spec.ts` | done + tested |
+| Sentry on backend and storefront, PII scrubbing, release = git SHA, off in dev | 2A.5 | `apps/backend/instrumentation.ts`, `src/lib/sentry.ts`, `src/api/middlewares.ts`, `packages/shared/src/{scrub,sentry-config}.ts`, `apps/storefront/src/instrumentation*.ts` | `sentry.test.ts`, `packages/shared` scrub (54) + sentry-config tests, 100% shared coverage | done + tested (owner creates the Sentry projects) |
+| Telegram owner alerts with levels and rate limit; `pnpm alert:test` | 2A.5 | `src/lib/telegram.ts`, `src/scripts/send-test-alert.ts` | `telegram.test.ts` (11, 100% coverage) | done + tested (owner creates the bot) |
+| UptimeRobot monitors | 2A.5 | `infra/cloudflare/README-2A.md` part 8 | owner sets up; server monitors after Phase 2B | guide done |

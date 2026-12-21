@@ -12,3 +12,5 @@ export const STORE_COUNTRY = "in" as const
 /** Display time zone (CLAUDE.md rule 12). Store UTC, show IST. */
 export const DISPLAY_TIME_ZONE = "Asia/Kolkata" as const
 export { DEFAULT_BACKEND_URL, resolveBackendUrl } from "./backend-url"
+export { FILTERED, isSensitiveKey, scrubSentryEvent, scrubText, scrubValue } from "./scrub"
+export { SENTRY_DATA_COLLECTION, sentryBaseOptions, type SentrySettings } from "./sentry-config"

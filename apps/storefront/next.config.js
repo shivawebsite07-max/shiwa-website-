@@ -19,6 +19,12 @@ const nextConfig = {
   // Our workspace package ships TypeScript source; Next.js compiles it
   transpilePackages: ["@shiva/shared"],
   reactStrictMode: true,
+  // Next.js 16.5 writes its own AGENTS.md / CLAUDE.md into this folder on every `next dev` start. Our rules
+  // for AI assistants live in the repo's CLAUDE.md, so keep Next.js from adding or changing files here.
+  agentRules: false,
+  experimental: {
+    agentUpgrade: false,
+  },
   async headers() {
     return [
       {

@@ -8,10 +8,13 @@ import {
   workerMode,
   secretEnv,
 } from "./src/lib/env"
+import { assertNoLiveKeys } from "./src/lib/live-key-guard"
 
 loadEnv(process.env.NODE_ENV || "development", process.cwd())
 
 const env = process.env
+// Refuses to start a development or staging backend that has live payment keys (Task 2A.4, rule 11).
+assertNoLiveKeys(env)
 const redisUrl = requireEnv(env, "REDIS_URL")
 const files = fileStorage(env)
 const mode = workerMode(env)

@@ -1,12 +1,22 @@
 #!/usr/bin/env node
 // Local development commands (Task 1.3). Run through pnpm: `pnpm dev:up`, `pnpm dev:down`, `pnpm dev:reset`,
-// `pnpm db:migrate`, `pnpm db:seed`, `pnpm logs [service]`. Node only, so it works the same on Windows, macOS
+// `pnpm db:migrate`, `pnpm db:seed`, `pnpm logs [service]`, `pnpm email:test <address>`. Node only, so it works the same on Windows, macOS
 // and Linux. Talks to Docker through `docker compose -f docker-compose.dev.yml`.
 import { spawnSync } from "node:child_process"
+import { request as httpRequest } from "node:http"
+import { request as httpsRequest } from "node:https"
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { createInterface } from "node:readline/promises"
 import { fileURLToPath } from "node:url"
+
+import {
+  findTunnelError,
+  findTunnelUrl,
+  GATE_EXPECTATIONS,
+  gateProblems,
+  webhookInstructions,
+} from "./tunnel-lib.mjs"
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..")
 const COMPOSE_FILE = join(ROOT, "docker-compose.dev.yml")
@@ -190,13 +200,133 @@ async function seed() {
   }
 }
 
+/** Sends one test email with the settings in .env (Task 2A.3): `pnpm email:test you@example.com` */
+function emailTest() {
+  checkDocker()
+  const to = process.argv[3]
+  if (!to || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to))
+    fail("Give the address to send to, e.g. pnpm email:test you@example.com")
+  medusa(["exec", "./src/scripts/send-test-email.ts", to])
+}
+
+function alertTest() {
+  checkDocker()
+  medusa(["exec", "./src/scripts/send-test-alert.ts"])
+}
+
+// ---- Webhook tunnel (Task 2A.4): `pnpm tunnel:up`, `pnpm tunnel:down`, `pnpm tunnel:check` ----
+
+const TUNNEL = ["--profile", "tunnel"]
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+
+/** One GET with the path sent exactly as written (no clean-up), so path tricks really reach the gate. */
+function rawGet(baseUrl, path) {
+  const url = new URL(baseUrl)
+  const request = url.protocol === "https:" ? httpsRequest : httpRequest
+  return new Promise((resolve) => {
+    const req = request(
+      { host: url.hostname, port: url.port || undefined, path, method: "GET", timeout: 15_000 },
+      (res) => {
+        res.resume()
+        res.on("end", () => resolve(res.statusCode ?? 0))
+      },
+    )
+    req.on("timeout", () => req.destroy(new Error("timeout")))
+    req.on("error", () => resolve(0))
+    req.end()
+  })
+}
+
+async function checkGate(baseUrl) {
+  const results = []
+  for (const { path } of GATE_EXPECTATIONS) results.push({ path, status: await rawGet(baseUrl, path) })
+  const problems = gateProblems(results)
+  for (const { path, status } of results) console.log(`  ${status}  ${path}`)
+  return problems
+}
+
+function cloudflaredLog() {
+  const result = compose([...TUNNEL, "logs", "--no-color", "cloudflared"], {
+    capture: true,
+    allowFail: true,
+  })
+  return `${result.stdout ?? ""}${result.stderr ?? ""}`
+}
+
+function tunnelUrl() {
+  return findTunnelUrl(cloudflaredLog())
+}
+
+async function tunnelUp() {
+  checkDocker()
+  const env = ensureEnvFile()
+  if ((env.APP_ENV ?? "development") !== "development")
+    fail("The tunnel is for development only (APP_ENV=development in .env).")
+  console.log("Starting the webhook gate and the Cloudflare quick tunnel…")
+  // Recreate cloudflared so each start gets a fresh address and old logs don't confuse the search
+  compose([...TUNNEL, "up", "-d", "--wait", "hooks-gate"])
+  compose([...TUNNEL, "up", "-d", "--force-recreate", "cloudflared"])
+  let url = null
+  let error = null
+  for (let i = 0; i < 60 && !url && !error; i++) {
+    await sleep(1000)
+    const log = cloudflaredLog()
+    url = findTunnelUrl(log)
+    error = findTunnelError(log)
+  }
+  if (!url) {
+    compose([...TUNNEL, "stop", "cloudflared"])
+    fail(
+      error
+        ? `Cloudflare did not give a tunnel address:\n  ${error}\nCheck the internet connection and try again in a minute.`
+        : "No tunnel address after 60 seconds. See `pnpm logs cloudflared`.",
+    )
+  }
+  console.log("\nChecking the local gate (only /hooks/* may pass):")
+  const problems = await checkGate("http://127.0.0.1:9080")
+  if (problems.length > 0) {
+    compose([...TUNNEL, "stop", "cloudflared"])
+    fail(`The gate let something through, so the tunnel was stopped:\n  ${problems.join("\n  ")}`)
+  }
+  console.log(`\n✔ Tunnel is up.\n\n${webhookInstructions(url)}`)
+}
+
+function tunnelDown() {
+  checkDocker()
+  compose([...TUNNEL, "rm", "--stop", "--force", "cloudflared", "hooks-gate"])
+  console.log("Tunnel stopped. Nothing on this computer is reachable from the internet now.")
+}
+
+async function tunnelCheck() {
+  checkDocker()
+  const targets = [["local gate", "http://127.0.0.1:9080"]]
+  const url = tunnelUrl()
+  if (url) targets.push(["public tunnel", url])
+  let failed = false
+  for (const [name, base] of targets) {
+    console.log(`\n${name} (${base}):`)
+    const problems = await checkGate(base)
+    if (problems.length > 0) {
+      failed = true
+      console.error(`✖ ${problems.join("\n✖ ")}`)
+    }
+  }
+  if (failed) fail("The tunnel check failed. Run `pnpm tunnel:down` and look at infra/tunnel/README.md.")
+  console.log("\n✔ Only /hooks/* is reachable.")
+}
+
 function logs() {
   checkDocker()
   const services = process.argv.slice(3).filter((arg) => !arg.startsWith("-"))
   compose(["logs", "-f", "--tail", "100", ...services])
 }
 
-const commands = { up, down, reset, migrate, seed, logs }
+const commands = { up, down, reset, migrate, seed, logs, "email-test": emailTest,
+  "alert-test": alertTest,
+  "tunnel-up": tunnelUp,
+  "tunnel-down": tunnelDown,
+  "tunnel-check": tunnelCheck,
+}
 const name = process.argv[2]
 const command = commands[name]
 if (!command)

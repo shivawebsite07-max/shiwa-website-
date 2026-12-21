@@ -9,3 +9,14 @@ for (const path of ["/", "/in"]) {
     await expect(page.getByRole("link", { name: /shiva jewel/i }).first()).toBeVisible()
   })
 }
+
+// Task 2A.5: UptimeRobot and Docker watch this address
+test("/api/health answers ok and refuses parameters", async ({ request }) => {
+  const ok = await request.get("/api/health")
+  expect(ok.status()).toBe(200)
+  expect(ok.headers()["cache-control"]).toBe("no-store")
+  expect(await ok.json()).toMatchObject({ status: "ok", service: "shiva-jewel-storefront" })
+
+  const refused = await request.get("/api/health?debug=1")
+  expect(refused.status()).toBe(400)
+})
