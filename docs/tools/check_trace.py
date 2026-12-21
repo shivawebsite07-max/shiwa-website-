@@ -102,7 +102,9 @@ def check(prd_dir: Path, trace_file: Path) -> list[str]:
                 problems.append(f"{rid}: row has {len(cells)} columns, expected 8")
                 continue
             status = cells[STATUS_COLUMN]
-            if not status.startswith(ALLOWED_STATUS):
+            # Exact value, optionally followed by a note in brackets: "content ready (Phase 0)".
+            base = status.split(" (", 1)[0].strip()
+            if base not in ALLOWED_STATUS:
                 problems.append(f"{rid}: unknown status '{status}'")
     return problems
 

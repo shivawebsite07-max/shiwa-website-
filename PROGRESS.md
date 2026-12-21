@@ -19,7 +19,9 @@ Phase 1 milestone (gate):
   except repeated table headers, callout-title capitals and page footers.
 - `docs/requirements-trace.md`: one row for each of the 137 requirement IDs (§14, §17) and T01–T42, with priority,
   PRD phase and build phase (from Prompt Book appendices D1/D2). The Phase 0 table is kept below them.
-- `docs/tools/check_trace.py` (+15 tests): fails if the trace misses or duplicates an ID or a test, or has an unknown status.
+- `docs/tools/check_trace.py` (+17 tests): fails if the trace misses or duplicates an ID or a test, or has an unknown status.
+- Task closer review (21 Dec 2026): fixed the status check, which accepted any word starting with an allowed status
+  (for example "todone"); added tests for that and for an empty status. Secret-pattern scan of all 170 tracked files: 0 hits.
 - `docs/adr/0000-template.md`, `docs/adr/0002-stack-and-versions.md` (placeholder for Task 1.2), ADR index.
 - Root files: `.gitignore` (Node, Next, env files, coverage, Playwright reports), `.editorconfig`, `.nvmrc` (22),
   `README.md`, `LICENSE` ("Proprietary - owned by Shiva Jewel").
@@ -59,6 +61,8 @@ Phase 1 milestone (gate):
    `pnpm check`, Redis modules, R2/local file provider, idempotent seed (India region, INR, tax-inclusive, "Website"
    channel, "Najafgarh store" location). Fill in ADR 0002.
 2. **Task 1.3** · Docker Compose dev environment and `pnpm dev:up` / `dev:down` / `dev:reset` / `db:*` / `logs`.
+   Note: `.gitignore` ignores every `*.sql` file (to keep database dumps out of the public repo), so the Postgres
+   init script needs a narrow exception for its exact path, or must be a shell script. Create `.env.example` here.
 3. **Task 1.4** · Test harness: Vitest, Medusa integration tests on real Postgres/Redis, concurrency helper,
    HTTP mocks, Playwright smoke test, `money.ts` with ADR 0003.
 4. **Task 1.5** · CI on GitHub Actions (check, tests, audit, secret scan, builds; E2E on main/labelled PRs),

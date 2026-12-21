@@ -87,6 +87,14 @@ class CheckTraceTest(unittest.TestCase):
         self.write(req_row("GL-01", status="finished") + req_row("GL-02") + req_row("AD-01"))
         self.assertIn("GL-01: unknown status 'finished'", self.run_check())
 
+    def test_status_prefix_is_not_enough(self):
+        self.write(req_row("GL-01", status="todone") + req_row("GL-02") + req_row("AD-01"))
+        self.assertIn("GL-01: unknown status 'todone'", self.run_check())
+
+    def test_empty_status(self):
+        self.write(req_row("GL-01", status="") + req_row("GL-02") + req_row("AD-01"))
+        self.assertIn("GL-01: unknown status ''", self.run_check())
+
     def test_status_with_note_is_allowed(self):
         self.write(req_row("GL-01", status="content ready (Phase 0)") + req_row("GL-02") + req_row("AD-01"))
         self.assertEqual(self.run_check(), [])
