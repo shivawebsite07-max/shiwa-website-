@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest"
-import { EnvError, booleanEnv, fileStorage, optionalEnv, requireEnv, workerMode } from "../env"
+import {
+  EnvError,
+  booleanEnv,
+  fileStorage,
+  optionalEnv,
+  requireEnv,
+  secretEnv,
+  workerMode,
+} from "../env"
 
 describe("requireEnv", () => {
   it("returns the trimmed value", () => {
@@ -86,5 +94,43 @@ describe("fileStorage", () => {
   })
   it("refuses an unknown storage kind", () => {
     expect(() => fileStorage({ FILE_STORAGE: "ftp" })).toThrow(EnvError)
+  })
+})
+
+describe("secretEnv (JWT_SECRET, COOKIE_SECRET)", () => {
+  const strong = "4f1c9a7be2d84c06a3f5e1b7c9d2a8e4"
+  it("accepts the fake dev values outside production", () => {
+    expect(secretEnv({ JWT_SECRET: "dev-only-change-me-jwt" }, "JWT_SECRET")).toBe(
+      "dev-only-change-me-jwt",
+    )
+    expect(secretEnv({ JWT_SECRET: "x", NODE_ENV: "development" }, "JWT_SECRET")).toBe("x")
+  })
+  it("accepts a long random secret in production", () => {
+    expect(secretEnv({ JWT_SECRET: strong, NODE_ENV: "production" }, "JWT_SECRET")).toBe(strong)
+  })
+  it.each([
+    "short-but-random-1234",
+    "dev-only-change-me-jwt-padded-to-be-long-enough",
+    "SUPERSECRET-supersecret-supersecret-123",
+    "ci-only-cookie-0000000000000000000000000",
+  ])("refuses a weak secret in production: %s", (value) => {
+    expect(() => secretEnv({ JWT_SECRET: value, NODE_ENV: "production" }, "JWT_SECRET")).toThrow(
+      /too weak for production/,
+    )
+  })
+  it("never puts the secret value in the error", () => {
+    const value = "dev-only-but-very-long-value-1234567890"
+    const error = (() => {
+      try {
+        secretEnv({ JWT_SECRET: value, NODE_ENV: "production" }, "JWT_SECRET")
+      } catch (e) {
+        return String(e)
+      }
+      return ""
+    })()
+    expect(error).not.toContain(value)
+  })
+  it("still requires the setting", () => {
+    expect(() => secretEnv({ NODE_ENV: "production" }, "JWT_SECRET")).toThrow(EnvError)
   })
 })

@@ -9,7 +9,7 @@
  * - Sales channel "Website" (Medusa's "Default Sales Channel" is renamed to it on first run)
  * - Publishable API key "Website storefront", linked to the Website channel (Medusa's
  *   "Default Publishable API Key" is renamed to it on first run)
- * - Region "India" (currency inr, country in, tax-inclusive prices)
+ * - Region "India" (currency inr, country in, tax-inclusive prices, no payment provider until Razorpay)
  * - Tax region "in" with a 3% placeholder rate (decisions Q4/Q13; the real GST provider is Task 5.2)
  * - Stock location "Najafgarh store", linked to the Website channel and the manual fulfilment provider
  *
@@ -54,7 +54,9 @@ export const BASE = {
     country_code: "IN",
   },
   manualFulfillmentProviderId: "manual_manual",
-  systemPaymentProviderId: "pp_system_default",
+  // No payment provider until Razorpay (Phase 2A). Medusa's "pp_system_default" approves payments by itself,
+  // which would let anyone place an unpaid order (CLAUDE.md rule 3), so the seed also removes it.
+  paymentProviderIds: [] as string[],
 } as const
 
 /** IDs of a linked relation returned by query.graph (typed loosely until Medusa generates types). */
@@ -160,7 +162,7 @@ export default async function seedBase({ container }: ExecArgs): Promise<void> {
             countries: [BASE.countryCode],
             is_tax_inclusive: true,
             automatic_taxes: true,
-            payment_providers: [BASE.systemPaymentProviderId],
+            payment_providers: BASE.paymentProviderIds,
             metadata: { ...INDIA_REGION_STORE_POLICIES },
           },
         ],
@@ -177,6 +179,7 @@ export default async function seedBase({ container }: ExecArgs): Promise<void> {
           countries: [BASE.countryCode],
           is_tax_inclusive: true,
           automatic_taxes: true,
+          payment_providers: BASE.paymentProviderIds,
         },
       },
     })

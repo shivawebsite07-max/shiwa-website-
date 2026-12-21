@@ -115,8 +115,6 @@ jobs:
       STORE_CORS: http://localhost:8000
       ADMIN_CORS: http://localhost:9000
       AUTH_CORS: http://localhost:9000,http://localhost:8000
-      JWT_SECRET: ci-only-jwt
-      COOKIE_SECRET: ci-only-cookie
       RUN_E2E: ${{ github.ref == 'refs/heads/main' || contains(github.event.pull_request.labels.*.name, 'e2e') }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -129,6 +127,10 @@ jobs:
           cache: pnpm
       - name: Install (exact lockfile)
         run: pnpm install --frozen-lockfile
+      - name: Random signing secrets for this run (production mode refuses weak ones)
+        run: |
+          echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "COOKIE_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
       - name: Create the test database
         env:
           PGPASSWORD: ci-only-password

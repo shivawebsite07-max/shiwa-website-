@@ -1,4 +1,5 @@
 /// <reference types="jest" />
+import { createRegionsWorkflow } from "@medusajs/medusa/core-flows"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import seedBase from "../../src/scripts/seed-base"
@@ -55,6 +56,46 @@ medusaIntegrationTestRunner({
       expect(prefs).toEqual([expect.objectContaining({ is_tax_inclusive: true })])
       const { data: rates } = await query.graph({ entity: "tax_rate", fields: ["rate", "code"] })
       expect(rates).toEqual([expect.objectContaining({ rate: 3, code: "GST3" })])
+
+      const { data: locations } = await query.graph({
+        entity: "stock_location",
+        fields: ["name", "fulfillment_providers.id"],
+      })
+      expect(locations).toEqual([
+        expect.objectContaining({
+          fulfillment_providers: [expect.objectContaining({ id: "manual_manual" })],
+        }),
+      ])
+    })
+
+    it("leaves the region with no payment provider, so no unpaid order can be placed (rule 3)", async () => {
+      const container = getContainer()
+      // A database made by the first version of the seed had Medusa's auto-approving system provider
+      await createRegionsWorkflow(container).run({
+        input: {
+          regions: [
+            {
+              name: "India",
+              currency_code: "inr",
+              countries: ["in"],
+              payment_providers: ["pp_system_default"],
+            },
+          ],
+        },
+      })
+      const query = container.resolve(ContainerRegistrationKeys.QUERY)
+      const providers = async () =>
+        (await query.graph({ entity: "region", fields: ["name", "payment_providers.id"] })).data
+      expect(await providers()).toEqual([
+        expect.objectContaining({
+          payment_providers: [expect.objectContaining({ id: "pp_system_default" })],
+        }),
+      ])
+
+      await seedBase({ container, args: [] })
+      expect(await providers()).toEqual([
+        expect.objectContaining({ name: "India", payment_providers: [] }),
+      ])
     })
 
     it("the storefront API answers with the India region in rupees", async () => {

@@ -1,16 +1,36 @@
 # Progress log
 
 ## Current phase
-**Phase 1 · Repository and local foundation** (Prompt Book weeks 1–2). Tasks 1.1 to 1.5 done on 21 Dec 2026; next is the Phase 1 gate.
+**Phase 1 · Repository and local foundation** (Prompt Book weeks 1–2). Tasks 1.1 to 1.5 done and reviewed on 21 Dec 2026; Phase 1 gate run the same day.
 
 Phase 1 milestone (gate):
 - [x] `pnpm dev:up` starts Postgres, Redis, the Medusa backend and the Next.js storefront; the Medusa admin opens locally (Task 1.3; screenshots in `docs/evidence/task-1.3/`)
 - [x] `pnpm check` and `pnpm test` pass; integration tests run against real Postgres and Redis in Docker (Tasks 1.2, 1.4)
-- [~] GitHub Actions runs check + tests on every push and pull request (done, green); branch protection on `main` (owner action, `docs/github-setup.md`) (Task 1.5)
+- [~] GitHub Actions runs check + tests on every push and pull request (done, green); branch protection on `main`: **deferred by the owner** (21 Dec 2026; guide in `docs/github-setup.md`) (Task 1.5)
 - [x] `CLAUDE.md`, `PROGRESS.md`, `docs/requirements-trace.md` (all IDs listed), PRD text copies and the ADR folder exist (Task 1.1)
 - [x] Medusa version pinned and recorded in ADR 0002; no secrets in the repo (gitleaks: whole history clean); secret scanning on (Tasks 1.2, 1.5)
 
 ## Done
+
+### Phase 1 · Task closer review of Tasks 1.2–1.5 (21 Dec 2026)
+- Full check from a fresh `git clone` of the pushed branch: install, `pnpm check` 6/6, `format:check`, `pnpm test`
+  (shared 5, backend 118), script tests 6/6, trace + Python 46 tests, `audit:check` 0 blocking; `dev:reset` +
+  `dev:up` in 1 min 28 s; `test:integration` (2 Vitest + 2 Jest) and `test:e2e` (4) all passed.
+- Review findings fixed:
+  1. **High: unpaid orders were possible.** The seed gave the India region Medusa's `pp_system_default` provider,
+     which approves payments by itself. The region now has no payment provider until Razorpay (Phase 2A); the seed
+     also removes it from older databases. Test: `seed-base.spec.ts` "leaves the region with no payment provider"
+     (shown failing without the fix). Until Phase 2A, checkout can't be completed locally; that is intended.
+  2. **Medium: weak secrets accepted in production.** `secretEnv` now refuses short or fake `JWT_SECRET` /
+     `COOKIE_SECRET` when `NODE_ENV=production` (8 tests; a production start with dev values is refused). CI makes
+     random secrets per run.
+  3. **Medium: two starter demo routes** (`/store/custom`, `/admin/custom`) with no input validation (rule 8): deleted.
+  4. **Low: missing assertion** that the stock location is linked to manual fulfilment: added.
+- Reviewed, nothing to fix: money (BigInt maths, no float, all edge cases tested), race helper and demo, msw
+  blocking, logging (no secrets printed; the seed prints only the publishable key, which is public by design),
+  SQL in `scripts/dev.mjs` (only a validated email is interpolated), Docker ports (all 127.0.0.1).
+- Ownership checks and Razorpay/Shiprocket/Meta: none of this code yet (Phases 2A+).
+- **Owner decision (21 Dec 2026): no branch protection on `main` for now.** `docs/github-setup.md` stays ready.
 
 ### Phase 1, Task 1.5 · CI on GitHub (21 Dec 2026)
 - `.github/workflows/ci.yml`, three jobs: (1) check, formatting, unit tests with coverage, script tests, trace and
@@ -141,7 +161,7 @@ Phase 1 milestone (gate):
 - Open questions are asked **only when the phase that needs them starts**.
 
 ## Next
-1. Owner: GitHub settings in `docs/github-setup.md` (branch protection, Dependabot alerts, `e2e` label).
+1. Merge this branch into `main` through a pull request (CI then runs the E2E tests on GitHub for the first time).
 2. Phase gate (Prompt Book C.4), then Phase 2A.
 
 ## Open questions for the owner
@@ -163,7 +183,8 @@ None of them blocks Phase 1.
 | Action | When | Status |
 |---|---|---|
 | Install Git, Node 22, pnpm, Docker (≥ 6 GB memory), GitHub CLI and Claude Code on your computer (Prompt Book Task 1.0) | Before Task 1.3 runs locally | Not confirmed |
-| Turn on branch protection on `main`, Dependabot alerts and the `e2e` label: follow `docs/github-setup.md` | Now (before the Phase 1 gate) | Not started |
+| Branch protection on `main`, Dependabot alerts, `e2e` label: `docs/github-setup.md` | Owner chose "not now" (21 Dec 2026); before Phase 2B (first deploy) at the latest | Deferred by owner |
+| Approve the accepted `tar` audit exception (build tooling only, `audit-allowlist.json`) | Before 21 Mar 2027 review date | Open |
 | Confirm the policy drafts reached the lawyer | Start of Phase 2A | Open |
 | CA confirmation of GSTIN, HSN 7117 at 3% (Q13), and the GST rounding rule in ADR 0003 (line level, to the paisa, halves up) | Before Phase 5 (final before Phase 8) | Deferred by owner |
 | Domain on Cloudflare (decision 4, only a nameserver change) | Phase 2A | Deferred by owner |

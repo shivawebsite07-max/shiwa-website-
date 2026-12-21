@@ -1,6 +1,13 @@
 import { defineConfig, loadEnv } from "@medusajs/framework/utils"
 
-import { booleanEnv, fileStorage, optionalEnv, requireEnv, workerMode } from "./src/lib/env"
+import {
+  booleanEnv,
+  fileStorage,
+  optionalEnv,
+  requireEnv,
+  workerMode,
+  secretEnv,
+} from "./src/lib/env"
 
 loadEnv(process.env.NODE_ENV || "development", process.cwd())
 
@@ -20,8 +27,8 @@ module.exports = defineConfig({
       storeCors: requireEnv(env, "STORE_CORS"),
       adminCors: requireEnv(env, "ADMIN_CORS"),
       authCors: requireEnv(env, "AUTH_CORS"),
-      jwtSecret: requireEnv(env, "JWT_SECRET"),
-      cookieSecret: requireEnv(env, "COOKIE_SECRET"),
+      jwtSecret: secretEnv(env, "JWT_SECRET"),
+      cookieSecret: secretEnv(env, "COOKIE_SECRET"),
     },
   },
   admin: {

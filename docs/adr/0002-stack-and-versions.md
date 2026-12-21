@@ -56,6 +56,11 @@ Other choices:
   `esbuild`, `msgpackr-extract`, `protobufjs` and `unrs-resolver` stay blocked: they download or check native
   binaries that pnpm already installs through optional dependencies, and both apps build and run without them.
   Fewer install scripts means less supply-chain risk. Allow one in `pnpm-workspace.yaml` only if something breaks.
+- **No payment provider until Razorpay (Phase 2A).** Medusa's built-in `pp_system_default` approves payments by
+  itself, so with it any checkout would create an unpaid order (breaks CLAUDE.md rule 3). The seed leaves the India
+  region without a provider and removes this one from older databases (found in the Phase 1 review).
+- **Signing secrets:** in production the backend refuses `JWT_SECRET`/`COOKIE_SECRET` shorter than 32 characters or
+  containing the fake markers used in `.env.example` and tests (`src/lib/env.ts`, `secretEnv`).
 - **Strict TypeScript:** backend, storefront and `packages/shared` use `strict`, `noUncheckedIndexedAccess` and
   `noImplicitOverride`. **No exceptions were needed.** The starter needed 20 small fixes (mostly `?.` / `??` on
   array lookups) and 10 lint fixes. The storefront keeps the starter's lint rules that are set to "warn" (28 warnings).

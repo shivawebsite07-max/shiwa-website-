@@ -19,6 +19,25 @@ export function requireEnv(env: Env, name: string): string {
   return value
 }
 
+const WEAK_SECRET_MARKERS = ["dev-only", "test-only", "ci-only", "change-me", "supersecret"]
+
+/**
+ * A signing secret (JWT_SECRET, COOKIE_SECRET). In production it must be long and must not be one of the
+ * fake values from .env.example or CI, so a copied dev .env can never run the live shop. Never prints the value.
+ */
+export function secretEnv(env: Env, name: string): string {
+  const value = requireEnv(env, name)
+  if (env.NODE_ENV === "production") {
+    const lower = value.toLowerCase()
+    if (value.length < 32 || WEAK_SECRET_MARKERS.some((marker) => lower.includes(marker))) {
+      throw new EnvError(
+        `${name} is too weak for production: use at least 32 random characters (e.g. openssl rand -hex 32).`,
+      )
+    }
+  }
+  return value
+}
+
 export function optionalEnv(env: Env, name: string, fallback: string): string {
   const value = env[name]?.trim()
   return value ? value : fallback
