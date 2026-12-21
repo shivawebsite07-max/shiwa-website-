@@ -1,0 +1,166 @@
+# Local development only (decision 4: everything runs on the laptop until Phase 2B).
+# Start with `pnpm dev:up`, which also seeds the database and prepares the storefront's settings.
+# Every port is bound to 127.0.0.1, so nothing is reachable from other machines on the network.
+# Values come from the root .env (copied from .env.example by `pnpm dev:up`); all of them are fake dev values.
+name: shiva-jewel-dev
+
+x-node-app: &node-app
+  build:
+    context: .
+    dockerfile: docker/dev/node.Dockerfile
+  image: shiva-jewel-dev-node:local
+  # Non-root: the image's "node" user, or your own user id on Linux (set by scripts/dev.mjs)
+  user: "${DEV_UID:-1000}:${DEV_GID:-1000}"
+  volumes:
+    - .:/app
+    # Dependencies and build output stay inside Docker, so the laptop's own node_modules is never mixed in
+    - node_modules:/app/node_modules
+    - backend_node_modules:/app/apps/backend/node_modules
+    - storefront_node_modules:/app/apps/storefront/node_modules
+    - shared_node_modules:/app/packages/shared/node_modules
+
+services:
+  postgres:
+    image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+    # The official image starts as root only to prepare the data folder, then runs Postgres as the "postgres" user.
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-medusa}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-devpassword}
+      POSTGRES_DB: ${POSTGRES_DB:-medusa}
+      POSTGRES_TEST_DB: ${POSTGRES_TEST_DB:-medusa_test}
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 512m
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+    # The official image drops to the "redis" user before starting the server.
+    command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    mem_limit: 256m
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+    user: "1000:1000"
+    ports:
+      - "127.0.0.1:8025:8025" # web page that shows every email sent
+      - "127.0.0.1:1025:1025" # SMTP: point the backend's email settings here in dev
+    mem_limit: 128m
+    restart: unless-stopped
+
+  # One-off: installs dependencies (from pnpm-lock.yaml, unchanged) before the apps start
+  deps:
+    <<: *node-app
+    command: ["pnpm", "install", "--frozen-lockfile"]
+    mem_limit: 1536m
+    restart: "no"
+
+  medusa:
+    <<: *node-app
+    working_dir: /app/apps/backend
+    # Dev only: migrations run on every start, then the backend runs with hot reload
+    command: ["sh", "-c", "pnpm exec medusa db:migrate && exec pnpm exec medusa develop"]
+    environment:
+      NODE_ENV: development
+      DATABASE_URL: postgres://${POSTGRES_USER:-medusa}:${POSTGRES_PASSWORD:-devpassword}@postgres:5432/${POSTGRES_DB:-medusa}?sslmode=disable
+      REDIS_URL: redis://redis:6379
+      STORE_CORS: http://localhost:8000
+      ADMIN_CORS: http://localhost:5173,http://localhost:9000
+      AUTH_CORS: http://localhost:5173,http://localhost:9000,http://localhost:8000
+      JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-jwt}
+      COOKIE_SECRET: ${COOKIE_SECRET:-dev-only-change-me-cookie}
+      MEDUSA_BACKEND_URL: http://localhost:9000
+      MEDUSA_WORKER_MODE: shared
+      FILE_STORAGE: local
+      CHOKIDAR_USEPOLLING: ${DEV_POLLING:-false}
+      # Admin hot reload: a fixed websocket port that is published below (read by @medusajs/admin-bundler 2.25.1)
+      HMR_PORT: "5173"
+      HMR_BIND_HOST: 0.0.0.0
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+      - backend_node_modules:/app/apps/backend/node_modules
+      - storefront_node_modules:/app/apps/storefront/node_modules
+      - shared_node_modules:/app/packages/shared/node_modules
+      - medusa_build:/app/apps/backend/.medusa
+      - uploads:/app/apps/backend/static
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:5173:5173" # admin hot reload (websocket)
+    depends_on:
+      deps:
+        condition: service_completed_successfully
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 300s
+    mem_limit: 2g
+    restart: unless-stopped
+
+  storefront:
+    <<: *node-app
+    working_dir: /app/apps/storefront
+    command: ["pnpm", "exec", "next", "dev", "-p", "8000", "-H", "0.0.0.0"]
+    environment:
+      # The browser calls the backend on localhost; the storefront's server code reaches it by service name
+      MEDUSA_BACKEND_INTERNAL_URL: http://medusa:9000
+      NEXT_PUBLIC_MEDUSA_BACKEND_URL: http://localhost:9000
+      NEXT_PUBLIC_DEFAULT_REGION: in
+      NEXT_PUBLIC_BASE_URL: http://localhost:8000
+      WATCHPACK_POLLING: ${DEV_POLLING:-false}
+      # NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY comes from apps/storefront/.env.local, written by `pnpm db:seed`
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules
+      - backend_node_modules:/app/apps/backend/node_modules
+      - storefront_node_modules:/app/apps/storefront/node_modules
+      - shared_node_modules:/app/packages/shared/node_modules
+      - storefront_build:/app/apps/storefront/.next
+    ports:
+      - "127.0.0.1:8000:8000"
+    depends_on:
+      medusa:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8000/"]
+      interval: 10s
+      timeout: 10s
+      retries: 30
+      start_period: 180s
+    mem_limit: 1536m
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:
+  node_modules:
+  backend_node_modules:
+  storefront_node_modules:
+  shared_node_modules:
+  medusa_build:
+  storefront_build:
+  uploads:

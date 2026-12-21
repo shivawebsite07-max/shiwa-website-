@@ -1,0 +1,54 @@
+# Dependency update proposals (Task 1.5). Weekly, grouped, so there are few pull requests to review.
+# Nothing is merged automatically: every update goes through a pull request and green CI.
+# Medusa packages always come together in their own group, and are upgraded on staging first (ADR 0002).
+version: 2
+updates:
+  - package-ecosystem: npm # pnpm workspace (one lockfile at the root)
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Kolkata
+    open-pull-requests-limit: 5
+    versioning-strategy: increase
+    groups:
+      medusa:
+        patterns: ["@medusajs/*"]
+      nextjs-react:
+        patterns: ["next", "react", "react-dom", "@types/react", "@types/react-dom", "eslint-config-next"]
+      dev-tools:
+        dependency-type: development
+        exclude-patterns: ["@medusajs/*"]
+        update-types: [minor, patch]
+      production-minor-patch:
+        dependency-type: production
+        exclude-patterns: ["@medusajs/*", "next", "react", "react-dom"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Kolkata
+    groups:
+      actions:
+        patterns: ["*"]
+
+  - package-ecosystem: docker-compose
+    directory: "/"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Kolkata
+
+  - package-ecosystem: docker
+    directory: "/docker/dev"
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Asia/Kolkata

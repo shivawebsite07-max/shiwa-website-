@@ -1,11 +1,7 @@
-__pycache__/
-*.pyc
+# ---- Public repo: never commit private material (CLAUDE.md rule 11) ----
 .env
 .env.*
 !.env.example
-node_modules/
-.DS_Store
-# Public repo: never commit private material
 *.pem
 *.key
 *.p12
@@ -16,3 +12,47 @@ node_modules/
 exports/
 backups/
 private/
+
+# ---- Node / pnpm ----
+node_modules/
+.pnpm-store/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+*.tsbuildinfo
+
+# ---- Build output ----
+dist/
+build/
+.next/
+out/
+.medusa/
+.turbo/
+.cache/
+
+# ---- Tests ----
+coverage/
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+
+# ---- Python (catalogue and docs tools) ----
+__pycache__/
+*.pyc
+
+# ---- Editors and OS ----
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+*.log
+
+# Local Docker changes for one machine (proxy certificates and similar), see README
+docker-compose.dev.override.yml
+
+# Next.js writes this itself (different content for dev and build); `pnpm typecheck` runs `next typegen` to create it
+next-env.d.ts

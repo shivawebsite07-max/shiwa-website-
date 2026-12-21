@@ -1,15 +1,152 @@
 # Progress log
 
-## Phase 0 · Groundwork (PRD milestone M1): complete, 21 Dec 2026
+## Current phase
+**Phase 1 · Repository and local foundation** (Prompt Book weeks 1–2). Tasks 1.1 to 1.5 done and reviewed on 21 Dec 2026; Phase 1 gate run the same day.
 
-### Milestone checklist (from the Prompt Book)
+Phase 1 milestone (gate):
+- [x] `pnpm dev:up` starts Postgres, Redis, the Medusa backend and the Next.js storefront; the Medusa admin opens locally (Task 1.3; screenshots in `docs/evidence/task-1.3/`)
+- [x] `pnpm check` and `pnpm test` pass; integration tests run against real Postgres and Redis in Docker (Tasks 1.2, 1.4)
+- [~] GitHub Actions runs check + tests on every push and pull request (done, green); branch protection on `main`: **deferred by the owner** (21 Dec 2026; guide in `docs/github-setup.md`) (Task 1.5)
+- [x] `CLAUDE.md`, `PROGRESS.md`, `docs/requirements-trace.md` (all IDs listed), PRD text copies and the ADR folder exist (Task 1.1)
+- [x] Medusa version pinned and recorded in ADR 0002; no secrets in the repo (gitleaks: whole history clean); secret scanning on (Tasks 1.2, 1.5)
+
+## Done
+
+### Phase 1 · Task closer review of Tasks 1.2–1.5 (21 Dec 2026)
+- Full check from a fresh `git clone` of the pushed branch: install, `pnpm check` 6/6, `format:check`, `pnpm test`
+  (shared 5, backend 118), script tests 6/6, trace + Python 46 tests, `audit:check` 0 blocking; `dev:reset` +
+  `dev:up` in 1 min 28 s; `test:integration` (2 Vitest + 2 Jest) and `test:e2e` (4) all passed.
+- Review findings fixed:
+  1. **High: unpaid orders were possible.** The seed gave the India region Medusa's `pp_system_default` provider,
+     which approves payments by itself. The region now has no payment provider until Razorpay (Phase 2A); the seed
+     also removes it from older databases. Test: `seed-base.spec.ts` "leaves the region with no payment provider"
+     (shown failing without the fix). Until Phase 2A, checkout can't be completed locally; that is intended.
+  2. **Medium: weak secrets accepted in production.** `secretEnv` now refuses short or fake `JWT_SECRET` /
+     `COOKIE_SECRET` when `NODE_ENV=production` (8 tests; a production start with dev values is refused). CI makes
+     random secrets per run.
+  3. **Medium: two starter demo routes** (`/store/custom`, `/admin/custom`) with no input validation (rule 8): deleted.
+  4. **Low: missing assertion** that the stock location is linked to manual fulfilment: added.
+- Reviewed, nothing to fix: money (BigInt maths, no float, all edge cases tested), race helper and demo, msw
+  blocking, logging (no secrets printed; the seed prints only the publishable key, which is public by design),
+  SQL in `scripts/dev.mjs` (only a validated email is interpolated), Docker ports (all 127.0.0.1).
+- Ownership checks and Razorpay/Shiprocket/Meta: none of this code yet (Phases 2A+).
+- **Owner decision (21 Dec 2026): no branch protection on `main` for now.** `docs/github-setup.md` stays ready.
+
+### Phase 1, Task 1.5 · CI on GitHub (21 Dec 2026)
+- `.github/workflows/ci.yml`, three jobs: (1) check, formatting, unit tests with coverage, script tests, trace and
+  Python checks, dependency audit; (2) gitleaks 8.30.1 secret scan of the new commits (checksum-checked download);
+  (3) integration tests with Postgres 17 and Redis 7.4 service containers, both builds (backend started for the
+  storefront build), and the Playwright smoke test on `main` or pull requests labelled `e2e`.
+  Frozen lockfile, pnpm cache, cancel-in-progress, read-only token, every action pinned by SHA. Passes actionlint.
+- `pnpm audit:check` (`scripts/audit-check.mjs`, 6 tests): fails on high/critical advisories not in
+  `audit-allowlist.json` or past their review date. Two patched versions are forced with pnpm overrides
+  (brace-expansion 1.1.20, follow-redirects 1.16.3). **21 tar advisories accepted until 21 Mar 2027**: tar is
+  only used by Medusa's build tooling, and the fix needs tar 8, which that tooling doesn't support. To review
+  when Medusa is upgraded.
+- gitleaks over the whole history (8 commits): no leaks.
+- `.github/dependabot.yml`: weekly on Mondays, grouped; Medusa packages in their own group; never auto-merged.
+  `.github/pull_request_template.md` (checklist), `.github/CODEOWNERS`, `docs/github-setup.md` (owner's clicks).
+- Medusa telemetry: the env flag only stops new events; `medusa telemetry --disable` once per laptop (README, ADR 0002).
+- **Proof on GitHub:** CI run 50807466007 on this branch, all green: checks 48 s, secret scan 5 s, integration +
+  builds 77 s (about 2 minutes of the monthly budget per push). E2E was skipped as designed (not `main`, no label);
+  it first runs in CI on `main` or a PR labelled `e2e`. The first run (50806989478) caught a real bug: typecheck
+  failed on a fresh checkout because the starter's config demanded the storefront key; fixed.
+
+### Phase 1, Task 1.4 · Testing foundation (21 Dec 2026)
+- **Money** (`apps/backend/src/lib/money.ts`, written test-first, ADR 0003): whole paise everywhere in our code;
+  `toPaise`, `fromPaise`, `formatINR` (₹1,24,999), `gstFromInclusive` (round(price × rate ÷ (100 + rate)), halves
+  away from zero, BigInt maths), `splitInclusive`, and converters for Medusa's decimal-rupee `BigNumber`.
+  Anything that is not a whole paisa throws. 92 tests, **100% coverage** (lines, branches, functions), enforced.
+- **Runners** (ADR 0004): Vitest 5.1.2 for unit tests (backend + `packages/shared`), Jest 29 with Medusa's
+  official `@medusajs/test-utils` for Medusa integration tests, Playwright 1.66.1 for the browser.
+  `pnpm test`, `pnpm test:integration`, `pnpm test:e2e`, `pnpm test:all`.
+- **Integration tests on real Postgres/Redis**: the base seed run twice creates everything once (idempotent) and
+  the store API returns the India region in INR. Medusa's runner uses a throwaway database per file (dropped after);
+  Redis database 1 keeps tests away from dev data.
+- **Concurrency helper** (`tests/helpers/concurrency.ts`): N operations released together, plus a `checkpoint()` to
+  force an interleaving. Demo on real Postgres: without a lock 10 buyers move the counter once; with
+  `SELECT … FOR UPDATE` it reaches 10. Ran 5 times, stable. Ready for T07, T35, T36, T42.
+- **Fake services**: msw 3 server; unit tests fail on any real network call. `tests/fixtures/razorpay/` and
+  `shiprocket/` hold READMEs only: no payload is written from memory.
+- **Playwright** smoke test: home page on Pixel 7 and desktop, trace off. 4 passed.
+- Unit tests for `env.ts` (settings) and `resolveBackendUrl` (`packages/shared`, 100% coverage).
+- Results: `pnpm check` 6/6; `pnpm test` 123 passed; `pnpm test:integration` 4 passed; `pnpm test:e2e` 4 passed;
+  backend build OK (test files are kept out of it via `tsconfig.test.json`).
+- Things learned and recorded: msw 3 renamed `onUnhandledRequest` to `onUnhandledFrame`; Medusa's test runner turns
+  on SSL unless the database host is `localhost`; the storefront shows the India pages at `/` without redirecting.
+
+### Phase 1, Task 1.3 · Local Docker environment (21 Dec 2026)
+- `docker-compose.dev.yml` + `scripts/dev.mjs`: `pnpm dev:up`, `dev:down`, `dev:reset` (asks for "yes"),
+  `db:migrate`, `db:seed`, `logs`. Postgres 17.12 (main + `medusa_test` database), Redis 7.4.12 (appendonly),
+  Mailpit 1.35.1, backend with hot reload and migrations on start, storefront with `next dev`. ADR 0005.
+- Images pinned by digest; all ports on 127.0.0.1 only; nothing runs as root; memory limits fit 6 GB.
+- `pnpm dev:up` also seeds the base data, creates a fake local admin (`admin@example.com`) and writes the
+  storefront's key into the gitignored `apps/storefront/.env.local`.
+- Root `.env.example` (fake values, every line explained). README "How to start" and CLAUDE.md commands updated.
+- **Proof** (from a clean copy with no packages and no `.env`): `pnpm dev:up` ready in 1 min 23 s; admin login and
+  the India region shown; storefront home page loads (desktop and mobile); backend and storefront hot reload work;
+  a second seed changes nothing; `dev:reset` deletes nothing without "yes". Screenshots: `docs/evidence/task-1.3/`.
+- Fixes found while proving it: the storefront's server now reaches the backend by its Docker name
+  (`packages/shared` `resolveBackendUrl`, unit tests come with Vitest in Task 1.4); admin hot reload on a fixed port;
+  `next-env.d.ts` is no longer committed (Next rewrites it), and `typecheck` creates it with `next typegen`.
+- Claude's cloud machine needs its proxy certificate inside Docker; that lives in a gitignored
+  `docker-compose.dev.override.yml` and is not needed on the owner's computer.
+
+### Phase 1, Task 1.2 · Monorepo (21 Dec 2026)
+- Generated with the official `create-medusa-app@2.25.1` (Medusa backend + Next.js starter), copied in without its
+  demo data (the Europe demo seed and demo products are deleted), packages renamed `@shiva/*`.
+- **Versions** (all pinned exactly, ADR 0002): Medusa 2.25.1, Next.js 16.5.1, React 19.3.1, TypeScript 6.0.3,
+  pnpm 10.28.0, Turborepo 2.10.12, Node ≥ 22.23.4, PostgreSQL 17, Redis 7.4.
+  **Change from the approved plan:** the plan said Next 15.3.9; the official starter ships 16.5.1, and the approval
+  said to keep the starter's version, so 16.5.1 is used.
+- `pnpm check` runs typecheck + lint in all three packages (`apps/backend`, `apps/storefront`, `packages/shared`).
+  Strict TypeScript (`strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`) everywhere, no exceptions; the
+  starter needed 20 small type fixes and 10 lint fixes. Storefront lint shows 28 warnings from the starter's own rules.
+- `medusa-config.ts`: every setting from environment variables (`src/lib/env.ts`), Redis event bus / workflow
+  engine / locking / caching (caching needs a beta flag, off), worker mode (default shared), files on R2 or local.
+  Medusa's cloud plugin is off; telemetry is off.
+- `src/scripts/seed-base.ts`: India region (INR, tax-inclusive prices, placeholder 3% GST until Task 5.2),
+  "Website" sales channel and "Website storefront" publishable key (Medusa's defaults are renamed, not duplicated),
+  "Najafgarh store" stock location linked to the channel and to manual fulfilment. Run twice on a fresh database:
+  the second run changed nothing.
+- `apps/backend/.env.example`, `apps/storefront/.env.example` with fake values and comments.
+- Both apps build (`pnpm build`). The storefront build needs the backend running, because the sitemap is made at
+  build time; CI will start the backend first (Task 1.5).
+- Known debt (each fixed in the task that touches it): the storefront still has the starter's look, placeholder
+  text and "Medusa" links (Phase 3); Stripe/Adyen UI code (Razorpay replaces it in Phase 2A); the starter's UCP routes;
+  Next 16 asks to rename `middleware.ts` to `proxy.ts`.
+
+### Phase 1, Task 1.1 · Repository skeleton (21 Dec 2026)
+- `docs/prd/`: PRD v2.1 copied into 35 searchable files (cover, sections 01–28, appendices A–F) plus an index
+  (`docs/prd/README.md`). Tables are markdown tables; diagrams, wireframes and the timeline are written out as lists.
+  Checked: all 137 requirement IDs and T01–T42 are present; a word count against the PDF found nothing missing
+  except repeated table headers, callout-title capitals and page footers.
+- `docs/requirements-trace.md`: one row for each of the 137 requirement IDs (§14, §17) and T01–T42, with priority,
+  PRD phase and build phase (from Prompt Book appendices D1/D2). The Phase 0 table is kept below them.
+- `docs/tools/check_trace.py` (+17 tests): fails if the trace misses or duplicates an ID or a test, or has an unknown status.
+- Task closer review (21 Dec 2026): fixed the status check, which accepted any word starting with an allowed status
+  (for example "todone"); added tests for that and for an empty status. Secret-pattern scan of all 170 tracked files: 0 hits.
+- `docs/adr/0000-template.md`, `docs/adr/0002-stack-and-versions.md` (placeholder for Task 1.2), ADR index.
+- Root files: `.gitignore` (Node, Next, env files, coverage, Playwright reports), `.editorconfig`, `.nvmrc` (22),
+  `README.md`, `LICENSE` ("Proprietary - owned by Shiva Jewel").
+- `CLAUDE.md` kept as it is: it already contains all of Prompt Book C.1 plus the Phase 0 owner rules (checked line by line).
+- Choices made in this task (no PRD ambiguity was found):
+  - ADRs keep the 4-digit numbering of ADR 0001, so the Prompt Book's "ADR-001 stack" is **0002** and its
+    "ADR-002 money" (Task 1.4) will be **0003**.
+  - The §17 admin table has no phase column: its Must rows are shown as P1 in the trace. Tests have no priority in
+    the PRD: they are shown as "Launch gate" because §22 makes "T01–T42 pass" a launch criterion (T23 is P2).
+  - LICENSE uses "Shiva Jewel" until the legal name is known (Q6, Phase 2A).
+
+### Phase 0 · Groundwork (PRD milestone M1): complete, 21 Dec 2026
+
+#### Milestone checklist (from the Prompt Book)
 - [x] Decisions 1–24 recorded in `docs/decisions.md` (Task 0.1). Partner signature still pending.
 - [x] All accounts exist in the business's name; credentials in Bitwarden; 2FA on every account. *(Owner-reported. GitHub stays on the personal account by owner choice.)*
 - [x] Razorpay, Shiprocket and Meta/WhatsApp applications submitted. *(Owner-reported. Razorpay may wait for the Phase 2A coming-soon site.)*
 - [~] Policy drafts sent to the lawyer; ~12 WhatsApp templates plus the OTP template ready to submit. *(Drafts and 16 templates are ready. The lawyer is booked; the owner should confirm the drafts were sent.)*
 - [x] Appendix D sheet filled for the first 20 products, with photos named by code. *(**Dummy** products 9001–9020 by owner choice; real products come later.)*
 
-### Done
+#### Done
 - `docs/decisions.md` (+PDF): all 24 decisions agreed. 3: owner builds; 4: local-first until Phase 2B; 19: owner runs operations.
 - `CLAUDE.md`: project rules for Claude.
 - `content/policies/`: 8 policy drafts (DRAFT, with LAWYER: notes) and a placeholder list.
@@ -18,12 +155,19 @@
 - `catalogue/tools/validate_catalogue.py`: sheet checker, with 29 tests (stdlib `unittest`). Review fixes on 21 Dec: no crash on a short row or a missing `--images` value; rejects a weight of `inf`/`nan` and a size listed twice in `stock_qty`.
 - `docs/requirements-trace.md` and `docs/adr/0001` started.
 
-### Owner choices (21 Dec 2026, after the gate)
+#### Owner choices (21 Dec 2026, after the gate)
 - The repo stays **public**, so nothing private is ever committed (CLAUDE.md rule 11).
 - GitHub stays on the owner's **personal account**. There is no organisation.
 - Open questions are asked **only when the phase that needs them starts**.
 
-### Open questions: ask only when needed (full list in docs/decisions.md Part 4)
+## Next
+1. Merge this branch into `main` through a pull request (CI then runs the E2E tests on GitHub for the first time).
+2. Phase gate (Prompt Book C.4), then Phase 2A.
+
+## Open questions for the owner
+Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.
+None of them blocks Phase 1.
+
 | Ask at | Question |
 |---|---|
 | Start of Phase 2A | Q6 GSTIN / legal name / entity type · Q7 grievance officer · Q11 support hours. Also confirm the policy drafts reached the lawyer |
@@ -35,4 +179,38 @@
 | Before Phase 13 | Real first 20 products replace the dummy ones |
 | Before Phase 15 | Q14 partner signature on decisions |
 
-## Next: Phase 1 · Repository and local foundation (Task 1.1)
+## Owner actions outside code
+| Action | When | Status |
+|---|---|---|
+| Install Git, Node 22, pnpm, Docker (≥ 6 GB memory), GitHub CLI and Claude Code on your computer (Prompt Book Task 1.0) | Before Task 1.3 runs locally | Not confirmed |
+| Branch protection on `main`, Dependabot alerts, `e2e` label: `docs/github-setup.md` | Owner chose "not now" (21 Dec 2026); before Phase 2B (first deploy) at the latest | Deferred by owner |
+| Approve the accepted `tar` audit exception (build tooling only, `audit-allowlist.json`) | Before 21 Mar 2027 review date | Open |
+| Confirm the policy drafts reached the lawyer | Start of Phase 2A | Open |
+| CA confirmation of GSTIN, HSN 7117 at 3% (Q13), and the GST rounding rule in ADR 0003 (line level, to the paisa, halves up) | Before Phase 5 (final before Phase 8) | Deferred by owner |
+| Domain on Cloudflare (decision 4, only a nameserver change) | Phase 2A | Deferred by owner |
+| Submit WhatsApp templates to Meta | When Meta verifies the business (by Phase 10) | Waiting on Meta |
+| Partner signature on `docs/decisions.md` (Q14) | Before Phase 15 | Open |
+
+## Phase map (from the Prompt Book, Part B)
+
+| Phase | Name | Weeks | Milestone: the phase is done when… | PRD tests proven |
+|---|---|---|---|---|
+| 0 | Groundwork | 1–2 | Decisions 1–24 recorded; every account applied for in the business's name; policy drafts with the lawyer; WhatsApp templates submitted. **= PRD M1** | — |
+| 1 | Repository and local foundation | 1–2 | One command starts the whole store locally; CI is green; CLAUDE.md, PRD text and tracker are in the repo | — |
+| 2A | Cloudflare, coming-soon site, email, tunnel | 2–3 | Domain on Cloudflare; coming-soon site with policy pages live on Cloudflare Pages (for KYC); email domain verified; R2 and Turnstile ready; webhook tunnel to your computer (`/hooks/*` only); Sentry and Telegram alerts working. **₹0** | — |
+| 3 | Catalogue and data model | 3–4 | All Appendix D fields stored; 20 real products imported by CSV; product codes, URLs and 301s work; price history records changes; code and Hinglish search work through the API | T01, T02, T26 (API level) |
+| 4 | Identity and privacy | 4–5 | WhatsApp OTP login with all limits; guest and customer sessions; ownership guard on every customer route; consent records; "delete my data" works | T21, T25, T34, T37 |
+| 5 | Cart, pricing, GST, promotions, shipping, COD | 5–6 | The server computes every total, including GST split, shipping, COD fee, prepaid saving and coupons; COD and PAN rules enforced; pincode lookups work | T05 (API), T08, T13, T15, T33, T35 |
+| 6 | Payments and order integrity | 6–8 | Razorpay test payments create orders only via verified webhook or server fetch; holds expire; duplicate and out-of-order events are safe; status machine enforced; reconciliation jobs run. **Core of PRD M3** | T07, T09–T12, T14, T29–T33, T39, T42 |
+| 7 | Refunds, returns, ledger | 8–9 | Refund engine with idempotency, database limits and approvals; ledger append-only; returns flow with packing record and QC; store credit; COD manual payout recording | T18, T19, T20, T36 |
+| 8 | Invoices and compliance data | 9 | Gap-free GST invoices and credit notes as PDFs; monthly GST export; e-way-bill flag; retention jobs | T15 (invoice), T25 (invoice kept) |
+| 9 | Shipping and fulfilment | 9–10 | Shiprocket: serviceability, shipment, label, pickup, tracking webhooks, NDR, RTO, reverse pickup; hourly sync | T05, T16, T17 |
+| 10 | Notifications | 10 | WhatsApp templates and email sent from the queue with a message log; COD confirm buttons work; owner alerts on Telegram | OP-02 within 1 min, T14 (buttons) |
+| 11 | Admin, roles, audit, operations | 10–11 | Two roles (owner, staff) enforced on every admin route; audit log append-only; packing, QC, counter-sale and refund-approval screens; switches; reports and exports. **PRD M3 complete** | T22, T24, T41 |
+| 2B | Server: buy, harden, deploy, back up | 11–12 | KVM 2 bought and hardened; only Cloudflare can reach it; staging live behind Access; push-to-deploy; continuous backups; first timed restore; webhooks moved to staging | T28 (first run), T38 |
+| 12 | Security hardening and observability | 11–12 | Headers, CSP, CORS, cookie rules; log redaction proven; Sentry; business alerts fire; ZAP scan and dependency audit in CI clean | Security rows of §12 |
+| 13 | Storefront (frontend) | 11–14 | All P1 customer pages built on the Medusa starter; Razorpay checkout; SEO; consent-gated analytics; Lighthouse targets met | T03, T04, T06, T26, T27 |
+| 14 | Launch gate | 13–14 | T01–T42 all pass; k6 at 100 shoppers passes and the breaking point is recorded; restore under 4 h; independent review done; no high or critical issues. **= PRD M4** | All |
+| 15 | Soft launch → public launch → hypercare | 15–18 | 20+ real orders from friendly customers (**M5**); public launch (**M6**); two weeks of daily checks | — |
+| 16 | Phase 2 features | Months 1–4 | Reviews, wishlist, back-in-stock, abandoned cart, Cashfree failover, full review queue and exceptions dashboard, SMS fallback if needed | T23, new tests |
+| 17 | Phase 3 features | Month 5+ | Built only when the data and the business justify it | New tests |

@@ -1,0 +1,218 @@
+import { BigNumber } from "@medusajs/framework/utils"
+import { describe, expect, it } from "vitest"
+import {
+  MAX_PAISE,
+  MoneyError,
+  assertPaise,
+  formatINR,
+  fromMedusaAmount,
+  fromPaise,
+  gstFromInclusive,
+  splitInclusive,
+  toMedusaAmount,
+  toPaise,
+} from "../money"
+
+describe("assertPaise", () => {
+  it("accepts whole numbers of paise, zero and negatives", () => {
+    expect(assertPaise(0)).toBe(0)
+    expect(assertPaise(1)).toBe(1)
+    expect(assertPaise(-250)).toBe(-250)
+    expect(assertPaise(MAX_PAISE)).toBe(MAX_PAISE)
+  })
+  it.each([0.5, 1.1, Number.NaN, Infinity, -Infinity, MAX_PAISE + 1])("rejects %s", (value) => {
+    expect(() => assertPaise(value)).toThrow(MoneyError)
+  })
+  it("turns -0 into 0", () => {
+    expect(Object.is(assertPaise(-0), 0)).toBe(true)
+  })
+})
+
+describe("toPaise", () => {
+  it.each([
+    ["0", 0],
+    ["0.01", 1],
+    ["1", 100],
+    ["1.5", 150],
+    ["1.50", 150],
+    ["1249.99", 124999],
+    ["124999", 12499900],
+    ["-12.34", -1234],
+    ["+5", 500],
+    [".5", 50],
+    ["  7.25 ", 725],
+    ["90071992547409.91", 9007199254740991],
+  ] as const)("string %s rupees → %i paise", (input, expected) => {
+    expect(toPaise(input)).toBe(expected)
+  })
+
+  it.each([
+    [0, 0],
+    [1, 100],
+    [0.1, 10],
+    [19.99, 1999],
+    [1249.99, 124999],
+    [-0.05, -5],
+  ])("number %s rupees → %i paise, with no float error", (input, expected) => {
+    expect(toPaise(input)).toBe(expected)
+  })
+
+  it("does not suffer from 0.1 + 0.2 style errors (fails loudly instead)", () => {
+    // 0.1 + 0.2 is 0.30000000000000004 in JavaScript: more than 2 decimals, so it is refused
+    expect(() => toPaise(0.1 + 0.2)).toThrow(MoneyError)
+  })
+
+  it.each([
+    "",
+    " ",
+    "abc",
+    "1.234",
+    "1,000",
+    "1e3",
+    "₹100",
+    "1.",
+    "--1",
+    "0x10",
+    "90071992547409.92",
+  ])("refuses %j", (input) => {
+    expect(() => toPaise(input)).toThrow(MoneyError)
+  })
+
+  it.each([Number.NaN, Infinity, 1e21, 1.005])("refuses the number %s", (input) => {
+    expect(() => toPaise(input)).toThrow(MoneyError)
+  })
+})
+
+describe("fromPaise", () => {
+  it.each([
+    [0, "0.00"],
+    [1, "0.01"],
+    [10, "0.10"],
+    [100, "1.00"],
+    [124999, "1249.99"],
+    [-5, "-0.05"],
+    [-12345, "-123.45"],
+    [MAX_PAISE, "90071992547409.91"],
+  ])("%i paise → %s rupees", (input, expected) => {
+    expect(fromPaise(input)).toBe(expected)
+  })
+  it("round-trips with toPaise", () => {
+    for (const paise of [0, 1, 99, 100, 101, 999999, -1, -100001, MAX_PAISE, -MAX_PAISE]) {
+      expect(toPaise(fromPaise(paise))).toBe(paise)
+    }
+  })
+  it("refuses fractions of a paisa", () => {
+    expect(() => fromPaise(1.5)).toThrow(MoneyError)
+  })
+})
+
+describe("formatINR", () => {
+  it.each([
+    [0, "₹0"],
+    [1, "₹0.01"],
+    [100, "₹1"],
+    [99900, "₹999"],
+    [100000, "₹1,000"],
+    [12499900, "₹1,24,999"],
+    [12499950, "₹1,24,999.50"],
+    [1000000000, "₹1,00,00,000"],
+    [123456789012, "₹1,23,45,67,890.12"],
+    [-50000, "-₹500"],
+    [-1, "-₹0.01"],
+  ])("%i paise → %s", (input, expected) => {
+    expect(formatINR(input)).toBe(expected)
+  })
+  it("can always show paise", () => {
+    expect(formatINR(12499900, { alwaysShowPaise: true })).toBe("₹1,24,999.00")
+    expect(formatINR(0, { alwaysShowPaise: true })).toBe("₹0.00")
+  })
+  it("refuses fractions of a paisa", () => {
+    expect(() => formatINR(0.5)).toThrow(MoneyError)
+  })
+})
+
+describe("gstFromInclusive (tax = round(price × rate ÷ (100 + rate)), half away from zero)", () => {
+  it.each([
+    // [price paise, rate %, tax paise]
+    [10300, 3, 300], // ₹103 at 3%: exactly ₹3
+    [100000, 3, 2913], // ₹1,000 at 3%: 2912.62 → 2913
+    [124999, 3, 3641], // ₹1,249.99: 3640.75 → 3641
+    [0, 3, 0],
+    [1, 3, 0], // 0.029 → 0
+    [17, 3, 0], // 0.495 → 0 (below half)
+    [34, 3, 1], // 0.990 → 1
+    [10000, 0, 0],
+    [11800, 18, 1800],
+    [10500, 5, 500],
+    [10025, 0.25, 25],
+    [-100000, 3, -2913], // credit note mirrors the invoice line
+  ])("%i paise at %s%% → %i paise", (price, rate, tax) => {
+    expect(gstFromInclusive(price, rate)).toBe(tax)
+  })
+
+  it("rounds an exact half away from zero", () => {
+    // At a 100% rate the tax is exactly half the price, so an odd price gives an exact half:
+    // 1 → 0.5 → 1, 3 → 1.5 → 2, -3 → -1.5 → -2
+    expect(gstFromInclusive(1, 100)).toBe(1)
+    expect(gstFromInclusive(3, 100)).toBe(2)
+    expect(gstFromInclusive(-3, 100)).toBe(-2)
+    expect(gstFromInclusive(2, 100)).toBe(1)
+  })
+
+  it("is exact for very large prices (no float error)", () => {
+    // 9007199254740991 × 3 / 103 = 262345609361388.0873… → 262345609361388
+    expect(gstFromInclusive(MAX_PAISE, 3)).toBe(262345609361388)
+  })
+
+  it.each([-1, 101, Number.NaN, 3.333, Infinity])("refuses the rate %s", (rate) => {
+    expect(() => gstFromInclusive(10000, rate)).toThrow(MoneyError)
+  })
+  it("refuses fractions of a paisa", () => {
+    expect(() => gstFromInclusive(100.5, 3)).toThrow(MoneyError)
+  })
+})
+
+describe("splitInclusive", () => {
+  it("splits a price into taxable value and tax that add up exactly", () => {
+    expect(splitInclusive(100000, 3)).toEqual({ taxable: 97087, tax: 2913, total: 100000 })
+    for (const price of [0, 1, 17, 34, 99, 12345, 124999, 9999999]) {
+      const { taxable, tax, total } = splitInclusive(price, 3)
+      expect(taxable + tax).toBe(total)
+      expect(total).toBe(price)
+    }
+  })
+})
+
+describe("Medusa amount converters (Medusa 2.25 stores rupees as decimals)", () => {
+  it("reads plain numbers and strings", () => {
+    expect(fromMedusaAmount(1249.99)).toBe(124999)
+    expect(fromMedusaAmount(0)).toBe(0)
+    expect(fromMedusaAmount("1249.99")).toBe(124999)
+    expect(fromMedusaAmount("1249.9900000000000000")).toBe(124999)
+  })
+  it("reads Medusa's raw value objects", () => {
+    expect(fromMedusaAmount({ value: "1249.9900000000000000", precision: 20 })).toBe(124999)
+    expect(fromMedusaAmount({ value: "-5" })).toBe(-500)
+  })
+  it("reads Medusa BigNumber instances through their exact raw value", () => {
+    expect(fromMedusaAmount(new BigNumber(1249.99))).toBe(124999)
+    expect(fromMedusaAmount(new BigNumber("1249.99"))).toBe(124999)
+    expect(fromMedusaAmount(new BigNumber({ value: "100.10", precision: 20 }))).toBe(10010)
+  })
+  it("refuses amounts that are not a whole number of paise", () => {
+    expect(() => fromMedusaAmount("1249.995")).toThrow(MoneyError)
+    expect(() => fromMedusaAmount(new BigNumber("0.001"))).toThrow(MoneyError)
+    expect(() => fromMedusaAmount({ value: "abc" })).toThrow(MoneyError)
+    expect(() => fromMedusaAmount({} as never)).toThrow(MoneyError)
+    expect(() => fromMedusaAmount(null as never)).toThrow(MoneyError)
+  })
+  it("reads a BigNumber whose raw value is missing through its numeric value", () => {
+    const fake = { numeric: 12.5, raw: undefined }
+    expect(fromMedusaAmount(fake)).toBe(1250)
+  })
+  it("writes amounts as exact decimal strings Medusa accepts", () => {
+    expect(toMedusaAmount(124999)).toBe("1249.99")
+    expect(new BigNumber(toMedusaAmount(124999)).raw?.value).toBe("1249.9900000000000000")
+    expect(fromMedusaAmount(new BigNumber(toMedusaAmount(MAX_PAISE)))).toBe(MAX_PAISE)
+  })
+})

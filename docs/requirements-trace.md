@@ -1,10 +1,209 @@
 # Requirement trace
 
-One row per PRD requirement ID once work on it starts. Status values:
-`not started` · `content ready` (text/data exists, no code yet) · `in progress` · `done + tested` · `deferred` (with reason).
-A requirement is only `done + tested` when the code is merged **and** a named test proves it.
+Every requirement ID in PRD sections 14 and 17 (GL-01 … AD-23, 137 IDs) and every test T01–T42 from PRD section 22.
+The PRD is the source of truth; the text copies are in `docs/prd/`. Update this file at the end of every task.
 
-Last updated: 21 Dec 2026 (end of Phase 0).
+Last updated: 21 Dec 2026 (Phase 1, Task 1.5).
+
+## How to read this file
+
+- **Status:** `todo` · `content ready` (text or data exists, no code yet) · `in progress` · `done + tested` · `deferred` (with reason).
+  A row is `done + tested` only when the code is merged **and** a named test proves it.
+- **Priority and PRD phase** are copied from the PRD. Must = needed for launch. P1 = launch, P2 = months 1–4 after launch, P3 = month 5 onwards.
+  - The §17 admin table (AD-) has no phase column. Its Must rows are launch items, so they show P1. AD-14 and AD-23 are marked "Could · P3" in the PRD.
+  - Tests have no priority in the PRD. Section 22 makes "T01–T42 pass" a launch criterion, so they show "Launch gate". T23 is marked (P2) in the PRD.
+- **Build phase** is the Prompt Book phase that builds it (Appendix D2 for requirements, Appendix D1 for tests). A note in brackets says which part, for example "4 (API), 13 (UI)".
+- **Implementation** and **Tests** are filled in when the code and its tests exist: file paths and test names.
+- `docs/tools/check_trace.py` checks that every ID in `docs/prd/` has exactly one row here, and that T01–T42 are all listed.
+
+## Requirements (PRD §14 customer-facing, §17 admin)
+
+| ID | Short description | Priority | PRD phase | Build phase | Status | Implementation | Tests |
+|---|---|---|---|---|---|---|---|
+| GL-01 | Sticky header with logo, search, account and cart icon showing the item count (wishlist icon added in P2). (§14.1) | Must | P1 | 13 | todo | | |
+| GL-02 | Announcement bar editable from admin, for example "Free shipping above ₹999 · COD available". (§14.1) | Must | P1 | 13 | todo | | |
+| GL-03 | Navigation: mega menu on desktop; slide-in drawer on mobile with categories, occasions, styles, Track order … (§14.1) | Must | P1 | 13 | todo | | |
+| GL-04 | Floating WhatsApp button. (§14.1) | Must | P1 | 13 | todo | | |
+| GL-05 | Footer: about, policies, contact, store address with map link, hours, social links, payment icons, GSTIN and … (§14.1) | Must | P1 | 13 | todo | | |
+| GL-06 | Small, non-blocking cookie and consent notice. (§14.1) | Must | P1 | 4 (API), 13 | todo | | |
+| GL-07 | Everything works on screens from 320 px wide (small Android phones) up to 1920 px desktops. (§14.1) | Must | P1 | 13 | todo | | |
+| GL-08 | "Recently viewed" products strip. (§14.1) | Should | P1 | 13 | todo | | |
+| GL-09 | English / Hindi language switch for key pages. (§14.1) | Could | P2 | 16 | todo | | |
+| HM-01 | Hero banner, maximum 3 slides, with separate mobile and desktop images, each linking to a collection. (§14.2) | Must | P1 | 13 | todo | | |
+| HM-02 | Trust strip: COD available · 7-day exchange · Secure UPI and card payments · Same-day delivery in Delhi NCR. (§14.2) | Must | P1 | 13 | todo | | |
+| HM-03 | Shop by category: round image tiles, swipeable on mobile. (§14.2) | Must | P1 | 13 | todo | | |
+| HM-04 | New arrivals carousel. (§14.2) | Must | P1 | 13 | todo | | |
+| HM-05 | Watch & Shop: a row of vertical (9:16) video reels from our YouTube and Instagram. (§14.2) | Must | P1 | 13 | todo | | |
+| HM-06 | Shop by occasion: Bridal, Festive, Daily wear, Kitty party. (§14.2) | Must | P1 | 13 | todo | | |
+| HM-07 | Bestsellers carousel. (§14.2) | Must | P1 | 13 | todo | | |
+| HM-08 | Shop by price chips (under ₹499 … ₹5,000+). (§14.2) | Should | P1 | 13 | todo | | |
+| HM-09 | Real customer reviews with photos, pulled automatically from verified reviews (switched on once reviews … (§14.2) | Should | P2 | 13, 16 | todo | | |
+| HM-10 | "Visit our store in Najafgarh": store photo, map, hours, call and WhatsApp buttons. (§14.2) | Should | P1 | 13 | todo | | |
+| HM-11 | WhatsApp / email sign-up for new arrivals, with an unticked consent checkbox. (§14.2) | Should | P1 | 4 (consent API), 13 | todo | | |
+| HM-12 | YouTube channel block ("Join 29K+ viewers") with a subscribe link. (§14.2) | Could | P1 | 13 | todo | | |
+| PL-01 | Product grid: 2 columns on mobile, 4 on desktop. (§14.3) | Must | P1 | 3 (API), 13 | todo | | |
+| PL-02 | Filters from section 13. (§14.3) | Must | P1 | 3 (API), 13 | todo | | |
+| PL-03 | Sort options from section 13. (§14.3) | Must | P1 | 3 (API), 13 | todo | | |
+| PL-04 | "Load more" button with a count ("Showing 24 of 137"). (§14.3) | Must | P1 | 3 (API), 13 | todo | | |
+| PL-05 | Empty state when no product matches, with "clear filters" and suggestions. (§14.3) | Must | P1 | 3 (API), 13 | todo | | |
+| PL-06 | Category banner and a short SEO description (collapsed by default). (§14.3) | Should | P1 | 3 (API), 13 | todo | | |
+| PL-07 | Out-of-stock items move to the end of the list. (§14.3) | Should | P1 | 3 (API), 13 | todo | | |
+| PL-08 | Quick view (desktop) and quick-add with a variant picker (mobile). (§14.3) | Could | P2 | 13, 16 | todo | | |
+| SR-01 | Instant suggestions after 2 letters: products (image and price) and categories. (§14.4) | Must | P1 | 3 (API), 13 (UI) | todo | | |
+| SR-02 | Search by product code: "0142" or "SJ-NS-0142" opens that product directly. (§14.4) | Must | P1 | 3 (API), 13 (UI) | todo | | |
+| SR-03 | Spelling tolerance and Hinglish synonyms: jhumka/jhumki, kada/kade/kde, mangalsutra/mangalsutr, … (§14.4) | Must | P1 | 3 (API), 13 (UI) | todo | | |
+| SR-04 | No-results page: suggestions plus "Send us a screenshot on WhatsApp and we'll find it". (§14.4) | Must | P1 | 3 (API), 13 (UI) | todo | | |
+| SR-05 | Popular and recent searches shown when the search box opens. (§14.4) | Should | P1 | 3 (API), 13 (UI) | todo | | |
+| SR-06 | Admin report of top searches and searches with zero results (tells us what to stock and how to name things). (§14.4) | Should | P1 | 3 (API), 13 (UI) | todo | | |
+| PD-01 | Gallery of 5–8 photos: white background, on-model or neck shot, close-up of stones, and a scale shot in hand. (§14.5) | Must | P1 | 13 (UI) | content ready (Phase 0) | `catalogue/README.md` §5, checker | see Phase 0 table |
+| PD-02 | Product video in the gallery. (§14.5) | Must | P1 | 13 (UI) | content ready (Phase 0) | checker | see Phase 0 table |
+| PD-03 | Title and product code. (§14.5) | Must | P1 | 13 (UI) | todo | | |
+| PD-04 | Price block: selling price, MRP, % off, "Inclusive of all taxes". (§14.5) | Must | P1 | 3 (prior price data), 13 (UI) | todo | | |
+| PD-05 | Variant selectors: colour or stone swatches; bangle size with a "Size guide" link. (§14.5) | Must | P1 | 13 (UI) | todo | | |
+| PD-06 | Specification table: finish / plating, base metal, stones, weight (g), length / dimensions, closure type, set … (§14.5) | Must | P1 | 3, 13 (UI) | content ready (Phase 0) | template columns, checker | see Phase 0 table |
+| PD-07 | Honest disclosure line, for example "Gold-plated imitation jewellery. (§14.5) | Must | P1 | 3, 13 (UI) | content ready (Phase 0) | `catalogue/README.md` §4, checker, CLAUDE.md rule 19 | see Phase 0 table |
+| PD-08 | Stock status ("In stock", "Only 2 left"), always from real stock counts. (§14.5) | Must | P1 | 3 (data), 13 (UI) | todo | | |
+| PD-09 | Pincode check: estimated delivery date, COD available or not, same-day eligibility. (§14.5) | Must | P1 | 9 (real data), 13 (UI) | todo | | |
+| PD-10 | Buttons: Add to cart (main), Buy now, and "Ask on WhatsApp" (pre-filled with code and link). (§14.5) | Must | P1 | 13 (UI) | todo | | |
+| PD-11 | Share (WhatsApp, copy link). (§14.5) | Must | P1 | 13 (UI) | todo | | |
+| PD-12 | Trust badges: Secure payment · COD available · 7-day exchange · Quality-checked before dispatch. (§14.5) | Must | P1 | 13 (UI) | todo | | |
+| PD-13 | Accordions: Description · Care instructions · Shipping and delivery · Returns and exchange. (§14.5) | Must | P1 | 13 (UI) | todo | | |
+| PD-14 | Reviews: star breakdown, photo reviews first, "Verified buyer" badge, sort by newest or with photos. (§14.5) | Should | P2 | 13 (UI), 16 | todo | | |
+| PD-15 | Structured data for Google (price, stock, rating) so search results can show stars and price. (§14.5) | Must | P1 | 13 (UI) | todo | | |
+| PD-16 | Offers box: applicable coupons and the prepaid saving. (§14.5) | Should | P1 | 5, 13 (UI) | todo | | |
+| PD-17 | "Complete the look" (matching earrings or bangles) and "You may also like". (§14.5) | Should | P1 | 13 (UI) | todo | | |
+| PD-18 | "Notify me when back in stock" for sold-out items. (§14.5) | Could | P2 | 16 | todo | | |
+| CT-01 | Slide-out mini cart after Add to cart, with "View cart" and "Checkout". (§14.6) | Must | P1 | 13 (UI) | todo | | |
+| CT-02 | Cart page: image, name, variant, code, price, quantity stepper, remove, move to wishlist. (§14.6) | Must | P1 | 13 (UI) | todo | | |
+| CT-03 | Coupon field plus a list of coupons the customer qualifies for. (§14.6) | Must | P1 | 5, 13 (UI) | todo | | |
+| CT-04 | Price summary: subtotal, discount, shipping estimate, total, "Inclusive of GST". (§14.6) | Must | P1 | 5, 13 (UI) | todo | | |
+| CT-05 | Stock is re-checked at checkout, with a clear message if an item sold out meanwhile. (§14.6) | Must | P1 | 5 (re-check), 13 (UI) | todo | | |
+| CT-06 | Free-shipping progress bar ("Add ₹230 more for free shipping"). (§14.6) | Should | P1 | 5, 13 (UI) | todo | | |
+| CT-07 | Cart is saved across devices for logged-in customers, and on the device for 30 days for guests. (§14.6) | Should | P1 | 13 (UI) | todo | | |
+| CT-08 | Gift wrap and message card (paid add-on, never pre-ticked). (§14.6) | Should | P1 | 5, 13 (UI) | todo | | |
+| CO-01 | Single-page, mobile-first checkout in three clear steps: Contact & address → Delivery → Payment. (§14.7) | Must | P1 | 13 (UI) | todo | | |
+| CO-02 | Login with an OTP sent on WhatsApp (one-tap fill on Android) or continue as guest. (§14.7) | Must | P1 | 4, 13 (UI) | todo | | |
+| CO-03 | Address: pincode first, which auto-fills city and state. (§14.7) | Must | P1 | 4, 13 (UI) | todo | | |
+| CO-04 | Validation: 10-digit Indian mobile, 6-digit serviceable pincode, required fields. (§14.7) | Must | P1 | 4, 13 (UI) | todo | | |
+| CO-05 | Delivery options with dates and costs: Standard (3–7 days) and Same-day / next-day in Delhi NCR (eligible … (§14.7) | Must | P1 | 5, 13 (UI) | todo | | |
+| CO-06 | Payment through Razorpay: UPI (app buttons on mobile, QR code on desktop), cards, netbanking, wallets, and … (§14.7) | Must | P1 | 6, 13 (UI) | todo | | |
+| CO-07 | COD rules set from admin: maximum order value (for example ₹5,000), blocked pincodes, blocked numbers with … (§14.7) | Must | P1 | 5, 13 (UI) | todo | | |
+| CO-08 | Full price breakdown before paying: items, discount, shipping, COD fee, total. (§14.7) | Must | P1 | 5, 13 (UI) | todo | | |
+| CO-09 | Terms acceptance with policy links, and a separate, unticked marketing-consent checkbox. (§14.7) | Must | P1 | 4 (consent API), 13 (UI) | todo | | |
+| CO-10 | Payment failure: order stays "Pending payment" with Retry and Change method. (§14.7) | Must | P1 | 6, 13 (UI) | todo | | |
+| CO-11 | Orders are confirmed only after Razorpay's signed webhook. (§14.7) | Must | P1 | 6, 13 (UI) | todo | | |
+| CO-12 | Checkout page loads in under 2 seconds on 4G. (§14.7) | Must | P1 | 13 (UI) | todo | | |
+| CO-13 | Prepaid incentive message ("Save ₹50 with UPI"). (§14.7) | Should | P1 | 5, 13 (UI) | todo | | |
+| CO-14 | One-click checkout with saved addresses across stores and COD risk scoring (Razorpay Magic Checkout, … (§14.7) | Could | P2 | 13 (UI), 16 | todo | | |
+| CO-15 | The server recalculates every amount (prices, discounts, tax, shipping, COD fee) before creating the payment, … (§14.7) | Must | P1 | 5, 13 (UI) | todo | | |
+| CO-16 | Orders above ₹2 lakh ask for the buyer's PAN, or Form 97 if they have none (Rule 159, Income-tax Rules 2026). (§14.7) | Must | P1 | 5, 13 (UI) | todo | | |
+| OP-01 | Thank-you page: order number, items, payment status, expected delivery date, "Track order", "Continue … (§14.8) | Must | P1 | 13 | todo | | |
+| OP-02 | Confirmation on WhatsApp and email within 1 minute. (§14.8) | Must | P1 | 10 | todo | | |
+| OP-03 | GST invoice PDF created automatically, attached to the email and downloadable from the account. (§14.8) | Must | P1 | 8 | todo | | |
+| OP-04 | Customer can cancel before dispatch from the account. (§14.8) | Must | P1 | 6 | todo | | |
+| OP-05 | COD verification: a WhatsApp message with "Confirm / Cancel" buttons. (§14.8) | Must | P1 | 6, 10 (buttons) | todo | | |
+| AC-01 | Login or sign-up with an OTP sent on WhatsApp (SMS fallback later, if needed). (§14.9) | Must | P1 | 4 | todo | | |
+| AC-02 | My orders: list, status, details, invoice download, track, reorder. (§14.9) | Must | P1 | 13 | todo | | |
+| AC-03 | Saved addresses, and return / exchange requests with status (wishlist added in P2). (§14.9) | Must | P1 | 13 | todo | | |
+| AC-04 | Profile and message preferences (opt out of WhatsApp, SMS or email marketing at any time). (§14.9) | Must | P1 | 4 | todo | | |
+| AC-05 | "Delete my account and data" request (privacy law requirement, section 20). (§14.9) | Must | P1 | 4 | todo | | |
+| AC-06 | Google sign-in. (§14.9) | Could | P2 | 16 | todo | | |
+| AC-07 | Loyalty points and referral code. (§14.9) | Could | P2 | 16 | todo | | |
+| TR-01 | Public "Track order" page: order number + phone number shows a visual timeline. (§14.10) | Must | P1 | 4 (token), 13 (UI) | todo | | |
+| TR-02 | Live courier events from Shiprocket: courier name, tracking (AWB) number, each scan, expected delivery date. (§14.10) | Must | P1 | 9, 13 (UI) | todo | | |
+| TR-03 | Failed-delivery (NDR) handling: customer gets a WhatsApp message with options to reattempt tomorrow, change … (§14.10) | Must | P1 | 9, 13 (UI) | todo | | |
+| RX-01 | Request from My account or the Track page within the policy window (7 days from delivery). (§14.11) | Must | P1 | 7 | todo | | |
+| RX-02 | Select item(s) and a reason (damaged, wrong item, quality issue, didn't like it). (§14.11) | Must | P1 | 7 | todo | | |
+| RX-03 | Choose the outcome allowed by policy: exchange (same or another item), store credit, or refund. (§14.11) | Must | P1 | 7 | todo | | |
+| RX-04 | Admin approves or rejects with a reason. (§14.11) | Must | P1 | 7 | todo | | |
+| RX-05 | Refund to the original payment method for prepaid orders. (§14.11) | Must | P1 | 7 | todo | | |
+| RX-06 | Every returned piece is checked against its packing record (tag number, weight, photos) before any refund or … (§14.11) | Must | P1 | 7 | todo | | |
+| RV-01 | Automatic review request 3 days after delivery (WhatsApp and email) with a one-tap link. (§14.12) | Should | P2 | 16 | todo | | |
+| RV-02 | Star rating, text, up to 5 photos. (§14.12) | Should | P2 | 16 | todo | | |
+| WL-01 | Wishlist available to guests on the device; saved to the account after login. (§14.12) | Should | P2 | 16 | todo | | |
+| OF-01 | Coupon types: % off, flat ₹ off, free shipping, buy X get Y, first order, prepaid only, category-specific, … (§14.12) | Must | P1 | 5 | todo | | |
+| OF-02 | Scheduled sale prices with start and end times, without a code. (§14.12) | Must | P1 | 5 | todo | | |
+| OF-03 | Countdown timers only when the sale really ends at that time. (§14.12) | Must | P1 | 5 | todo | | |
+| RV-03 | Small reward (for example a ₹50 coupon) for a review with photos, whatever the rating. (§14.12) | Could | P2 | 16 | todo | | |
+| OF-04 | Referral: "Give ₹100, get ₹100". (§14.12) | Could | P2 | 16 | todo | | |
+| CP-01 | About us: story, family, years in business, real store photos. (§14.13) | Must | P1 | 13 | todo | | |
+| CP-02 | Contact: form, WhatsApp, phone, email, store address with Google Map, hours. (§14.13) | Must | P1 | 13 | content ready (Phase 0) | `content/policies/contact.md` | see Phase 0 table |
+| CP-03 | FAQs: shipping, COD, what "gram gold", "micro-polish" and "anti-tarnish" mean, plating care, sizes, exchange. (§14.13) | Must | P1 | 13 | todo | | |
+| CP-04 | All policy pages from section 21, plus grievance officer details. (§14.13) | Must | P1 | 13 | content ready (Phase 0) | `content/policies/*.md` | see Phase 0 table |
+| CP-05 | Watch & Shop page: all product videos, filterable by category, each linked to its product. (§14.13) | Must | P1 | 13 | todo | | |
+| CP-06 | Size guides: bangle, ring, necklace length (Appendix D). (§14.13) | Must | P1 | 13 | content ready (Phase 0) | `size_options` rules in checker | see Phase 0 table |
+| CP-07 | Jewellery care guide. (§14.13) | Should | P1 | 13 | todo | | |
+| CP-08 | Blog and style guides (bridal looks, festive edits) for Google traffic. (§14.13) | Could | P2 | 16 | todo | | |
+| AD-01 | Products: add and edit with every attribute (Appendix D), multiple photos, video link, auto-generated code, … (§17) | Must | P1 | 3 | todo | | |
+| AD-02 | Stock: quantity per variant, live reservations visible, low-stock alert threshold, stock change history. (§17) | Must | P1 | 3 (stock data) | todo | | |
+| AD-03 | Orders: list with filters (status, payment method, date, pincode), order detail, only the status moves … (§17) | Must | P1 | 6 (status layer) | todo | | |
+| AD-04 | Shipping: push orders to Shiprocket, choose a courier (cheapest or fastest), bulk-print labels and manifest, … (§17) | Must | P1 | 9 | todo | | |
+| AD-05 | GST invoices and credit notes: sequential numbering per financial year with no gaps, GSTIN, HSN code, place … (§17) | Must | P1 | 8 | todo | | |
+| AD-06 | Returns: request queue, approve or reject with a reason, reverse pickup, QC (AD-20), then refund, replacement … (§17) | Must | P1 | 7 | todo | | |
+| AD-07 | Customers: list, order history, total spent, tags (VIP, RTO risk, reseller), notes, block COD for a customer. (§17) | Must | P1 | 11 | todo | | |
+| AD-08 | Coupons and sales: every type in OF-01 and OF-02, with usage reports. (§17) | Must | P1 | 5 | todo | | |
+| AD-09 | Store content: a simple page with fixed slots for hero slides, announcement bar, home-section order and menu … (§17) | Must | P1 | 11 | todo | | |
+| AD-10 | Reports: daily and weekly sales; orders by status; prepaid vs COD; RTO %; top products and categories; low … (§17) | Must | P1 | 11 | todo | | |
+| AD-11 | Staff roles and two-factor login. (§17) | Must | P1 | 11 | todo | | |
+| AD-12 | On the phone: admin and staff screens work in a phone browser. (§17) | Must | P1 | 10 (alerts), 11 | todo | | |
+| AD-13 | Settings: shipping zones and rates, COD rules, tax, payment methods, email and WhatsApp templates. (§17) | Must | P1 | 5 | todo | | |
+| AD-15 | Audit log: every admin action, recording who, what, the old and new values, the time and the IP address. (§17) | Must | P1 | 11 | todo | | |
+| AD-16 | Refund approvals: request, then approve, with the two-person rule and the limit from section 11. (§17) | Must | P1 | 7, 11 (screens) | todo | | |
+| AD-17 | Review queue: some orders are held before packing for a manual check. (§17) | Must | P1 | 6 (lean hold), 11 (screens) | todo | | |
+| AD-18 | Exceptions dashboard: reconciliation mismatches, failed jobs and webhooks, orders stuck in a status, failed … (§17) | Must | P1 | 11 (screens) | todo | | |
+| AD-19 | Packing screen: open the order, enter the tag number for each piece, the weight and photos (video above … (§17) | Must | P1 | 7, 11 (screens) | todo | | |
+| AD-20 | Returns QC screen: check the tag number, weight and condition photos, and record the result. (§17) | Must | P1 | 7 (APIs), 11 (screens) | todo | | |
+| AD-21 | "Sold in store" screen: type or scan the product code, enter the quantity, done in 10 seconds on a phone at … (§17) | Must | P1 | 6 (API), 11 (screens) | todo | | |
+| AD-22 | Switches: turn COD off, pause checkout with a message, hide a payment method, or (P2) switch to the backup … (§17) | Must | P1 | 5 (settings), 11 (screens) | todo | | |
+| AD-14 | In-store POS linked to the same stock. (§17) | Could | P3 | 17 | todo | | |
+| AD-23 | Metal-rate pricing panel, only if real gold or silver is added (section 13). (§17) | Could | P3 | 17 | todo | | |
+
+## Tests T01–T42 (PRD §22)
+
+| ID | Short description | Priority | PRD phase | Build phase | Status | Implementation | Tests |
+|---|---|---|---|---|---|---|---|
+| T01 | Search "0142" → Opens product SJ-NS-0142 directly | Launch gate | P1 | Task 3.6 (API); again in 13.2 (UI), 14 | todo | | |
+| T02 | Search "kde" and "mojonight" → Shows kadas and moissanite products | Launch gate | P1 | Task 3.6; again in 13.2, 14 | todo | | |
+| T03 | Apply 3 filters on mobile, then remove one chip → Results update correctly; the count matches | Launch gate | P1 | Task 3.5 (API facets); again in 13.2, 14 | todo | | |
+| T04 | Open a product from page 2, press back → Returns to the same position in the list | Launch gate | P1 | Task 13.2; again in 14 | todo | | |
+| T05 | Pincode check: Delhi NCR, another state, unserviceable → Correct date; same-day shown only in NCR; a clear "not deliverable" message | Launch gate | P1 | Task 5.3 (rules), 9.1 (real); again in 13.2, 14 | todo | | |
+| T06 | Tap the product video on 4G → Plays within 3 seconds; the page was fast before the tap | Launch gate | P1 | Task 13.2; again in 13.4, 14 | todo | | |
+| T07 | 50 checkouts fired at the same moment for the last unit → Exactly one order; the other 49 see "sold out" before paying | Launch gate | P1 | Task 6.4; again in 14 (chaos) | todo | | |
+| T08 | Apply an expired, a valid, and a below-minimum coupon → The correct message for each; totals correct | Launch gate | P1 | Task 5.5; again in 13.3, 14 | todo | | |
+| T09 | Guest checkout with UPI (test success) → Order confirmed, stock reduced, invoice created, WhatsApp + email within 1 … | Launch gate | P1 | Task 6.5 (API), 10.1 (messages); again in 13.3, 14 | todo | | |
+| T10 | UPI payment failure, then retry with card → One order, one payment; no duplicate | Launch gate | P1 | Task 6.6; again in 13.3, 14 | todo | | |
+| T11 | Close the browser during payment; the payment succeeds → The webhook confirms the order anyway; customer notified | Launch gate | P1 | Task 6.5; again in 14 | todo | | |
+| T12 | Unpaid order left alone → Stock released at 15 minutes; reminder only if still in stock; order closed at … | Launch gate | P1 | Task 6.4, 6.5; again in 13.3, 14 | todo | | |
+| T13 | COD order above the COD limit, and an order above ₹2 lakh → COD hidden with an explanation; PAN asked above ₹2 lakh | Launch gate | P1 | Task 5.4; again in 13.3, 14 | todo | | |
+| T14 | COD order: customer taps Cancel on WhatsApp → Order cancelled, stock released, admin sees the reason | Launch gate | P1 | Task 6.8 (API), 10.2 (buttons); again in 14 | todo | | |
+| T15 | Order to Delhi and to Maharashtra → Invoice shows CGST + SGST for Delhi and IGST for Maharashtra | Launch gate | P1 | Task 5.2 (tax), 8.1 (invoice); again in 14 | todo | | |
+| T16 | Order sent to Shiprocket, label printed, courier scan → Status changes to Shipped automatically; tracking page and WhatsApp updated | Launch gate | P1 | Task 9.3; again in 14 | todo | | |
+| T17 | Failed delivery (NDR) → Customer gets reattempt options; admin sees it in the daily list | Launch gate | P1 | Task 9.3, 10.2; again in 14 | todo | | |
+| T18 | Return request on day 6 and on day 8 → Allowed on day 6; not offered on day 8 | Launch gate | P1 | Task 7.4; again in 13.3, 14 | todo | | |
+| T19 | Return with a wrong tag number or a weight outside tolerance → QC fails; no refund; the piece is sent back with photos | Launch gate | P1 | Task 7.4; again in 11.3, 14 | todo | | |
+| T20 | Customer cancels a prepaid order before dispatch → Automatic full refund; stock restored; ledger and credit note correct | Launch gate | P1 | Task 6.8, 7.2; again in 14 | todo | | |
+| T21 | Request an OTP 4 times in 5 minutes → The fourth request is blocked with a wait message | Launch gate | P1 | Task 4.2; again in 13.3, 14 | todo | | |
+| T22 | A packer opens settings, exports customers, or calls an admin API directly → Denied, and logged in the audit log | Launch gate | P1 | Task 11.1; again in 14 | todo | | |
+| T23 | (P2) Review submitted by a non-buyer → Not allowed; buyer reviews show "Verified buyer" | P2 gate | P2 | Task 16.1; again in — | todo | | |
+| T24 | Counter sale entered on the phone screen → Online stock drops at once; entry is in the audit log | Launch gate | P1 | Task 6.8 (API), 11.3 (screen); again in 14 | todo | | |
+| T25 | "Delete my data" request → Personal data erased; invoices kept as tax law requires; confirmation sent | Launch gate | P1 | Task 4.5; again in 8.3, 14 | todo | | |
+| T26 | Old product URL after renaming → Redirects (301) to the new URL | Launch gate | P1 | Task 3.2 (API); again in 13.4, 14 | todo | | |
+| T27 | GA4 purchase event for a test order → Fires once with the correct value and items | Launch gate | P1 | Task 13.4; again in 14 | todo | | |
+| T28 | Restore a production backup onto a fresh VPS, timed → Store works; data within 5 minutes of the failure point; time under 4 hours … | Launch gate | P1 | Task 2B.5; again in 14, monthly × 3, then quarterly | todo | | |
+| T29 | The same webhook sent 3 times → One order, one ledger row, one message | Launch gate | P1 | Task 6.3; again in 14 (chaos) | todo | | |
+| T30 | Customer pays twice for one checkout (two tabs) → One order; the second payment refunded automatically; customer told | Launch gate | P1 | Task 6.6 (+7.2 executes); again in 14 | todo | | |
+| T31 | Server stopped after payment, before the order is created → After restart, the webhook retry or the 15-minute check creates the order; … | Launch gate | P1 | Task 6.5, 6.7; again in 14 (chaos) | todo | | |
+| T32 | Payment arrives after the reservation expired and the piece sold → Automatic full refund and an apology message; no second order | Launch gate | P1 | Task 6.6; again in 14 | todo | | |
+| T33 | Browser sends a lowered price or total → Ignored; the Razorpay order has the correct amount; attempt logged | Launch gate | P1 | Task 5.6, 6.5; again in 14 | todo | | |
+| T34 | Customer A changes the ID in the URL to open customer B's order, invoice or … → "Not found"; attempt logged | Launch gate | P1 | Task 4.3; again in 12.1, 14 | todo | | |
+| T35 | A single-use coupon used from two tabs at once → Exactly one succeeds | Launch gate | P1 | Task 5.5; again in 14 | todo | | |
+| T36 | Refund double-clicked, retried after a timeout, and an over-refund attempted → Exactly one refund; the over-refund is rejected by the database | Launch gate | P1 | Task 7.2; again in 14 (chaos) | todo | | |
+| T37 | OTP requested 50 times from one IP for different numbers → Blocked; Turnstile challenge; alert sent | Launch gate | P1 | Task 4.2; again in 14 | todo | | |
+| T38 | Admin or staging opened without a Cloudflare Access login → Blocked before reaching the server | Launch gate | P1 | Task 2B.3; again in 14 | todo | | |
+| T39 | Refund and shipping webhooks arrive out of order → Final status correct; no invalid status move | Launch gate | P1 | Task 6.3, 7.2, 9.3; again in 14 | todo | | |
+| T40 | k6 load test: 100 shoppers at once with 10 orders a minute, then raised to 3–5× → At 100: errors under 1%, checkout p95 under 1.5 s. | Launch gate | P1 | Task 14.2; again in Before every festive sale | todo | | |
+| T41 | Payment-outage drill: switch hides online payment (AD-22) → A clear message; COD within limits still works; switching back restores payment | Launch gate | P1 | Task 5.1, 11.3; again in 14, 16.4 | todo | | |
+| T42 | Counter sale entered while an online customer pays for the last unit → Only one sale succeeds; the other side sees "sold out" or is refunded … | Launch gate | P1 | Task 6.4, 6.8; again in 14 | todo | | |
 
 ## Phase 0 · Groundwork (PRD milestone M1)
 
@@ -37,5 +236,17 @@ Phase 0 builds no store code. It produces the decisions, rules, text and data th
 | Domain on Cloudflare | **Deferred** by owner (decision 4); only a nameserver change |
 | First 20 real products | **Replaced by 20 dummy products** (codes 9001–9020) by owner choice |
 
-## Tests T01–T42
-None apply to Phase 0. The first ones arrive in Phase 1 (CI) and Phase 3.
+## Phase 1 · Repository and local foundation
+
+Phase 1 builds no PRD requirement ID. It builds the base that every later ID stands on (PRD §7, §8, §19).
+
+| Item | Task | Files | Proof | Status |
+|---|---|---|---|---|
+| Repo skeleton, PRD text copies, this trace, ADR folder | 1.1 | `docs/prd/`, `docs/tools/check_trace.py`, `docs/adr/` | `docs/tools/test_check_trace.py` (17 tests) | done + tested |
+| Monorepo, pinned versions, strict TypeScript, ESLint/Prettier, `pnpm check` | 1.2 | `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `apps/*`, `packages/shared`, ADR 0002 | `pnpm check` (6/6 green), `pnpm build` (both apps) | done (checked by hand; CI in Task 1.5) |
+| Medusa config: Postgres/Redis from env, Redis event bus, workflow engine, locking, caching, worker mode, R2/local files | 1.2 | `apps/backend/medusa-config.ts`, `apps/backend/src/lib/env.ts` | backend started against local Postgres 17 and Redis 7.4; `apps/backend/src/lib/__tests__/env.test.ts` (incl. `secretEnv`: weak secrets refused in production) | done + tested |
+| Idempotent base seed: India region, INR, tax-inclusive, placeholder 3% GST, "Website" channel, "Najafgarh store" | 1.2 | `apps/backend/src/scripts/seed-base.ts` | `apps/backend/integration-tests/http/seed-base.spec.ts` (idempotent; store API returns India/INR; no payment provider; location linked to manual fulfilment) | done + tested |
+| Docker dev environment and `pnpm dev:*` scripts | 1.3 | `docker-compose.dev.yml`, `docker/`, `scripts/dev.mjs`, `.env.example`, ADR 0005 | clean-copy run, screenshots in `docs/evidence/task-1.3/`; `apps/storefront/e2e/smoke.spec.ts`; `packages/shared/src/__tests__/backend-url.test.ts` | done + tested |
+| Test foundation: Vitest, Medusa integration runner, concurrency helper, msw, Playwright; ADR 0004 | 1.4 | `apps/backend/vitest.config.mts`, `jest.config.js`, `tests/helpers/`, `apps/storefront/playwright.config.ts` | `tests/helpers/concurrency.test.ts`, `tests/concurrency-demo.int.test.ts`, `tests/helpers/msw.test.ts`, `e2e/smoke.spec.ts` | done + tested |
+| Money: paise, ₹ format, GST from inclusive prices, Medusa converters; ADR 0003 (CLAUDE.md rule 1) | 1.4 | `apps/backend/src/lib/money.ts` | `apps/backend/src/lib/__tests__/money.test.ts` (100% coverage, enforced) | done + tested |
+| CI, dependency audit gate, secret scan, Dependabot, PR template, CODEOWNERS, branch protection guide | 1.5 | `.github/`, `scripts/audit-check.mjs`, `audit-allowlist.json`, `docs/github-setup.md` | `scripts/audit-check.test.mjs`; actionlint; CI run on GitHub | done + tested (branch protection deferred by owner) |

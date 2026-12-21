@@ -12,13 +12,15 @@
 
 ## Stack (pinned; never upgrade unless the task says so)
 - TypeScript strict everywhere. Node.js 22 LTS. pnpm workspaces.
-- apps/backend: Medusa v2 (exact version pinned in package.json; check it before using any API).
+- apps/backend: Medusa v2 (exact version pinned in package.json; check it before using any API). Docs for the
+  installed version: apps/backend/node_modules/@medusajs/<package>/AGENTS.md. Versions and why: docs/adr/0002.
 - apps/storefront: Next.js App Router + Tailwind, from Medusa's Next.js starter.
 - PostgreSQL (major version pinned in docker-compose), Redis, BullMQ for our own jobs.
 - Payments: Razorpay via our own Medusa payment module provider. Shipping: Shiprocket.
 - Messages: Meta WhatsApp Cloud API (direct), email via Resend (or Brevo). Owner alerts: Telegram bot.
 - Files: Cloudflare R2 (S3 API). Hosting: one Hostinger KVM VPS, Docker Compose, Caddy, behind Cloudflare.
-- Tests: Vitest (unit + integration against real Postgres/Redis in Docker), Playwright (E2E), k6 (load).
+- Tests: Vitest (our unit tests), Medusa's official test runner on Jest (integration tests against real
+  Postgres/Redis in Docker; Medusa's test tools need Jest, docs/adr/0004), Playwright (E2E), k6 (load).
 - Until Phase 2B everything runs locally (decision 4). Use test keys only. Webhooks reach the local
   backend through the dev tunnel, which forwards /hooks/* only.
 
@@ -82,9 +84,24 @@
 - Explain things to the owner in plain language when asked; the owner is not a developer.
 
 ## Commands (keep this section up to date)
-- Start everything locally: `pnpm dev:up` (fill in as the project grows)
-- Tests: `pnpm test`, `pnpm test:integration`, `pnpm test:e2e`
-- Typecheck and lint: `pnpm check`
+- Start everything locally: `pnpm dev:up` (Docker: Postgres 17, Redis 7.4, Mailpit, backend, storefront; runs
+  migrations + base seed + local admin, writes apps/storefront/.env.local). Storefront :8000, admin :9000/app
+  (admin@example.com / devpassword123, fake), emails :8025. Stop: `pnpm dev:down`. Wipe data: `pnpm dev:reset`
+  (asks; `--yes` skips the question). Also `pnpm db:migrate`, `pnpm db:seed`, `pnpm logs [service]`.
+  Machine-only Docker changes go in the gitignored docker-compose.dev.override.yml.
+- Tests: `pnpm test` (Vitest unit + coverage; money.ts must stay at 100%), `pnpm test:integration` (needs
+  `pnpm dev:up`: our DB tests on Vitest + Medusa's runner on Jest), `pnpm test:e2e` (Playwright, needs the app
+  running; first time: `pnpm --filter @shiva/storefront exec playwright install chromium`), `pnpm test:all`.
+  Helpers: apps/backend/tests/helpers (runConcurrently for races, mswServer for fake HTTP, createTestSchema).
+- Typecheck and lint: `pnpm check` (Turborepo runs it in every package); format: `pnpm format`, `pnpm format:check`
+- Dependency audit: `pnpm audit:check` (fails on high/critical not in audit-allowlist.json, or past its reviewBy);
+  tests of repo scripts: `pnpm test:scripts`
+- CI: .github/workflows/ci.yml (actions pinned by SHA; E2E on main or PRs labelled "e2e"). Owner settings:
+  docs/github-setup.md
+- Build both apps: `pnpm build` (the storefront build needs the backend running)
 - Catalogue sheet check (Phase 0, Python stdlib, see docs/adr/0001):
   `python3 catalogue/tools/validate_catalogue.py <sheet.csv> --images <photo folder>`;
   its tests: `python3 -m unittest discover -s catalogue/tools`
+- Requirement trace check (every PRD ID and T01-T42 listed once): `python3 docs/tools/check_trace.py`;
+  its tests: `python3 -m unittest discover -s docs/tools`
+- PRD text copies for searching: `grep -rn "<ID or words>" docs/prd` (the PDF is the source of truth)
