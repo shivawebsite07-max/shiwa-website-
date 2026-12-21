@@ -74,10 +74,11 @@ describe("assertNoLiveKeys", () => {
   })
 
   it("names the setting but never prints the key", () => {
-    const secret = "rzp_live_VERYSECRET42"
+    // Fake value, built from parts so the secret scanner doesn't mistake it for a real key
+    const fakeLiveKey = ["rzp", "live", "FAKE0000NOTREAL"].join("_")
     let message = ""
     try {
-      assertNoLiveKeys({ RAZORPAY_KEY_ID: secret })
+      assertNoLiveKeys({ RAZORPAY_KEY_ID: fakeLiveKey })
     } catch (error) {
       message = (error as Error).message
     }
