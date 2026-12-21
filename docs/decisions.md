@@ -36,7 +36,7 @@ Things that need care while everything runs on your computer:
 | Item | Status |
 |---|---|
 | 0-a Decisions 1–24 | Done. Recorded in this file. |
-| 0-b "What we still need" list (PRD §2) | Done by the owner. Q6, Q7, Q9 and Q10 below still need to be written into this file. |
+| 0-b "What we still need" list (PRD §2) | Done by the owner. Q6, Q7 and Q10 below still need to be written into this file. |
 | 0-c Accounts in the business's name, Bitwarden, 2FA | Done |
 | 0-d Domain | Bought. **The owner will connect it (nameservers to Cloudflare) only after the store is built and tested locally.** See the note below. |
 | 0-e CA confirmation (GSTIN, HSN 7117 at 3%, tax on shipping, COD fee, gift wrap) | **Moved to a later phase.** Until then the code uses 3% everywhere, marked "CA to confirm", and the rate stays a setting. Must be done before Phase 8 invoices go live, and before launch at the latest. |

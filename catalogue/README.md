@@ -129,4 +129,4 @@ The checker is a helper. The real import (Prompt Book Task 3.3) repeats every ch
 
 - HSN 7117 and GST 3%: CA to confirm before Phase 8 / launch (decisions Part 0, item 4).
 - Maker / packer wording and the disclosure line: lawyer to confirm (see `content/policies/README.md`).
-- 925 silver (Q9): not decided; `real_metal` stays `N` until then.
+- 925 silver (Q9): the owner confirmed there are no real silver pieces; `real_metal` is always `N`.
