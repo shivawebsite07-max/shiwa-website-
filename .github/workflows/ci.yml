@@ -106,6 +106,10 @@ jobs:
         ports: ["6379:6379"]
         options: >-
           --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 20
+      mailpit:
+        # Fake mail server for the email integration test (Task 2A.3); nothing leaves the runner
+        image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+        ports: ["1025:1025", "8025:8025"]
     env:
       # Fake CI-only values (the repo is public; nothing here is a real secret)
       DB_HOST: localhost
