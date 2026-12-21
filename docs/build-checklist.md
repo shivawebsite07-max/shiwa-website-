@@ -11,7 +11,7 @@ then 16 and 17 after launch.
 | Phase | Name | Status |
 |---|---|---|
 | 0 | Groundwork | Done (gate passed 21 Dec 2026) |
-| 1 | Repository and local foundation | Done (gate passed 21 Dec 2026; branch protection deferred by owner) |
+| 1 | Repository and local foundation | Done (gate passed 21 Dec 2026; branch protection on 22 Dec 2026) |
 | 2A | Cloudflare, coming-soon site, email, tunnel | Code done; **gate failed 22 Dec 2026**, stays open (needs the domain) |
 | 3–17 | Everything else | Not started |
 
@@ -55,7 +55,7 @@ Tasks
 Gate
 - [x] `pnpm dev:up` starts Postgres, Redis, backend, storefront; admin opens locally
 - [x] `pnpm check` and `pnpm test` pass; integration harness runs on real Postgres and Redis
-- [~] GitHub Actions on every push and PR: done. **Branch protection on `main`: deferred by owner** (before Phase 2B)
+- [x] GitHub Actions on every push and PR; branch protection on `main` (ruleset, 22 Dec 2026)
 - [x] CLAUDE.md, PROGRESS.md, requirement tracker, PRD text copies, ADR folder
 - [x] Medusa version pinned (ADR 0002); no secrets in the repo; secret scanning on
 
@@ -357,7 +357,6 @@ Gate
 | Coming-soon site going live (not preview) | Real Q6, Q7, Q11 details and the lawyer's terms §10 |
 | Tests on the owner's computer (Telegram, Sentry, R2 upload, tunnel) | Owner's computer set up (Task 1.0) |
 | R2 tokens for media, private, backups | Phase 2B |
-| Branch protection on `main` | Owner, before Phase 2B |
 | WhatsApp templates submission | Meta business verification |
 | CA confirmation (Q13) | Owner, before Phase 5 |
 | Partner signature (Q14) | Owner, before Phase 15 |
