@@ -78,8 +78,14 @@ services:
     working_dir: /app/apps/backend
     # Dev only: migrations run on every start, then the backend runs with hot reload
     command: ["sh", "-c", "pnpm exec medusa db:migrate && exec pnpm exec medusa develop"]
+    # Your own settings (email, Sentry, Telegram, test payment keys) come from the root .env. The values under
+    # "environment" below win over .env. The backend refuses to start if .env holds a live payment key.
+    env_file:
+      - path: .env
+        required: false
     environment:
       NODE_ENV: development
+      APP_ENV: development
       DATABASE_URL: postgres://${POSTGRES_USER:-medusa}:${POSTGRES_PASSWORD:-devpassword}@postgres:5432/${POSTGRES_DB:-medusa}?sslmode=disable
       REDIS_URL: redis://redis:6379
       STORE_CORS: http://localhost:8000

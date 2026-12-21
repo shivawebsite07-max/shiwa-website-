@@ -18,7 +18,7 @@ We're a family jewellery store in Najafgarh, New Delhi. Visit us, call us, or me
 - Phone: {PHONE}
 - Email: {EMAIL_SUPPORT}
 - Support hours: {HOURS}
-- Contact form: below (we reply within **[1 working day]**). **Owner:** confirm this reply time.
+- Contact form: on this page once our online store launches (we reply within **[1 working day]**). **Owner:** confirm this reply time.
 
 ## Visit our store
 
