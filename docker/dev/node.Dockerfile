@@ -1,6 +1,6 @@
 # Development image for the Medusa backend and the Next.js storefront (docker-compose.dev.yml).
 # Not used in production. Runs as the image's non-root "node" user (uid 1000).
-FROM node:22.23.5-alpine@sha256:4e5e4d771c83a7427bf92fa7706b43a3bb0e0374ff2583319a4af2e46e05e694
+FROM node:22.24.0-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
 
 # pnpm at the exact version in package.json "packageManager"
 RUN npm install -g pnpm@10.28.0 && npm cache clean --force
