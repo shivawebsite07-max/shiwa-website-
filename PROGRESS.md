@@ -241,6 +241,8 @@ then move to `p=quarantine` (`infra/email/README.md`).
 - Open questions are asked **only when the phase that needs them starts**.
 
 ## Next
+Dependabot pull request #6 (Node 22.24 in `docker/dev` only, which would fail `pnpm pins:check`) closed unmerged on 22 Dec 2026 at the owner's request. Node moves to a newer 22.x later in one change across `.nvmrc`, CI and every Dockerfile.
+
 Full phase-by-phase checklist (done, paused, left, and the information needed from the owner): `docs/build-checklist.md`.
 
 1. Owner: follow `infra/cloudflare/README-2A.md` parts 1–7 (and part 8 for the Pages site).

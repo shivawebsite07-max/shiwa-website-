@@ -358,7 +358,6 @@ Gate
 | Tests on the owner's computer (Telegram, Sentry, R2 upload, tunnel) | Owner's computer set up (Task 1.0) |
 | R2 tokens for media, private, backups | Phase 2B |
 | Branch protection on `main` | Owner, before Phase 2B |
-| Dependabot PR #6 (Node 22.24 in one file only) | Don't merge; full pin update later |
 | WhatsApp templates submission | Meta business verification |
 | CA confirmation (Q13) | Owner, before Phase 5 |
 | Partner signature (Q14) | Owner, before Phase 15 |
