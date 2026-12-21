@@ -3,7 +3,7 @@
 Every requirement ID in PRD sections 14 and 17 (GL-01 … AD-23, 137 IDs) and every test T01–T42 from PRD section 22.
 The PRD is the source of truth; the text copies are in `docs/prd/`. Update this file at the end of every task.
 
-Last updated: 21 Dec 2026 (Phase 1, Task 1.3).
+Last updated: 21 Dec 2026 (Phase 1, Task 1.4).
 
 ## How to read this file
 
@@ -244,8 +244,9 @@ Phase 1 builds no PRD requirement ID. It builds the base that every later ID sta
 |---|---|---|---|---|
 | Repo skeleton, PRD text copies, this trace, ADR folder | 1.1 | `docs/prd/`, `docs/tools/check_trace.py`, `docs/adr/` | `docs/tools/test_check_trace.py` (17 tests) | done + tested |
 | Monorepo, pinned versions, strict TypeScript, ESLint/Prettier, `pnpm check` | 1.2 | `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `apps/*`, `packages/shared`, ADR 0002 | `pnpm check` (6/6 green), `pnpm build` (both apps) | done (checked by hand; CI in Task 1.5) |
-| Medusa config: Postgres/Redis from env, Redis event bus, workflow engine, locking, caching, worker mode, R2/local files | 1.2 | `apps/backend/medusa-config.ts`, `apps/backend/src/lib/env.ts` | backend started against local Postgres 17 and Redis 7.4; all Redis modules connected | done (unit tests for `env.ts` in Task 1.4) |
-| Idempotent base seed: India region, INR, tax-inclusive, placeholder 3% GST, "Website" channel, "Najafgarh store" | 1.2 | `apps/backend/src/scripts/seed-base.ts` | run twice on a fresh database: second run created nothing; one of each row and link | in progress (integration test in Task 1.4) |
-| Docker dev environment and `pnpm dev:*` scripts | 1.3 | `docker-compose.dev.yml`, `docker/`, `scripts/dev.mjs`, `.env.example`, ADR 0005 | clean-copy run, screenshots in `docs/evidence/task-1.3/` | done (checked by hand; E2E smoke test in Task 1.4) |
-| Test foundation, `money.ts`, ADR 0003 and 0004 | 1.4 | | | todo |
+| Medusa config: Postgres/Redis from env, Redis event bus, workflow engine, locking, caching, worker mode, R2/local files | 1.2 | `apps/backend/medusa-config.ts`, `apps/backend/src/lib/env.ts` | backend started against local Postgres 17 and Redis 7.4; `apps/backend/src/lib/__tests__/env.test.ts` | done + tested |
+| Idempotent base seed: India region, INR, tax-inclusive, placeholder 3% GST, "Website" channel, "Najafgarh store" | 1.2 | `apps/backend/src/scripts/seed-base.ts` | `apps/backend/integration-tests/http/seed-base.spec.ts` (idempotent; store API returns India/INR) | done + tested |
+| Docker dev environment and `pnpm dev:*` scripts | 1.3 | `docker-compose.dev.yml`, `docker/`, `scripts/dev.mjs`, `.env.example`, ADR 0005 | clean-copy run, screenshots in `docs/evidence/task-1.3/`; `apps/storefront/e2e/smoke.spec.ts`; `packages/shared/src/__tests__/backend-url.test.ts` | done + tested |
+| Test foundation: Vitest, Medusa integration runner, concurrency helper, msw, Playwright; ADR 0004 | 1.4 | `apps/backend/vitest.config.mts`, `jest.config.js`, `tests/helpers/`, `apps/storefront/playwright.config.ts` | `tests/helpers/concurrency.test.ts`, `tests/concurrency-demo.int.test.ts`, `tests/helpers/msw.test.ts`, `e2e/smoke.spec.ts` | done + tested |
+| Money: paise, ₹ format, GST from inclusive prices, Medusa converters; ADR 0003 (CLAUDE.md rule 1) | 1.4 | `apps/backend/src/lib/money.ts` | `apps/backend/src/lib/__tests__/money.test.ts` (100% coverage, enforced) | done + tested |
 | CI, Dependabot, PR template, CODEOWNERS, branch protection guide | 1.5 | | | todo |

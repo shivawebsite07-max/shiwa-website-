@@ -1,7 +1,10 @@
 const { loadEnv } = require("@medusajs/utils")
 loadEnv("test", process.cwd())
 
+// Medusa integration tests only (docs/adr/0004). Our own unit tests run on Vitest (vitest.config.mts).
 module.exports = {
+  // Official preset: compiles Medusa's ESM-only dependencies and resolves "import"-only packages
+  preset: "@medusajs/test-utils",
   transform: {
     "^.+\\.[jt]s$": [
       "@swc/jest",

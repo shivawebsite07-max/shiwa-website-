@@ -1,0 +1,12 @@
+{
+  // Vitest tests and helpers (docs/adr/0004). They run as ES modules, unlike the CommonJS Medusa build,
+  // and are type-checked here instead of in tsconfig.json, so they also stay out of `medusa build`.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "noEmit": true
+  },
+  "include": ["tests/**/*", "src/**/__tests__/**/*", "src/**/*.test.ts", "vitest.config.mts"],
+  "exclude": ["node_modules", ".medusa"]
+}

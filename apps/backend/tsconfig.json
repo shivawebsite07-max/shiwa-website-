@@ -26,5 +26,15 @@
     "swc": true
   },
   "include": ["**/*", ".medusa/types/*"],
-  "exclude": ["node_modules", ".medusa/server", ".medusa/admin", ".cache", "eslint.config.*"]
+  "exclude": [
+    "node_modules",
+    ".medusa/server",
+    ".medusa/admin",
+    ".cache",
+    "eslint.config.*",
+    "tests",
+    "**/__tests__",
+    "**/*.test.ts",
+    "vitest.config.mts"
+  ]
 }

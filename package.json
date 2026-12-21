@@ -21,7 +21,11 @@
     "dev:reset": "node scripts/dev.mjs reset",
     "db:migrate": "node scripts/dev.mjs migrate",
     "db:seed": "node scripts/dev.mjs seed",
-    "logs": "node scripts/dev.mjs logs"
+    "logs": "node scripts/dev.mjs logs",
+    "test": "turbo test",
+    "test:integration": "pnpm --filter @shiva/backend test:integration",
+    "test:e2e": "pnpm --filter @shiva/storefront test:e2e",
+    "test:all": "pnpm test && pnpm test:integration && pnpm test:e2e"
   },
   "pnpm": {
     "overrides": {

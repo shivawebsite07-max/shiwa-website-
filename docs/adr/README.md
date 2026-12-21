@@ -8,6 +8,8 @@ number, keep it to one page. Never rewrite an accepted ADR: write a new one that
 | [0000](0000-template.md) | Template | n/a |
 | [0001](0001-catalogue-precheck-in-python.md) | Catalogue pre-check written in Python (stdlib only) | accepted |
 | [0002](0002-stack-and-versions.md) | Stack and pinned versions | accepted (Task 1.2) |
+| [0003](0003-money-representation-and-rounding.md) | Money representation and rounding | accepted (Task 1.4) |
+| [0004](0004-test-runners.md) | Test runners (Vitest and Medusa's Jest runner) | accepted (Task 1.4) |
 | [0005](0005-local-docker-environment.md) | Local Docker environment | accepted (Task 1.3) |
 
 Note: the Prompt Book names these "ADR-001 stack" and "ADR-002 money". Because 0001 was already used in Phase 0,

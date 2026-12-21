@@ -89,7 +89,10 @@
   (admin@example.com / devpassword123, fake), emails :8025. Stop: `pnpm dev:down`. Wipe data: `pnpm dev:reset`
   (asks; `--yes` skips the question). Also `pnpm db:migrate`, `pnpm db:seed`, `pnpm logs [service]`.
   Machine-only Docker changes go in the gitignored docker-compose.dev.override.yml.
-- Tests: `pnpm test`, `pnpm test:integration`, `pnpm test:e2e`
+- Tests: `pnpm test` (Vitest unit + coverage; money.ts must stay at 100%), `pnpm test:integration` (needs
+  `pnpm dev:up`: our DB tests on Vitest + Medusa's runner on Jest), `pnpm test:e2e` (Playwright, needs the app
+  running; first time: `pnpm --filter @shiva/storefront exec playwright install chromium`), `pnpm test:all`.
+  Helpers: apps/backend/tests/helpers (runConcurrently for races, mswServer for fake HTTP, createTestSchema).
 - Typecheck and lint: `pnpm check` (Turborepo runs it in every package); format: `pnpm format`
 - Build both apps: `pnpm build` (the storefront build needs the backend running)
 - Catalogue sheet check (Phase 0, Python stdlib, see docs/adr/0001):

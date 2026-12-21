@@ -87,4 +87,16 @@ python3 catalogue/tools/validate_catalogue.py catalogue/sample/products-dummy.cs
 ```bash
 python3 -m unittest discover -s catalogue/tools
 ```
-Test commands (`pnpm test`, `pnpm test:integration`, `pnpm test:e2e`) arrive in Task 1.4.
+Tests:
+
+| Command | What it does |
+|---|---|
+| `pnpm test` | Fast tests of the code's logic (no database needed) |
+| `pnpm test:integration` | Tests against the real database and Redis (run `pnpm dev:up` first) |
+| `pnpm test:e2e` | Opens the shop in a phone-sized and a desktop browser and checks it (shop must be running) |
+| `pnpm test:all` | All three, one after the other |
+
+The first time, install the test browser:
+```bash
+pnpm --filter @shiva/storefront exec playwright install chromium
+```

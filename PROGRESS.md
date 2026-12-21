@@ -1,16 +1,39 @@
 # Progress log
 
 ## Current phase
-**Phase 1 · Repository and local foundation** (Prompt Book weeks 1–2). Tasks 1.1 to 1.3 done on 21 Dec 2026; next is Task 1.4.
+**Phase 1 · Repository and local foundation** (Prompt Book weeks 1–2). Tasks 1.1 to 1.4 done on 21 Dec 2026; next is Task 1.5.
 
 Phase 1 milestone (gate):
 - [x] `pnpm dev:up` starts Postgres, Redis, the Medusa backend and the Next.js storefront; the Medusa admin opens locally (Task 1.3; screenshots in `docs/evidence/task-1.3/`)
-- [ ] `pnpm check` and `pnpm test` pass; integration tests run against real Postgres and Redis in Docker (Tasks 1.2, 1.4)
+- [x] `pnpm check` and `pnpm test` pass; integration tests run against real Postgres and Redis in Docker (Tasks 1.2, 1.4)
 - [ ] GitHub Actions runs check + tests on every push and pull request; branch protection on `main` (Task 1.5)
 - [x] `CLAUDE.md`, `PROGRESS.md`, `docs/requirements-trace.md` (all IDs listed), PRD text copies and the ADR folder exist (Task 1.1)
 - [ ] Medusa version pinned and recorded in ADR 0002; no secrets in the repo; secret scanning on (Tasks 1.2, 1.5)
 
 ## Done
+
+### Phase 1, Task 1.4 · Testing foundation (21 Dec 2026)
+- **Money** (`apps/backend/src/lib/money.ts`, written test-first, ADR 0003): whole paise everywhere in our code;
+  `toPaise`, `fromPaise`, `formatINR` (₹1,24,999), `gstFromInclusive` (round(price × rate ÷ (100 + rate)), halves
+  away from zero, BigInt maths), `splitInclusive`, and converters for Medusa's decimal-rupee `BigNumber`.
+  Anything that is not a whole paisa throws. 92 tests, **100% coverage** (lines, branches, functions), enforced.
+- **Runners** (ADR 0004): Vitest 5.1.2 for unit tests (backend + `packages/shared`), Jest 29 with Medusa's
+  official `@medusajs/test-utils` for Medusa integration tests, Playwright 1.66.1 for the browser.
+  `pnpm test`, `pnpm test:integration`, `pnpm test:e2e`, `pnpm test:all`.
+- **Integration tests on real Postgres/Redis**: the base seed run twice creates everything once (idempotent) and
+  the store API returns the India region in INR. Medusa's runner uses a throwaway database per file (dropped after);
+  Redis database 1 keeps tests away from dev data.
+- **Concurrency helper** (`tests/helpers/concurrency.ts`): N operations released together, plus a `checkpoint()` to
+  force an interleaving. Demo on real Postgres: without a lock 10 buyers move the counter once; with
+  `SELECT … FOR UPDATE` it reaches 10. Ran 5 times, stable. Ready for T07, T35, T36, T42.
+- **Fake services**: msw 3 server; unit tests fail on any real network call. `tests/fixtures/razorpay/` and
+  `shiprocket/` hold READMEs only: no payload is written from memory.
+- **Playwright** smoke test: home page on Pixel 7 and desktop, trace off. 4 passed.
+- Unit tests for `env.ts` (settings) and `resolveBackendUrl` (`packages/shared`, 100% coverage).
+- Results: `pnpm check` 6/6; `pnpm test` 123 passed; `pnpm test:integration` 4 passed; `pnpm test:e2e` 4 passed;
+  backend build OK (test files are kept out of it via `tsconfig.test.json`).
+- Things learned and recorded: msw 3 renamed `onUnhandledRequest` to `onUnhandledFrame`; Medusa's test runner turns
+  on SSL unless the database host is `localhost`; the storefront shows the India pages at `/` without redirecting.
 
 ### Phase 1, Task 1.3 · Local Docker environment (21 Dec 2026)
 - `docker-compose.dev.yml` + `scripts/dev.mjs`: `pnpm dev:up`, `dev:down`, `dev:reset` (asks for "yes"),
@@ -98,13 +121,10 @@ Phase 1 milestone (gate):
 - Open questions are asked **only when the phase that needs them starts**.
 
 ## Next
-1. **Task 1.4** · Test harness: Vitest, Medusa integration tests on real Postgres/Redis, concurrency helper,
-   HTTP mocks, Playwright smoke test, `money.ts` with ADR 0003, ADR 0004 (test runners), tests for
-   `env.ts`, `resolveBackendUrl` and the seed's idempotency.
-2. **Task 1.5** · CI on GitHub Actions (check, tests, audit, secret scan, builds; E2E on main/labelled PRs),
+1. **Task 1.5** · CI on GitHub Actions (check, tests, audit, secret scan, builds; E2E on main/labelled PRs),
    Renovate/Dependabot, PR template, CODEOWNERS. Add `python3 docs/tools/check_trace.py` and both Python test
    suites to CI.
-3. Phase gate (Prompt Book C.4), then Phase 2A.
+2. Phase gate (Prompt Book C.4), then Phase 2A.
 
 ## Open questions for the owner
 Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.
@@ -127,7 +147,7 @@ None of them blocks Phase 1.
 | Install Git, Node 22, pnpm, Docker (≥ 6 GB memory), GitHub CLI and Claude Code on your computer (Prompt Book Task 1.0) | Before Task 1.3 runs locally | Not confirmed |
 | Turn on branch protection on `main` and secret scanning (written instructions come with Task 1.5) | After Task 1.5 | Not started |
 | Confirm the policy drafts reached the lawyer | Start of Phase 2A | Open |
-| CA confirmation of GSTIN, HSN 7117 at 3% (Q13) | Before Phase 5 (final before Phase 8) | Deferred by owner |
+| CA confirmation of GSTIN, HSN 7117 at 3% (Q13), and the GST rounding rule in ADR 0003 (line level, to the paisa, halves up) | Before Phase 5 (final before Phase 8) | Deferred by owner |
 | Domain on Cloudflare (decision 4, only a nameserver change) | Phase 2A | Deferred by owner |
 | Submit WhatsApp templates to Meta | When Meta verifies the business (by Phase 10) | Waiting on Meta |
 | Partner signature on `docs/decisions.md` (Q14) | Before Phase 15 | Open |

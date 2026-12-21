@@ -13,7 +13,8 @@
     "start": "next start -p 8000",
     "lint": "eslint .",
     "analyze": "ANALYZE=true next build",
-    "typecheck": "next typegen && tsc --noEmit -p tsconfig.json"
+    "typecheck": "next typegen && tsc --noEmit -p tsconfig.json",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@adyen/adyen-web": "6.48.0",
@@ -43,6 +44,7 @@
   "devDependencies": {
     "@babel/core": "7.29.7",
     "@medusajs/types": "2.25.1",
+    "@playwright/test": "1.66.1",
     "@types/lodash": "4.17.25",
     "@types/node": "22.20.5",
     "@types/pg": "8.23.1",
