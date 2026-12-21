@@ -100,6 +100,12 @@
 - CI: .github/workflows/ci.yml (actions pinned by SHA; E2E on main or PRs labelled "e2e"). Owner settings:
   docs/github-setup.md
 - Build both apps: `pnpm build` (the storefront build needs the backend running)
+- Phase 2A tools (need `pnpm dev:up`): `pnpm email:test you@example.com` (Mailpit, or Gmail per infra/email/README.md),
+  `pnpm alert:test` (Telegram owner alert), `pnpm tunnel:up` / `tunnel:down` / `tunnel:check` (quick tunnel behind
+  the /hooks-only gate, APP_ENV=development only). Health: backend /health and /health/ready, storefront /api/health.
+- Coming-soon site: `pnpm --filter @shiva/coming-soon build` (preview), `... preview` (http://localhost:8788),
+  `... build:live` (refuses [DUMMY] values in content/site.json). Owner set-up guide: infra/cloudflare/README-2A.md
+- Sentry scrubber: edit packages/shared/src/scrub.ts, then copy it to apps/backend/src/lib/scrub.ts (a test checks)
 - Catalogue sheet check (Phase 0, Python stdlib, see docs/adr/0001):
   `python3 catalogue/tools/validate_catalogue.py <sheet.csv> --images <photo folder>`;
   its tests: `python3 -m unittest discover -s catalogue/tools`

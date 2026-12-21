@@ -11,6 +11,7 @@ number, keep it to one page. Never rewrite an accepted ADR: write a new one that
 | [0003](0003-money-representation-and-rounding.md) | Money representation and rounding | accepted (Task 1.4) |
 | [0004](0004-test-runners.md) | Test runners (Vitest and Medusa's Jest runner) | accepted (Task 1.4) |
 | [0005](0005-local-docker-environment.md) | Local Docker environment | accepted (Task 1.3) |
+| [0006](0006-phase-2a-edge-email-monitoring.md) | Phase 2A: static coming-soon site, Gmail SMTP, `/hooks`-only tunnel gate, monitoring | accepted (Phase 2A) |
 
 Note: the Prompt Book names these "ADR-001 stack" and "ADR-002 money". Because 0001 was already used in Phase 0,
 the stack ADR is 0002 and the money ADR (Task 1.4) will be 0003 and the test-runner ADR 0004.

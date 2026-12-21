@@ -1,16 +1,60 @@
 # Progress log
 
 ## Current phase
-**Phase 1 · Repository and local foundation** (Prompt Book weeks 1–2). Tasks 1.1 to 1.5 done and reviewed on 21 Dec 2026; Phase 1 gate passed the same day (branch protection deferred by the owner). Merged into `main` through pull request #1.
+**Phase 2A · Cloudflare, coming-soon site, email, tunnel, monitoring.** Code and guides done on 21 Dec 2026
+(Tasks 2A.1–2A.5). What's left is owner set-up on the Cloudflare, Sentry, Telegram and UptimeRobot websites,
+following `infra/cloudflare/README-2A.md`.
 
-Phase 1 milestone (gate):
-- [x] `pnpm dev:up` starts Postgres, Redis, the Medusa backend and the Next.js storefront; the Medusa admin opens locally (Task 1.3; screenshots in `docs/evidence/task-1.3/`)
-- [x] `pnpm check` and `pnpm test` pass; integration tests run against real Postgres and Redis in Docker (Tasks 1.2, 1.4)
-- [~] GitHub Actions runs check + tests on every push and pull request (done, green on push and on pull request #1); branch protection on `main`: **deferred by the owner** (21 Dec 2026; guide in `docs/github-setup.md`) (Task 1.5)
-- [x] `CLAUDE.md`, `PROGRESS.md`, `docs/requirements-trace.md` (all IDs listed), PRD text copies and the ADR folder exist (Task 1.1)
-- [x] Medusa version pinned and recorded in ADR 0002; no secrets in the repo (gitleaks: whole history clean); secret scanning on (Tasks 1.2, 1.5)
+Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026):
+- [~] ~~Domain on Cloudflare~~ → moved to the last step before launch (guide part 10)
+- [~] Coming-soon site with policy pages on Cloudflare Pages: built and tested; goes live once Q6, Q7 and Q11
+  replace the `[DUMMY]` values (the live build refuses them on purpose). Owner connects Pages (guide part 4)
+- [x] ~~Email domain verified~~ → Gmail SMTP works; `pnpm email:test` (domain sender before launch)
+- [~] R2 and Turnstile ready: guide parts 2 and 3 (owner); test keys in `.env.example`
+- [x] Webhook tunnel to your computer, `/hooks/*` only: gate tested; the public quick-tunnel URL could not be
+  reached from the build sandbox (DNS blocked), so the owner runs `pnpm tunnel:up` once on their computer
+- [~] Sentry and Telegram alerts working: code and tests done; owner creates the Sentry projects and the bot
+  (guide parts 6 and 7) and runs `pnpm alert:test`
 
 ## Done
+
+### Phase 2A · Tasks 2A.1–2A.5 (21 Dec 2026)
+Commits `604c985` (live-key guard, coming-soon site), `6f6fa80` (Gmail SMTP, tunnel gate, readiness),
+`1dc7179` (Sentry, Telegram, storefront health), then the guides and records. ADR 0006.
+- **2A.1** `infra/cloudflare/README-2A.md`: Cloudflare account without a domain, free-plan limits (⚑ = verify),
+  R2 buckets `shiva-jewel-{dev,media,private,backups}` with bucket-scoped keys, Turnstile (test keys), Pages,
+  Sentry, Telegram, UptimeRobot, final checks, and "Connect the domain (do this last)".
+- **2A.2** `apps/coming-soon`: static site from `content/site.json` + `content/policies/*.md`; LAWYER/owner notes
+  removed; footer with seller details; CSP/HSTS `_headers`; robots and sitemap; preview builds mark dummies and
+  are `noindex`; the live build refuses `[DUMMY]` values. 72 tests. The Pages build command was tested from a
+  clean copy.
+- **2A.3** Email via nodemailer: Mailpit locally, Gmail SMTP when configured; `pnpm email:test`;
+  `infra/email/README.md` (app password, SPF/DKIM/DMARC check, later domain records).
+- **2A.4** `APP_ENV` + live-key guard (backend won't start on development/staging with a live key); quick tunnel
+  behind a Caddy gate that forwards only `^/hooks/[a-z0-9-]+$`; `pnpm tunnel:up` probes 11 paths and stops the
+  tunnel on any leak; `/hooks/ping`.
+- **2A.5** `/health/ready` (DB, Redis, migration scripts; 503 without error details); storefront `/api/health`;
+  Sentry on both apps (off in dev, all automatic data collection off, scrubber on every event, 5xx only on the
+  backend, release = git SHA); Telegram owner alerts (levels, per-incident rate limit, hourly cap); `pnpm alert:test`.
+- Also: Next.js 16.5 `agentRules`/`agentUpgrade` turned off so `next dev` stops writing AGENTS.md/CLAUDE.md into
+  the storefront folder.
+- Checks at the end: `pnpm check` 8/8; unit tests backend 191, shared 58 (100% coverage), coming-soon 72;
+  integration Vitest 3 + Jest 7; E2E 6/6; scripts 21; format, pins and trace checks OK.
+
+**Launch replacement plan (when the domain is connected, guide part 10):** the bare domain becomes the main
+address with a `www` → bare 301; until the server exists it points at Pages, then moves to the server in Phase 2B
+(Pages stays as a backup copy of the policy pages); `media.<domain>` for R2; fixed `dev-api.<domain>` tunnel;
+webhook WAF skip rule; KYC dashboards updated to the domain.
+
+**Reminder · DMARC:** when the domain is connected, publish DMARC at `p=none`, read the reports for 2–4 weeks,
+then move to `p=quarantine` (`infra/email/README.md`).
+
+**Notes**
+- The terms policy section "10. Limitation of liability" has no text yet, so the build leaves it out (warning in
+  every build). The lawyer should supply it.
+- Sentry source maps for browser errors are deferred to Phase 12 (needs an auth token in the build).
+- Alert rate limits are per process until the BullMQ queue exists (Phase 5).
+
 
 ### Phase 1 · Task closer review of Tasks 1.2–1.5 (21 Dec 2026)
 - Full check from a fresh `git clone` of the pushed branch: install, `pnpm check` 6/6, `format:check`, `pnpm test`
@@ -174,8 +218,9 @@ Phase 1 milestone (gate):
 - Open questions are asked **only when the phase that needs them starts**.
 
 ## Next
-1. Merge the Dependabot fix pull request into `main` (CI then runs the E2E tests on `main`).
-2. Phase 2A.
+1. Owner: follow `infra/cloudflare/README-2A.md` parts 1–7 (and part 8 for the Pages site).
+2. Owner: run `pnpm tunnel:up` and `pnpm alert:test` once on your computer (they can't run from the build sandbox).
+3. Phase 3 · Catalogue and data model.
 
 ## Open questions for the owner
 Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.
@@ -183,8 +228,9 @@ None of them blocks Phase 1.
 
 | Ask at | Question |
 |---|---|
-| Start of Phase 2A | Q6 GSTIN / legal name / entity type · Q7 grievance officer · Q11 support hours. Also confirm the policy drafts reached the lawyer |
+| Before the coming-soon site goes live | Q6 GSTIN / legal name / entity type · Q7 grievance officer · Q11 support hours (dummy values for now, owner 21 Dec 2026) |
 | Start of Phase 3 | Q9 any real 925 silver pieces? |
+| Start of Phase 4 | Q15 OTP by email as well as WhatsApp? (decision 24 says WhatsApp only) |
 | Start of Phase 5 | Q13 CA confirmation of GST (final before Phase 8) |
 | When Meta verifies the business (by Phase 10) | Submit the WhatsApp templates in `docs/whatsapp-templates.md` |
 | Start of Phase 11 | Q10 backup person and role |
@@ -198,9 +244,12 @@ None of them blocks Phase 1.
 | Install Git, Node 22, pnpm, Docker (≥ 6 GB memory), GitHub CLI and Claude Code on your computer (Prompt Book Task 1.0) | Before Task 1.3 runs locally | Not confirmed |
 | Branch protection on `main`, Dependabot alerts, `e2e` label: `docs/github-setup.md` | Owner chose "not now" (21 Dec 2026); before Phase 2B (first deploy) at the latest | Deferred by owner |
 | Approve the accepted `tar` audit exception (build tooling only, `audit-allowlist.json`) | Before 21 Mar 2027 review date | Open |
-| Confirm the policy drafts reached the lawyer | Start of Phase 2A | Open |
+| Confirm the policy drafts reached the lawyer | Start of Phase 2A | Done (21 Dec 2026) |
+| Lawyer: text for terms §10 "Limitation of liability" | Before the coming-soon site goes live | Open |
+| Phase 2A set-up on websites: Cloudflare, R2, Turnstile, Pages, Sentry, Telegram bot, UptimeRobot (`infra/cloudflare/README-2A.md`) | Now (Phase 2A) | Open |
+| Gmail app password for the shop's email (`infra/email/README.md`) | Now (Phase 2A) | Open |
 | CA confirmation of GSTIN, HSN 7117 at 3% (Q13), and the GST rounding rule in ADR 0003 (line level, to the paisa, halves up) | Before Phase 5 (final before Phase 8) | Deferred by owner |
-| Domain on Cloudflare (decision 4, only a nameserver change) | Phase 2A | Deferred by owner |
+| Domain on Cloudflare (decision 4, only a nameserver change; guide part 10) | Last step before launch | Deferred by owner |
 | Submit WhatsApp templates to Meta | When Meta verifies the business (by Phase 10) | Waiting on Meta |
 | Partner signature on `docs/decisions.md` (Q14) | Before Phase 15 | Open |
 
