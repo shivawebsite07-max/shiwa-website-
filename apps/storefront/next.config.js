@@ -1,6 +1,10 @@
 const checkEnvVariables = require("./check-env-variables")
 
-checkEnvVariables()
+// The shop can't run without its settings, but generating types (`next typegen`, used by `pnpm typecheck`
+// in CI and on a fresh clone) doesn't need them.
+if (!process.argv.includes("typegen")) {
+  checkEnvVariables()
+}
 
 /**
  * Medusa Cloud-related environment variables
