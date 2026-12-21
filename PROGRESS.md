@@ -241,6 +241,15 @@ then move to `p=quarantine` (`infra/email/README.md`).
 - Open questions are asked **only when the phase that needs them starts**.
 
 ## Next
+Dev-tool security updates (22 Dec 2026, after Dependabot alerts were turned on and listed 43 alerts; none in code the
+running shop uses): pnpm overrides in the root `package.json` move cross-spawn 7.0.6→7.1.1 (1 critical, 2 high, Windows
+only, via ESLint), js-yaml 3.15.1/4.3.1→3.15.2/4.3.2 (2 high), semver, ajv, terser, protobufjs, postcss-selector-parser
+and brace-expansion to their patched versions; storefront `qs` 6.15.3→6.16.1. Only those packages changed in the
+lockfile (checked); Medusa, Next.js and Sentry unchanged. Not done: minimatch 10.x (2 moderate) needs a major jump to 11,
+left until its users move. The 22 `tar` alerts stay accepted in `audit-allowlist.json` (build tooling only).
+`pnpm check`, unit tests (72/62/194), scripts 21, audit, pins and format pass locally; integration tests and builds
+run in CI (Docker was not running in the session).
+
 Dependabot pull request #6 (Node 22.24 in `docker/dev` only, which would fail `pnpm pins:check`) closed unmerged on 22 Dec 2026 at the owner's request. Node moves to a newer 22.x later in one change across `.nvmrc`, CI and every Dockerfile.
 
 Full phase-by-phase checklist (done, paused, left, and the information needed from the owner): `docs/build-checklist.md`.
