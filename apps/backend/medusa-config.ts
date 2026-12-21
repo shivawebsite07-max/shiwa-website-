@@ -44,6 +44,9 @@ module.exports = defineConfig({
     { resolve: "@medusajs/cloud", options: { disabled: true } },
   ],
   modules: [
+    { resolve: "./src/modules/jewellery" },
+    { resolve: "./src/modules/redirects" },
+    { resolve: "./src/modules/catalogue" },
     {
       resolve: "@medusajs/medusa/event-bus-redis",
       options: {

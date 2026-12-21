@@ -14,3 +14,4 @@ export const DISPLAY_TIME_ZONE = "Asia/Kolkata" as const
 export { DEFAULT_BACKEND_URL, resolveBackendUrl } from "./backend-url"
 export { FILTERED, isSensitiveKey, scrubSentryEvent, scrubText, scrubValue } from "./scrub"
 export { SENTRY_DATA_COLLECTION, sentryBaseOptions, type SentrySettings } from "./sentry-config"
+export * from "./catalogue"

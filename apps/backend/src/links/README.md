@@ -11,10 +11,7 @@ import BlogModule from "../modules/blog"
 import ProductModule from "@medusajs/medusa/product"
 import { defineLink } from "@medusajs/framework/utils"
 
-export default defineLink(
-  ProductModule.linkable.product,
-  BlogModule.linkable.post
-)
+export default defineLink(ProductModule.linkable.product, BlogModule.linkable.post)
 ```
 
 This defines a link between the Product Module's `product` data model and the Blog Module (custom module)'s `post` data model.
