@@ -290,7 +290,7 @@ something on the internet to check: **the Pages site now, the server after Phase
 **Business use is allowed.** The owner read uptimerobot.com/terms on 22 Dec 2026. Section 3 says "UptimeRobot is
 available for any use, including commercial and business use" (added 26 May 2026, with a Fair Use Policy at
 uptimerobot.com/terms-fair-use). Also: one account per person. The terms mention plans above "10, 50 or more
-monitors", so the free plan may now have 10 checks; we need about 6 at launch.
+monitors", the owner's free account shows 50 monitors (22 Dec 2026); we need about 6 at launch.
 
 1. **uptimerobot.com** → **Register for free** with the business email → turn on two-factor
    (**My Settings**).
