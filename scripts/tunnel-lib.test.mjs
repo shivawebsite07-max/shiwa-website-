@@ -52,6 +52,11 @@ test("webhook paths live under /hooks/ and avoid words Shiprocket refuses", () =
   for (const w of WEBHOOKS) {
     assert.match(w.path, /^\/hooks\/[a-z]+$/)
   }
+  // Same four as infra/cloudflare/README-2A.md part 5
+  assert.deepEqual(
+    WEBHOOKS.map((w) => w.path),
+    ["/hooks/razorpay", "/hooks/courier", "/hooks/whatsapp", "/hooks/cashfree"],
+  )
   const courier = WEBHOOKS.find((w) => w.service.startsWith("Shiprocket"))
   assert.ok(courier)
   assert.doesNotMatch(courier.path, /shiprocket|kartrocket|sr|kr/i)

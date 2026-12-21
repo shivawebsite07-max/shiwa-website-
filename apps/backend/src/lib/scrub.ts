@@ -7,7 +7,8 @@
  *     password, otp, authorization, cookie, pan, upi, account …) is replaced with "[Filtered]".
  *  2. Text patterns, in every other string: Indian phone numbers are masked (98******10), email addresses
  *     become "[email]", bearer tokens, JWTs, Razorpay keys and long secret-looking strings become "[token]",
- *     and 6-digit PIN codes become "[pincode]" (an address in free text usually carries one).
+ *     and 6-digit PIN codes become "[pincode]" (an address in free text usually carries one). User names and
+ *     passwords inside URLs, Telegram bot tokens and IPv4 addresses are removed too.
  * No imports, so it runs anywhere (Node, the browser, the edge runtime).
  *
  * The backend keeps an identical copy in apps/backend/src/lib/scrub.ts, because it is compiled to CommonJS
@@ -94,6 +95,13 @@ export function isSensitiveKey(key: string): boolean {
 }
 
 const PATTERNS: [RegExp, (match: string) => string][] = [
+  // User name and password inside a URL, e.g. redis://user:secret@host (connection errors print these)
+  [
+    /\b[a-z][a-z0-9+.-]*:\/\/[^\s/?#@]+@/gi,
+    (m) => `${m.slice(0, m.indexOf("://") + 3)}[credentials]@`,
+  ],
+  // Telegram bot tokens (digits:letters), e.g. inside an api.telegram.org URL
+  [/(?<!\d)\d{5,15}:[A-Za-z0-9_-]{30,64}(?![A-Za-z0-9_-])/g, () => "[token]"],
   // Bearer / Basic credentials in a header copied into a message
   [/\b(Bearer|Basic)\s+[A-Za-z0-9._~+/=-]{8,}/g, (m) => `${m.split(/\s+/)[0]} [token]`],
   // JSON Web Tokens
@@ -105,6 +113,8 @@ const PATTERNS: [RegExp, (match: string) => string][] = [
   // Long hex or base64-looking secrets (32+ characters)
   [/\b[A-Fa-f0-9]{32,}\b/g, () => "[token]"],
   [/\b[A-Za-z0-9+/_-]{40,}={0,2}/g, () => "[token]"],
+  // IPv4 addresses (a customer's IP address is personal data)
+  [/\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g, () => "[ip]"],
   // Indian mobile numbers: optional +91 / 91 / 0, then 10 digits starting 6-9, spaces or dashes allowed
   [
     /(?<![\d+])(?:\+?91[\s-]?|0)?[6-9](?:[\s-]?\d){9}(?![\d])/g,

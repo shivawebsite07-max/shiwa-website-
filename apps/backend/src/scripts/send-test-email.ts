@@ -11,6 +11,7 @@
 import type { ExecArgs } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 
+import { formatIstDateTime } from "../lib/time"
 import { EmailSender, maskEmail, smtpConfig } from "../lib/email"
 
 export default async function sendTestEmail({ container, args }: ExecArgs): Promise<void> {
@@ -24,18 +25,18 @@ export default async function sendTestEmail({ container, args }: ExecArgs): Prom
   }
   const config = smtpConfig(process.env)
   const sender = new EmailSender(config)
-  const sentAt = new Date().toISOString()
+  const sentAt = formatIstDateTime(new Date())
   const result = await sender.send({
     to,
     subject: "Shiva Jewel: test email",
     text: [
       "This is a test email from the Shiva Jewel store on your computer.",
-      `Sent through ${config.host}:${config.port} at ${sentAt} (UTC).`,
+      `Sent through ${config.host}:${config.port} at ${sentAt}.`,
       "If you can read this, email sending works.",
     ].join("\n"),
     html: [
       "<p>This is a test email from the Shiva Jewel store on your computer.</p>",
-      `<p>Sent through ${config.host}:${config.port} at ${sentAt} (UTC).</p>`,
+      `<p>Sent through ${config.host}:${config.port} at ${sentAt}.</p>`,
       "<p>If you can read this, email sending works.</p>",
     ].join(""),
   })

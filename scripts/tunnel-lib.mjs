@@ -12,6 +12,7 @@ export const WEBHOOKS = [
     path: "/hooks/whatsapp",
     phase: "Phase 10",
   },
+  { service: "Cashfree (sandbox → Developers → Webhooks)", path: "/hooks/cashfree", phase: "Phase 16" },
 ]
 
 /**

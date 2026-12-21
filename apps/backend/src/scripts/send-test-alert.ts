@@ -8,6 +8,7 @@
 import type { ExecArgs } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 
+import { formatIstDateTime } from "../lib/time"
 import { OwnerAlerts, telegramConfig } from "../lib/telegram"
 
 export default async function sendTestAlert({ container }: ExecArgs): Promise<void> {
@@ -23,7 +24,7 @@ export default async function sendTestAlert({ container }: ExecArgs): Promise<vo
     severity: "info",
     key: "test:alert",
     title: "Test alert: owner alerts work",
-    details: `Sent from the ${config.environment} shop at ${new Date().toISOString()} (UTC).`,
+    details: `Sent from the ${config.environment} shop at ${formatIstDateTime(new Date())}.`,
   })
   if (result.status !== "sent") {
     throw new MedusaError(
