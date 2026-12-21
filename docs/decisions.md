@@ -67,6 +67,9 @@ Things that need care while everything runs on your computer:
 - **Uptime monitor: UptimeRobot free plan** (5-minute checks). Terms checked by the owner on 22 Dec 2026:
   section 3 allows "any use, including commercial and business use" (since 26 May 2026; Fair Use Policy applies;
   one account per person). Better Stack free stays the fallback.
+- **Phase 2A gate (22 Dec 2026): the owner keeps the original Prompt Book milestone**, including the domain,
+  Resend email domain and `dev-api` tunnel. Phase 2A therefore stays open until the domain is connected; this
+  overrides "domain last" for the purpose of closing Phase 2A.
 - **Q6, Q7, Q11: dummy values for now.** `content/site.json` marks them `[DUMMY]`; the coming-soon site's live
   build refuses to publish them.
 - **Policy drafts reached the lawyer**; publish them with the LAWYER/owner notes removed (the build does this).

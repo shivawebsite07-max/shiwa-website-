@@ -5,6 +5,18 @@
 (Tasks 2A.1–2A.5). What's left is owner set-up on the Cloudflare, Sentry, Telegram and UptimeRobot websites,
 following `infra/cloudflare/README-2A.md`.
 
+**Phase 2A gate run on 22 Dec 2026: GATE FAILED** against the Prompt Book milestone. The owner chose to **keep the
+original gate** (not the adapted one), so Phase 2A stays open until every item below passes:
+1. Domain on Cloudflare (nameservers), DNS for apex, www and `dev-api`, SSL settings ready (guide part 10).
+2. Coming-soon site live on the real domain: real Q6/Q7/Q11 details and the lawyer's terms §10, `SITE_MODE`
+   removed, URLs sent to Razorpay, Cashfree and Meta.
+3. Email domain verified at Resend with SPF, DKIM, DMARC (`p=none` a week, then quarantine); staff mailboxes.
+   (Gmail SMTP stays the local stand-in until then.)
+4. R2: scoped tokens for media, private and backups in Bitwarden; a local upload to the dev bucket proven.
+5. Fixed tunnel `dev-api.<domain>` reaching `/hooks/*` only, started and stopped with one command.
+6. On the owner's computer: a Sentry test error received, `pnpm alert:test` delivered on Telegram.
+Gate evidence and debt list: the gate report in the conversation of 22 Dec 2026 (summarised in "Done" below).
+
 Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026):
 - [~] ~~Domain on Cloudflare~~ → moved to the last step before launch (guide part 10)
 - [~] Coming-soon site with policy pages on Cloudflare Pages: built and tested; goes live once Q6, Q7 and Q11
