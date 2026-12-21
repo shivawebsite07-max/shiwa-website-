@@ -71,7 +71,7 @@ Things that need care while everything runs on your computer:
 - **Policy drafts reached the lawyer**; publish them with the LAWYER/owner notes removed (the build does this).
 
 ### 7 · Owner answers at the start of Phase 3 (21 Dec 2026)
-- **Q9 real gold or silver: "No / not sure yet".** The import and admin refuse `real_metal = Y`. The fields for it
+- **Q9 real 925 silver: "No"** (first "not sure yet", then confirmed by the owner). The import and admin refuse `real_metal = Y`. The fields for it
   exist but stay empty until this changes.
 - **Prior price next to a discount: the lowest price in the 30 days before the sale began.** Example: ₹2,499 normally,
   ₹1,999 in a sale since 5 January shows ₹2,499 for the whole sale; an earlier sale inside those 30 days counts.
@@ -208,7 +208,7 @@ The draft answers were agreed on 21 Dec 2026. The blanks (Q6, Q7, Q10) still nee
 | Q6 | GSTIN, legal business name and entity type | ________ (dummy for now, owner 21 Dec 2026) | Phase 2A (policy pages, payment KYC) |
 | Q7 | Grievance officer: name, email, phone | ________ (dummy for now) | Phase 2A (policy pages) |
 | Q8 | How long to keep abandoned guest carts and their phone numbers | 90 days, then anonymise | Phase 8 |
-| Q9 | Are any current pieces real 925 silver? (decision 23) | No / not sure yet (21 Dec 2026): real metal stays refused. Tell Claude if this changes | Answered |
+| Q9 | Are any current pieces real 925 silver? (decision 23) | No (confirmed by the owner): real metal stays refused | Answered |
 | Q10 | Which staff need admin logins at launch, and with which role (owner / staff)? | Owner (me) as owner; backup person as staff: ________ | Phase 11 |
 | Q11 | Support hours (shown on policy pages, contact page and messages) | ________ (dummy for now) | Phase 2A (policy pages) |
 | Q12 | Date for the independent security review (conflict C2) | ________ | Book during Phase 12; review in Phase 14 |
