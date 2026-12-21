@@ -37,6 +37,8 @@ jobs:
           cache: pnpm
       - name: Install (exact lockfile)
         run: pnpm install --frozen-lockfile
+      - name: Versions agree (CI and Docker images, .nvmrc; majors as in ADR 0002)
+        run: pnpm pins:check
       - name: Typecheck and lint
         run: pnpm check
       - name: Formatting

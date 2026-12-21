@@ -36,6 +36,11 @@ From now on, changes reach `main` only through a pull request whose CI is green.
 - **Dependabot alerts**: on. **Dependabot security updates**: on (it was off on 21 Dec 2026).
 - **Dependabot version updates** use `.github/dependabot.yml` (weekly, Mondays 06:00 IST). Medusa updates arrive
   as one grouped pull request; never merge them without testing on staging first.
+- **Before merging any Dependabot pull request, ask Claude to review it.** A green tick is not enough on its own.
+  On 21 Dec 2026, pull requests #2–#4 moved Postgres 17→19, Redis 7.4→8.12 and Node 22→26. Their CI was green,
+  but CI still used the old versions, so nothing tested the new ones. Postgres 19 cannot open a database made by
+  17. The merges were undone. Dependabot now proposes only minor and patch updates, and `pnpm pins:check` fails CI
+  when the Docker images, `.nvmrc` and CI disagree.
 
 ## 4. Actions settings
 **Settings** → **Actions** → **General**:

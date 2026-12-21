@@ -21,7 +21,7 @@ x-node-app: &node-app
 
 services:
   postgres:
-    image: postgres:19.0-alpine@sha256:6b82e2d3451fb17269ec8993e3aaad8e02f8d729c8c207a0a3cb83a3e938b6b8
+    image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     # The official image starts as root only to prepare the data folder, then runs Postgres as the "postgres" user.
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-medusa}
@@ -42,7 +42,7 @@ services:
     restart: unless-stopped
 
   redis:
-    image: redis:8.12.2-alpine@sha256:7c001f908c1ff6b7cb87fabf75dce17abea4de0f4a4a1e26d94a43a7c2a4ddb2
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     # The official image drops to the "redis" user before starting the server.
     command: ["redis-server", "--appendonly", "yes"]
     ports:

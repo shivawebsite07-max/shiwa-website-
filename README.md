@@ -103,6 +103,8 @@ Tests:
 GitHub runs the checks and tests on every push and pull request (`.github/workflows/ci.yml`); the settings you
 need to switch on once are in `docs/github-setup.md`. `pnpm audit:check` checks dependencies for known
 security problems; accepted exceptions are in `audit-allowlist.json`, each with a reason and a review date.
+`pnpm pins:check` checks that GitHub's tests use the same Postgres, Redis and Node versions as your computer.
+Ask Claude before merging a Dependabot (update robot) pull request.
 
 The first time, install the test browser:
 ```bash

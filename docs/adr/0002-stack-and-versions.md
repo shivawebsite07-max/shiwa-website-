@@ -84,5 +84,12 @@ Other choices:
 ## Consequences
 - Every version is pinned exactly (no `^` or `~`, pnpm overrides included). Dependabot (Task 1.5) proposes
   upgrades; Medusa packages are grouped and never auto-merged. Upgrades go to staging first.
+- Major versions are planned tasks, never bot pull requests: Dependabot ignores semver-major updates for npm,
+  docker and docker-compose (added 21 Dec 2026 after pull requests #2–#4 were merged and reverted).
+  `pnpm pins:check` (scripts/check-pins.mjs, run in CI) fails when the CI service images differ from
+  docker-compose.dev.yml, when the dev Dockerfile's Node differs from `.nvmrc` (now exact: 22.23.5), or when
+  Postgres, Redis or Node leave the pinned majors 17, 7 and 22. A planned major upgrade changes all of these files,
+  `PINNED_MAJORS` in the script and this ADR together, and includes the database upgrade step (a Postgres major
+  cannot read an older major's data files).
 - CLAUDE.md rule 14: check the docs for the pinned version before using any API.
 - The Docker images use the same majors (Task 1.3); production uses the same images (Phase 2B).

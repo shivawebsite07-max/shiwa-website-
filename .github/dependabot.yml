@@ -11,6 +11,10 @@ updates:
       time: "06:00"
       timezone: Asia/Kolkata
     open-pull-requests-limit: 5
+    # Major versions (Medusa, Next.js, TypeScript and the rest) are planned tasks, not bot pull requests (ADR 0002).
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     versioning-strategy: increase
     groups:
       medusa:
@@ -44,6 +48,11 @@ updates:
       day: monday
       time: "06:00"
       timezone: Asia/Kolkata
+    # Major upgrades (Postgres, Redis, Node) are planned tasks, never bot pull requests (ADR 0002).
+    # `pnpm pins:check` in CI also fails if compose, the Dockerfile, .nvmrc and the CI images disagree.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: docker
     directory: "/docker/dev"
@@ -52,3 +61,8 @@ updates:
       day: monday
       time: "06:00"
       timezone: Asia/Kolkata
+    # Major upgrades (Postgres, Redis, Node) are planned tasks, never bot pull requests (ADR 0002).
+    # `pnpm pins:check` in CI also fails if compose, the Dockerfile, .nvmrc and the CI images disagree.
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
