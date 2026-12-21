@@ -6,9 +6,9 @@
 Phase 1 milestone (gate):
 - [x] `pnpm dev:up` starts Postgres, Redis, the Medusa backend and the Next.js storefront; the Medusa admin opens locally (Task 1.3; screenshots in `docs/evidence/task-1.3/`)
 - [x] `pnpm check` and `pnpm test` pass; integration tests run against real Postgres and Redis in Docker (Tasks 1.2, 1.4)
-- [ ] GitHub Actions runs check + tests on every push and pull request; branch protection on `main` (Task 1.5)
+- [~] GitHub Actions runs check + tests on every push and pull request (done, green); branch protection on `main` (owner action, `docs/github-setup.md`) (Task 1.5)
 - [x] `CLAUDE.md`, `PROGRESS.md`, `docs/requirements-trace.md` (all IDs listed), PRD text copies and the ADR folder exist (Task 1.1)
-- [ ] Medusa version pinned and recorded in ADR 0002; no secrets in the repo; secret scanning on (Tasks 1.2, 1.5)
+- [x] Medusa version pinned and recorded in ADR 0002; no secrets in the repo (gitleaks: whole history clean); secret scanning on (Tasks 1.2, 1.5)
 
 ## Done
 
@@ -27,6 +27,10 @@ Phase 1 milestone (gate):
 - `.github/dependabot.yml`: weekly on Mondays, grouped; Medusa packages in their own group; never auto-merged.
   `.github/pull_request_template.md` (checklist), `.github/CODEOWNERS`, `docs/github-setup.md` (owner's clicks).
 - Medusa telemetry: the env flag only stops new events; `medusa telemetry --disable` once per laptop (README, ADR 0002).
+- **Proof on GitHub:** CI run 50807466007 on this branch, all green: checks 48 s, secret scan 5 s, integration +
+  builds 77 s (about 2 minutes of the monthly budget per push). E2E was skipped as designed (not `main`, no label);
+  it first runs in CI on `main` or a PR labelled `e2e`. The first run (50806989478) caught a real bug: typecheck
+  failed on a fresh checkout because the starter's config demanded the storefront key; fixed.
 
 ### Phase 1, Task 1.4 · Testing foundation (21 Dec 2026)
 - **Money** (`apps/backend/src/lib/money.ts`, written test-first, ADR 0003): whole paise everywhere in our code;
