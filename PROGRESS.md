@@ -1,7 +1,7 @@
 # Progress log
 
 ## Current phase
-**Phase 1 · Repository and local foundation** (Prompt Book weeks 1–2). Task 1.1 done on 21 Dec 2026; next is Task 1.2.
+**Phase 1 · Repository and local foundation** (Prompt Book weeks 1–2). Tasks 1.1 and 1.2 done on 21 Dec 2026; next is Task 1.3.
 
 Phase 1 milestone (gate):
 - [ ] `pnpm dev:up` starts Postgres, Redis, the Medusa backend and the Next.js storefront; the Medusa admin opens locally (Task 1.3)
@@ -11,6 +11,30 @@ Phase 1 milestone (gate):
 - [ ] Medusa version pinned and recorded in ADR 0002; no secrets in the repo; secret scanning on (Tasks 1.2, 1.5)
 
 ## Done
+
+### Phase 1, Task 1.2 · Monorepo (21 Dec 2026)
+- Generated with the official `create-medusa-app@2.25.1` (Medusa backend + Next.js starter), copied in without its
+  demo data (the Europe demo seed and demo products are deleted), packages renamed `@shiva/*`.
+- **Versions** (all pinned exactly, ADR 0002): Medusa 2.25.1, Next.js 16.5.1, React 19.3.1, TypeScript 6.0.3,
+  pnpm 10.28.0, Turborepo 2.10.12, Node ≥ 22.23.4, PostgreSQL 17, Redis 7.4.
+  **Change from the approved plan:** the plan said Next 15.3.9; the official starter ships 16.5.1, and the approval
+  said to keep the starter's version, so 16.5.1 is used.
+- `pnpm check` runs typecheck + lint in all three packages (`apps/backend`, `apps/storefront`, `packages/shared`).
+  Strict TypeScript (`strict`, `noUncheckedIndexedAccess`, `noImplicitOverride`) everywhere, no exceptions; the
+  starter needed 20 small type fixes and 10 lint fixes. Storefront lint shows 28 warnings from the starter's own rules.
+- `medusa-config.ts`: every setting from environment variables (`src/lib/env.ts`), Redis event bus / workflow
+  engine / locking / caching (caching needs a beta flag, off), worker mode (default shared), files on R2 or local.
+  Medusa's cloud plugin is off; telemetry is off.
+- `src/scripts/seed-base.ts`: India region (INR, tax-inclusive prices, placeholder 3% GST until Task 5.2),
+  "Website" sales channel and "Website storefront" publishable key (Medusa's defaults are renamed, not duplicated),
+  "Najafgarh store" stock location linked to the channel and to manual fulfilment. Run twice on a fresh database:
+  the second run changed nothing.
+- `apps/backend/.env.example`, `apps/storefront/.env.example` with fake values and comments.
+- Both apps build (`pnpm build`). The storefront build needs the backend running, because the sitemap is made at
+  build time; CI will start the backend first (Task 1.5).
+- Known debt (each fixed in the task that touches it): the storefront still has the starter's look, placeholder
+  text and "Medusa" links (Phase 3); Stripe/Adyen UI code (Razorpay replaces it in Phase 2A); the starter's UCP routes;
+  Next 16 asks to rename `middleware.ts` to `proxy.ts`.
 
 ### Phase 1, Task 1.1 · Repository skeleton (21 Dec 2026)
 - `docs/prd/`: PRD v2.1 copied into 35 searchable files (cover, sections 01–28, appendices A–F) plus an index
@@ -57,18 +81,15 @@ Phase 1 milestone (gate):
 - Open questions are asked **only when the phase that needs them starts**.
 
 ## Next
-1. **Task 1.2** · Monorepo: pnpm workspaces, Medusa v2 backend, Next.js starter, strict TypeScript, ESLint/Prettier,
-   `pnpm check`, Redis modules, R2/local file provider, idempotent seed (India region, INR, tax-inclusive, "Website"
-   channel, "Najafgarh store" location). Fill in ADR 0002.
-2. **Task 1.3** · Docker Compose dev environment and `pnpm dev:up` / `dev:down` / `dev:reset` / `db:*` / `logs`.
+1. **Task 1.3** · Docker Compose dev environment and `pnpm dev:up` / `dev:down` / `dev:reset` / `db:*` / `logs`.
    Note: `.gitignore` ignores every `*.sql` file (to keep database dumps out of the public repo), so the Postgres
    init script needs a narrow exception for its exact path, or must be a shell script. Create `.env.example` here.
-3. **Task 1.4** · Test harness: Vitest, Medusa integration tests on real Postgres/Redis, concurrency helper,
+2. **Task 1.4** · Test harness: Vitest, Medusa integration tests on real Postgres/Redis, concurrency helper,
    HTTP mocks, Playwright smoke test, `money.ts` with ADR 0003.
-4. **Task 1.5** · CI on GitHub Actions (check, tests, audit, secret scan, builds; E2E on main/labelled PRs),
+3. **Task 1.5** · CI on GitHub Actions (check, tests, audit, secret scan, builds; E2E on main/labelled PRs),
    Renovate/Dependabot, PR template, CODEOWNERS. Add `python3 docs/tools/check_trace.py` and both Python test
    suites to CI.
-5. Phase gate (Prompt Book C.4), then Phase 2A.
+4. Phase gate (Prompt Book C.4), then Phase 2A.
 
 ## Open questions for the owner
 Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.

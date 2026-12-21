@@ -1,0 +1,100 @@
+import { defineConfig, loadEnv } from "@medusajs/framework/utils"
+
+import { booleanEnv, fileStorage, optionalEnv, requireEnv, workerMode } from "./src/lib/env"
+
+loadEnv(process.env.NODE_ENV || "development", process.cwd())
+
+const env = process.env
+const redisUrl = requireEnv(env, "REDIS_URL")
+const files = fileStorage(env)
+const mode = workerMode(env)
+
+// Checked against the 2.25.1 package docs (node_modules/@medusajs/<module>/AGENTS.md) and the
+// Medusa deployment guide: Redis for events, workflows, locking and caching. See ADR 0002.
+module.exports = defineConfig({
+  projectConfig: {
+    databaseUrl: requireEnv(env, "DATABASE_URL"),
+    redisUrl, // sessions
+    workerMode: mode,
+    http: {
+      storeCors: requireEnv(env, "STORE_CORS"),
+      adminCors: requireEnv(env, "ADMIN_CORS"),
+      authCors: requireEnv(env, "AUTH_CORS"),
+      jwtSecret: requireEnv(env, "JWT_SECRET"),
+      cookieSecret: requireEnv(env, "COOKIE_SECRET"),
+    },
+  },
+  admin: {
+    // The worker process never serves the admin (PRD §8: server and worker can be split later).
+    disable: mode === "worker" || booleanEnv(env, "ADMIN_DISABLED", false),
+    backendUrl: optionalEnv(env, "MEDUSA_BACKEND_URL", "http://localhost:9000"),
+  },
+  plugins: [
+    // No calls to Medusa's announcement service from our admin.
+    { resolve: "@medusajs/cloud", options: { disabled: true } },
+  ],
+  modules: [
+    {
+      resolve: "@medusajs/medusa/event-bus-redis",
+      options: {
+        redisUrl,
+        // Failed subscribers retry with exponential backoff instead of being dropped (CLAUDE.md rule 9).
+        jobOptions: { attempts: 3, backoff: { type: "exponential", delay: 2000 } },
+      },
+    },
+    {
+      resolve: "@medusajs/medusa/workflow-engine-redis",
+      options: { redis: { redisUrl } },
+    },
+    {
+      resolve: "@medusajs/medusa/locking",
+      options: {
+        providers: [
+          {
+            resolve: "@medusajs/medusa/locking-redis",
+            id: "locking-redis",
+            is_default: true,
+            options: { redisUrl },
+          },
+        ],
+      },
+    },
+    {
+      // The Caching Module only works when MEDUSA_FF_CACHING=true (beta feature flag). It is off by
+      // default until stale-price risks are tested (PRD §10 cache rules). See ADR 0002.
+      resolve: "@medusajs/medusa/caching",
+      options: {
+        providers: [
+          {
+            resolve: "@medusajs/medusa/caching-redis",
+            id: "caching-redis",
+            is_default: true,
+            options: { redisUrl },
+          },
+        ],
+      },
+    },
+    {
+      resolve: "@medusajs/medusa/file",
+      options: {
+        providers: [
+          files.kind === "s3"
+            ? {
+                resolve: "@medusajs/medusa/file-s3",
+                id: "s3",
+                options: {
+                  ...files.options,
+                  // R2 needs path-style addressing.
+                  additional_client_config: { forcePathStyle: true },
+                },
+              }
+            : {
+                resolve: "@medusajs/medusa/file-local",
+                id: "local",
+                options: { backend_url: files.backendUrl },
+              },
+        ],
+      },
+    },
+  ],
+})

@@ -1,0 +1,20 @@
+{
+  "name": "@shiva/shared",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Types, constants and Zod schemas shared by the storefront and the backend.",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "typescript": "6.0.3"
+  }
+}

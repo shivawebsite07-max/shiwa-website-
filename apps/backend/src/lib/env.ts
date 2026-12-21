@@ -1,0 +1,88 @@
+/**
+ * Reads and checks the settings (environment variables) that medusa-config.ts needs.
+ *
+ * Fails fast with a clear message when a required setting is missing or has a bad value,
+ * so a broken .env never starts a half-working store. Never logs setting values.
+ */
+
+export type Env = Record<string, string | undefined>
+
+export class EnvError extends Error {
+  override name = "EnvError"
+}
+
+export function requireEnv(env: Env, name: string): string {
+  const value = env[name]?.trim()
+  if (!value) {
+    throw new EnvError(`Missing required setting ${name}. See .env.example.`)
+  }
+  return value
+}
+
+export function optionalEnv(env: Env, name: string, fallback: string): string {
+  const value = env[name]?.trim()
+  return value ? value : fallback
+}
+
+export const WORKER_MODES = ["shared", "worker", "server"] as const
+export type WorkerMode = (typeof WORKER_MODES)[number]
+
+/** PRD §7: one process does both jobs at launch ("shared"); split into server + worker later. */
+export function workerMode(env: Env): WorkerMode {
+  const value = optionalEnv(env, "MEDUSA_WORKER_MODE", "shared")
+  if (!(WORKER_MODES as readonly string[]).includes(value)) {
+    throw new EnvError(
+      `MEDUSA_WORKER_MODE must be one of ${WORKER_MODES.join(", ")} (got "${value}").`,
+    )
+  }
+  return value as WorkerMode
+}
+
+export function booleanEnv(env: Env, name: string, fallback: boolean): boolean {
+  const value = env[name]?.trim().toLowerCase()
+  if (value === undefined || value === "") return fallback
+  if (value === "true") return true
+  if (value === "false") return false
+  throw new EnvError(`${name} must be "true" or "false" (got "${value}").`)
+}
+
+export type S3FileOptions = {
+  file_url: string
+  access_key_id: string
+  secret_access_key: string
+  region: string
+  bucket: string
+  endpoint: string
+}
+
+export type FileStorage =
+  { kind: "local"; backendUrl: string } | { kind: "s3"; options: S3FileOptions }
+
+/**
+ * FILE_STORAGE=local (default, for development) keeps uploads in apps/backend/static.
+ * FILE_STORAGE=s3 uses Cloudflare R2 through its S3-compatible API; every S3_* setting is then required.
+ */
+export function fileStorage(env: Env): FileStorage {
+  const kind = optionalEnv(env, "FILE_STORAGE", "local")
+  if (kind === "local") {
+    return {
+      kind: "local",
+      backendUrl: `${optionalEnv(env, "MEDUSA_BACKEND_URL", "http://localhost:9000")}/static`,
+    }
+  }
+  if (kind === "s3") {
+    return {
+      kind: "s3",
+      options: {
+        file_url: requireEnv(env, "S3_FILE_URL"),
+        access_key_id: requireEnv(env, "S3_ACCESS_KEY_ID"),
+        secret_access_key: requireEnv(env, "S3_SECRET_ACCESS_KEY"),
+        // Cloudflare R2 uses the region name "auto".
+        region: optionalEnv(env, "S3_REGION", "auto"),
+        bucket: requireEnv(env, "S3_BUCKET"),
+        endpoint: requireEnv(env, "S3_ENDPOINT"),
+      },
+    }
+  }
+  throw new EnvError(`FILE_STORAGE must be "local" or "s3" (got "${kind}").`)
+}

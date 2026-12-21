@@ -12,13 +12,15 @@
 
 ## Stack (pinned; never upgrade unless the task says so)
 - TypeScript strict everywhere. Node.js 22 LTS. pnpm workspaces.
-- apps/backend: Medusa v2 (exact version pinned in package.json; check it before using any API).
+- apps/backend: Medusa v2 (exact version pinned in package.json; check it before using any API). Docs for the
+  installed version: apps/backend/node_modules/@medusajs/<package>/AGENTS.md. Versions and why: docs/adr/0002.
 - apps/storefront: Next.js App Router + Tailwind, from Medusa's Next.js starter.
 - PostgreSQL (major version pinned in docker-compose), Redis, BullMQ for our own jobs.
 - Payments: Razorpay via our own Medusa payment module provider. Shipping: Shiprocket.
 - Messages: Meta WhatsApp Cloud API (direct), email via Resend (or Brevo). Owner alerts: Telegram bot.
 - Files: Cloudflare R2 (S3 API). Hosting: one Hostinger KVM VPS, Docker Compose, Caddy, behind Cloudflare.
-- Tests: Vitest (unit + integration against real Postgres/Redis in Docker), Playwright (E2E), k6 (load).
+- Tests: Vitest (our unit tests), Medusa's official test runner on Jest (integration tests against real
+  Postgres/Redis in Docker; Medusa's test tools need Jest, docs/adr/0004), Playwright (E2E), k6 (load).
 - Until Phase 2B everything runs locally (decision 4). Use test keys only. Webhooks reach the local
   backend through the dev tunnel, which forwards /hooks/* only.
 
@@ -84,7 +86,9 @@
 ## Commands (keep this section up to date)
 - Start everything locally: `pnpm dev:up` (fill in as the project grows)
 - Tests: `pnpm test`, `pnpm test:integration`, `pnpm test:e2e`
-- Typecheck and lint: `pnpm check`
+- Typecheck and lint: `pnpm check` (Turborepo runs it in every package); format: `pnpm format`
+- Build both apps: `pnpm build` (the storefront build needs the backend running)
+- Base data (idempotent): `pnpm --filter @shiva/backend exec medusa exec ./src/scripts/seed-base.ts`
 - Catalogue sheet check (Phase 0, Python stdlib, see docs/adr/0001):
   `python3 catalogue/tools/validate_catalogue.py <sheet.csv> --images <photo folder>`;
   its tests: `python3 -m unittest discover -s catalogue/tools`
