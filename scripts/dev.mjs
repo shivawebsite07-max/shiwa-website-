@@ -209,6 +209,11 @@ function emailTest() {
   medusa(["exec", "./src/scripts/send-test-email.ts", to])
 }
 
+function alertTest() {
+  checkDocker()
+  medusa(["exec", "./src/scripts/send-test-alert.ts"])
+}
+
 // ---- Webhook tunnel (Task 2A.4): `pnpm tunnel:up`, `pnpm tunnel:down`, `pnpm tunnel:check` ----
 
 const TUNNEL = ["--profile", "tunnel"]
@@ -317,6 +322,7 @@ function logs() {
 }
 
 const commands = { up, down, reset, migrate, seed, logs, "email-test": emailTest,
+  "alert-test": alertTest,
   "tunnel-up": tunnelUp,
   "tunnel-down": tunnelDown,
   "tunnel-check": tunnelCheck,

@@ -1,24 +1,9 @@
-// Uncomment this file to enable instrumentation and observability using OpenTelemetry
-// Refer to the docs for installation instructions: https://docs.medusajs.com/learn/debugging-and-testing/instrumentation
+// Medusa calls register() once at start-up, before it loads the app (medusa start / medusa develop).
+// We use it to switch on Sentry error tracking when it is configured (Task 2A.5). See src/lib/sentry.ts.
+import * as Sentry from "@sentry/node"
+import { sentryOptions } from "./src/lib/sentry"
 
-// import { registerOtel } from "@medusajs/medusa"
-// // If using an exporter other than Zipkin, require it here.
-// import { ZipkinExporter } from "@opentelemetry/exporter-zipkin"
-
-// // If using an exporter other than Zipkin, initialize it here.
-// const exporter = new ZipkinExporter({
-//   serviceName: 'my-medusa-project',
-// })
-
-// export function register() {
-//   registerOtel({
-//     serviceName: 'medusajs',
-//     // pass exporter
-//     exporter,
-//     instrument: {
-//       http: true,
-//       workflows: true,
-//       query: true
-//     },
-//   })
-// }
+export function register() {
+  const options = sentryOptions(process.env)
+  if (options) Sentry.init(options)
+}

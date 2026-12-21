@@ -23,6 +23,7 @@
     "db:seed": "node scripts/dev.mjs seed",
     "logs": "node scripts/dev.mjs logs",
     "email:test": "node scripts/dev.mjs email-test",
+    "alert:test": "node scripts/dev.mjs alert-test",
     "tunnel:up": "node scripts/dev.mjs tunnel-up",
     "tunnel:down": "node scripts/dev.mjs tunnel-down",
     "tunnel:check": "node scripts/dev.mjs tunnel-check",
