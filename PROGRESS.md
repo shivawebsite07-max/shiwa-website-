@@ -241,6 +241,8 @@ then move to `p=quarantine` (`infra/email/README.md`).
 - Open questions are asked **only when the phase that needs them starts**.
 
 ## Next
+Full phase-by-phase checklist (done, paused, left, and the information needed from the owner): `docs/build-checklist.md`.
+
 1. Owner: follow `infra/cloudflare/README-2A.md` parts 1–7 (and part 8 for the Pages site).
 2. Owner: run `pnpm tunnel:up` and `pnpm alert:test` once on your computer (they can't run from the build sandbox).
 3. Phase 3 · Catalogue and data model.

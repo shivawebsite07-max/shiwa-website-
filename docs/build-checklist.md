@@ -1,0 +1,382 @@
+# Build checklist: the whole store, phase by phase
+
+Made from `docs/prompt-book/Shiva-Jewel-Build-Phases-and-Claude-Prompts.md` (Part B phase map, every task and
+every phase gate). Status as of **22 Dec 2026**. Update it at the end of every task, together with PROGRESS.md.
+
+Key: `[x]` done · `[~]` partly done or paused · `[ ]` not started
+
+Order of work (Prompt Book B.1): 0 → 1 → 2A → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 2B → 12 → 13 → 14 → 15,
+then 16 and 17 after launch.
+
+| Phase | Name | Status |
+|---|---|---|
+| 0 | Groundwork | Done (gate passed 21 Dec 2026) |
+| 1 | Repository and local foundation | Done (gate passed 21 Dec 2026; branch protection deferred by owner) |
+| 2A | Cloudflare, coming-soon site, email, tunnel | Code done; **gate failed 22 Dec 2026**, stays open (needs the domain) |
+| 3–17 | Everything else | Not started |
+
+---
+
+## Phase 0 · Groundwork (PRD M1)
+
+Owner actions (0-a to 0-h)
+- [x] 0-a Decisions 1–24 agreed and recorded (`docs/decisions.md`)
+- [~] 0-b "What we still need" list: dummy values for now (GSTIN, legal name, grievance officer, hours, 925 silver)
+- [x] 0-c Accounts created, credentials in Bitwarden, 2FA on (GitHub stays on the personal account, owner choice)
+- [~] 0-d Domain: **not bought yet** (owner decision: domain last). Server only in Phase 2B
+- [~] 0-e CA confirmation of GSTIN, HSN 7117 at 3%: deferred by owner (Q13, needed before Phase 5)
+- [x] 0-f Lawyer booked; policy drafts reached the lawyer (21 Dec 2026)
+- [~] 0-g First 20 products: **dummy** products 9001–9020 for now; real photos and data before Phase 13
+- [ ] 0-h Independent reviewer shortlisted (needed in Phases 4, 6, 7, 11 and 14)
+
+Tasks
+- [x] 0.1 Decisions recorded
+- [x] 0.2 Policy page drafts for the lawyer (8 drafts in `content/policies/`)
+- [x] 0.3 WhatsApp templates drafted (16 in `docs/whatsapp-templates.md`); submitting waits for Meta verification
+- [x] 0.4 Product data sheet, checker tool and its tests
+
+Gate
+- [x] Decisions 1–24 recorded (partner signature Q14 still pending)
+- [x] Accounts in Bitwarden with 2FA
+- [x] Razorpay, Shiprocket, Meta/WhatsApp applications submitted (owner-reported)
+- [x] Policy drafts sent to the lawyer; templates ready
+- [x] Appendix D sheet for 20 products (dummy, by owner choice)
+
+## Phase 1 · Repository and local foundation
+
+Tasks
+- [~] 1.0 Developer machine set up (Git, Node 22, pnpm, Docker, GitHub CLI, Claude Code): **not confirmed by owner**
+- [x] 1.1 Repository skeleton, CLAUDE.md, PROGRESS.md, requirement tracker, ADR folder
+- [x] 1.2 Monorepo: Medusa backend + Next.js storefront
+- [x] 1.3 Docker Compose for local development (`pnpm dev:up`)
+- [x] 1.4 Test harness: unit, integration on real Postgres/Redis, Playwright
+- [x] 1.5 CI on GitHub
+
+Gate
+- [x] `pnpm dev:up` starts Postgres, Redis, backend, storefront; admin opens locally
+- [x] `pnpm check` and `pnpm test` pass; integration harness runs on real Postgres and Redis
+- [~] GitHub Actions on every push and PR: done. **Branch protection on `main`: deferred by owner** (before Phase 2B)
+- [x] CLAUDE.md, PROGRESS.md, requirement tracker, PRD text copies, ADR folder
+- [x] Medusa version pinned (ADR 0002); no secrets in the repo; secret scanning on
+
+## Phase 2A · Cloudflare, coming-soon site, email, tunnel (₹0)
+
+Tasks (code and guides)
+- [x] 2A.1 Cloudflare and storage: guide `infra/cloudflare/README-2A.md`, live-key guard
+- [x] 2A.2 Coming-soon site with policy pages (`apps/coming-soon`), security headers, live build refuses `[DUMMY]`
+- [x] 2A.3 Email: Gmail SMTP stand-in for local work, `pnpm email:test`
+- [x] 2A.4 Webhook tunnel behind the `/hooks/*`-only gate, `pnpm tunnel:up` / `tunnel:down`
+- [x] 2A.5 Sentry, Telegram owner alerts, health checks, UptimeRobot guide
+
+Owner set-up on websites
+- [x] Bitwarden with 2FA
+- [x] Cloudflare account with 2FA
+- [x] R2: 4 private buckets (dev, media, private, backups); backups lifecycle and lock set
+- [x] R2 token for the dev bucket, in Bitwarden
+- [ ] R2 tokens for media, private and backups (planned when the server is set up)
+- [x] Telegram bot created, token rotated, chat id found, both in Bitwarden
+- [x] Sentry: organisation, storefront and backend projects, both DSNs in Bitwarden, scrubbing on
+- [x] Cloudflare Pages: https://shivajewel.pages.dev live as a **preview**
+- [ ] Pages build watch paths (optional, not confirmed)
+- [x] Turnstile widget, keys in Bitwarden
+- [x] UptimeRobot monitor on the coming-soon site: Up
+- [~] Gmail app password: **paused** (Google verification)
+- [ ] On your computer: `pnpm alert:test` (Telegram message arrives)
+- [ ] On your computer: a Sentry test error arrives
+- [ ] On your computer: a test upload to the dev R2 bucket
+- [ ] On your computer: `pnpm tunnel:up` once
+
+Gate (original milestone, kept by owner choice on 22 Dec 2026)
+- [ ] Domain nameservers on Cloudflare; DNS for apex, www and `dev-api`; SSL settings
+- [ ] Coming-soon site live on the real domain with real details; URLs sent to Razorpay, Cashfree and Meta
+- [ ] Email domain verified at Resend; SPF, DKIM, DMARC; staff mailboxes
+- [~] R2 buckets with scoped tokens; local upload to `dev/` (buckets and dev token done; upload and other tokens left)
+- [x] Turnstile widget with test keys for local use
+- [~] Tunnel: `/hooks/*` only, one command, live keys refused (done); fixed `dev-api.<domain>` (needs domain)
+- [~] Sentry from local dev and Telegram test message (code done, not yet proven on your computer); UptimeRobot done
+
+## Phase 3 · Catalogue and data model
+
+- [ ] 3.1 Jewellery product attributes module
+- [ ] 3.2 Taxonomy, codes, URLs and redirects
+- [ ] 3.3 Bulk CSV import (Appendix D)
+- [ ] 3.4 Price history and the 30-day prior price
+- [ ] 3.5 Listing API with filters, sorts and real stock
+- [ ] 3.6 Search: product codes, typos and Hinglish
+
+Gate
+- [ ] `jewellery` module stores all §18 fields; real-metal fields exist but stay empty
+- [ ] Categories, styles, occasions and filter values seeded idempotently
+- [ ] Product code generator and validator; URL handles; 301 redirect table
+- [ ] CSV import: validation report, dry run, images to R2, idempotent re-import
+- [ ] Price history on every change; API returns `prior_price_30d`
+- [ ] Store API: filters, sorts, out-of-stock last, real stock; product detail with disclosure line
+- [ ] Search API: code lookup (T01), typos and Hinglish (T02), suggestions, zero-result logging
+- [ ] 20 real products imported locally (images in R2 under the dev prefix)
+
+## Phase 4 · Customer identity and privacy
+
+- [ ] 4.1 WhatsApp sender (minimal) with a development double
+- [ ] 4.2 OTP login as a Medusa auth provider
+- [ ] 4.3 Ownership guard and the route sweep test
+- [ ] 4.4 Addresses and pincode lookup
+- [ ] 4.5 Consent records, preferences and account deletion
+
+Gate
+- [ ] OTP: hashed codes, 5-minute validity, 5 attempts, Indian numbers only
+- [ ] Limits per number, IP and day; Turnstile checked on the server; daily OTP spend cap (T21, T37)
+- [ ] Phone login; guest carts; guest becomes customer after OTP; addresses with pincode lookup
+- [ ] Ownership guard on every customer-data route, with a sweep test (T34)
+- [ ] Consent records with history; preferences API
+- [ ] "Delete my data" keeps invoices as tax law requires (T25)
+- [ ] Independent reviewer run on auth and ownership
+
+## Phase 5 · Cart, pricing, GST, promotions, shipping and COD
+
+- [ ] 5.1 Store settings and switches module
+- [ ] 5.2 GST tax provider
+- [ ] 5.3 Shipping options, delivery promises and same-day rules
+- [ ] 5.4 COD rules engine and the PAN rule
+- [ ] 5.5 Promotions, coupons and the prepaid saving
+- [ ] 5.6 One source of truth for totals
+
+Gate
+- [ ] Settings module with every value from `docs/decisions.md`, admin page, audit trail
+- [ ] GST 3% inclusive; CGST + SGST in Delhi, IGST elsewhere (CA confirmed)
+- [ ] Standard shipping (free above threshold, else ₹79); same-day for NCR before 1 pm
+- [ ] COD rules: max value, blocked pincodes/numbers, refusal count, never at ₹2 lakh+; COD fee
+- [ ] Prepaid saving only for online payment; total recomputed on method change
+- [ ] Coupons with per-customer limits and atomic counting (T35); clear errors (T08)
+- [ ] `computeCheckoutTotals()` single source of truth; client total ignored and logged (T33); PAN above ₹2 lakh (T13)
+- [ ] Gift wrap never pre-ticked; free-shipping progress data
+
+## Phase 6 · Payments and order integrity (core of PRD M3)
+
+- [ ] 6.1 Design first: checkout, hold and confirmation (ADR, no code)
+- [ ] 6.2 Razorpay payment module provider
+- [ ] 6.3 Webhook endpoint, event log and queue processing
+- [ ] 6.4 Stock holds and the expiry job
+- [ ] 6.5 Order confirmation workflow and the ops status machine
+- [ ] 6.6 Payment failure, retries, double payment and late payment
+- [ ] 6.7 Reconciliation jobs
+- [ ] 6.8 COD flow, cancellation before dispatch and counter-sale API
+- [ ] 6.9 Bare test page to pay locally (temporary)
+
+Gate
+- [ ] Checkout design ADR approved by you and the independent reviewer
+- [ ] Razorpay provider: order for the server amount, status fetch, refund, webhook mapping
+- [ ] Stock holds: atomic, expire, released every minute (T07, T42)
+- [ ] Webhook: signature check, unique event log, fast 200, queue processing (T29, T39)
+- [ ] Confirm-order in one transaction; amount and currency checked (T09, T33)
+- [ ] Status machine with history; unpaid orders close at 60 minutes (T12)
+- [ ] Failure and retry make one order (T10); closed browser still confirms (T11); crash recovers (T31)
+- [ ] Second payment auto-refunded (T30); late payment after sale auto-refunded (T32)
+- [ ] COD: placed → confirm/cancel → auto-cancel at 24 h (T14); cancel before dispatch refunds (OP-04)
+- [ ] Reconciliation jobs write exceptions and alert
+- [ ] Counter sale racing an online payment: only one wins (T42)
+- [ ] Real Razorpay **test** payment locally, webhook through the tunnel
+
+## Phase 7 · Refunds, returns and the money ledger
+
+- [ ] 7.1 The money ledger
+- [ ] 7.2 Refund engine with approvals and idempotency
+- [ ] 7.3 COD refunds, store credit and payouts
+- [ ] 7.4 Returns, packing record and QC
+- [ ] 7.5 Disputes, settlement import and daily money checks
+
+Gate
+- [ ] Ledger append-only (trigger), balances, monthly CSV
+- [ ] Refunds can never exceed the captured amount, even at the same time (T36)
+- [ ] Refund lifecycle with one idempotency key reused on every retry
+- [ ] Approval rules (single approver up to the limit, two people above; COD refunds by the owner)
+- [ ] Razorpay refunds, refund webhooks, hourly stuck-refund job
+- [ ] COD refunds: store credit first; UPI/bank payout recorded with UTR; bank details encrypted then deleted
+- [ ] Store credit issued and redeemed through the ledger
+- [ ] Returns within the window (T18), photos/video, exchange / credit / refund
+- [ ] Packing record and QC check (T19)
+- [ ] Cancel-before-dispatch refund end to end (T20); dispute evidence pack
+
+## Phase 8 · GST invoices, credit notes and compliance data
+
+- [ ] 8.1 Invoice and credit note numbering and data
+- [ ] 8.2 Invoice PDFs, delivery and exports
+- [ ] 8.3 Retention and erasure jobs
+
+Gate
+- [ ] Gap-free invoice numbers per financial year, at most 16 characters, concurrency test
+- [ ] Invoice PDF with all GST details, made in the queue, stored in R2, emailed, owner-only download
+- [ ] Credit notes with their own gap-free series
+- [ ] Monthly GST export and invoice register CSV
+- [ ] E-way bill flag above ₹50,000; COD and PAN data where needed
+- [ ] Daily retention jobs; anonymised orders keep invoices (T25)
+
+## Phase 9 · Shipping and fulfilment
+
+- [ ] 9.1 Shiprocket client and serviceability
+- [ ] 9.2 Shipments, labels, pickups and the packing hand-off
+- [ ] 9.3 Tracking webhooks, NDR, RTO and reverse pickups
+
+Gate
+- [ ] Shiprocket client (token, serviceability, order, AWB, label, pickup, cancel, tracking, returns) via the queue
+- [ ] Pincode check uses real serviceability and COD availability, cached (T05)
+- [ ] Tracking webhook verified and idempotent; status mapped to the status machine (T16)
+- [ ] NDR choices, daily NDR list (T17); RTO and restock; COD refusal counted
+- [ ] Reverse pickup booked when a return is approved
+- [ ] Hourly sync, 48 h stuck alert, daily COD remittance check
+- [ ] Same-day manual booking; e-way bill flag passed on
+- [ ] Shipment protection for parcels of ₹2,500 or more
+
+## Phase 10 · Notifications: WhatsApp, email and owner alerts
+
+- [ ] 10.1 Notification dispatcher and providers
+- [ ] 10.2 Inbound WhatsApp actions: COD confirm and NDR choices
+
+Gate
+- [ ] Event → channel matrix from §14.14; marketing only with consent
+- [ ] WhatsApp, email (Resend) and Telegram providers
+- [ ] Message log, retries, failed jobs and alerts, daily cost counter
+- [ ] COD Confirm/Cancel buttons and NDR choices work end to end (T14, T17)
+- [ ] Order confirmation on WhatsApp and email within 1 minute (OP-02)
+
+## Phase 11 · Admin, staff roles, audit log, operations (PRD M3 complete)
+
+- [ ] 11.1 Staff roles and the admin access layer
+- [ ] 11.2 Audit log
+- [ ] 11.3 Phone-friendly operations screens
+- [ ] 11.4 Store content, reports and exports
+
+Gate
+- [ ] Owner and staff roles; deny by default on every `/admin/*` route (T22)
+- [ ] Append-only audit log; owner can view and export
+- [ ] Screens: packing, QC, sold in store (T24), refund approvals, COD call list, review hold, exceptions, switches (T41), content, reconciliation
+- [ ] Reports with CSV; low-stock email; failed jobs and webhook views
+- [ ] Every screen works on a phone; staff guide written
+
+## Phase 2B · The server: buy, harden, deploy, back up
+
+- [ ] 2B.1 Server hardening as code
+- [ ] 2B.2 Production and staging Docker Compose with Caddy
+- [ ] 2B.3 Cloudflare for the server
+- [ ] 2B.4 Deploy pipeline: GitHub Actions to staging and production
+- [ ] 2B.5 Backups and the first restore drill
+- [ ] 2B.6 Uptime monitors for the server and the launch cutover plan
+
+Gate
+- [ ] SSH by key only; root and passwords off; firewall, fail2ban, updates, Indian time servers, swap
+- [ ] Ports 80/443 only from Cloudflare; Postgres and Redis not published
+- [ ] Full (strict) SSL, WAF, rate limit, `/hooks/*` rule, Access on admin and staging
+- [ ] Production and staging stacks with memory limits, health checks, non-root users
+- [ ] Auto deploy to staging; production with your approval; one-command rollback
+- [ ] Encrypted continuous backups to R2 plus nightly dump; backup-age alerts
+- [ ] T28: timed restore onto a fresh server
+- [ ] T38: admin and staging blocked without an Access login
+- [ ] Webhooks moved from the tunnel to `staging-api.`
+
+## Phase 12 · Security hardening and observability
+
+- [ ] 12.1 Threat model and security sweep
+- [ ] 12.2 Browser security headers, CSP, CORS and cookies
+- [ ] 12.3 Logging, Sentry and business alerts (Sentry source maps deferred here from 2A)
+- [ ] 12.4 Automated security scans in CI
+- [ ] 12.5 Runbooks and incident plan
+
+Gate
+- [ ] Threat model with a control and a test for each threat
+- [ ] CSP, HSTS, frame-ancestors, CORS, cookie flags, CSRF
+- [ ] Zod on every route (enforced by a test); no raw SQL from strings
+- [ ] Log redaction proven by a test; request IDs everywhere
+- [ ] Business alerts (no orders 3 h, payment failures, backlog, refunds, OTP spend, disk, backup age)
+- [ ] ZAP scan in CI; dependency and secret scans clean; SSL Labs grade A
+- [ ] 8 runbooks, incident plan and contact sheet
+
+## Phase 13 · Storefront (frontend)
+
+- [ ] 13.1 Design system on top of the starter
+- [ ] 13.2 Home, listing, search and product pages
+- [ ] 13.3 Cart, checkout, account, tracking and returns UI
+- [ ] 13.4 SEO, analytics with consent, performance and accessibility
+
+Gate
+- [ ] Design follows PRD §16 (48 px buttons, no early pop-ups, none on checkout)
+- [ ] All P1 pages built
+- [ ] Checkout matches CO-01..CO-16 with Razorpay Checkout; shows only server totals
+- [ ] SEO: metadata, structured data, sitemap, 301s (T26); staging noindex
+- [ ] Consent banner; analytics only after consent (T27)
+- [ ] Lighthouse mobile ≥ 80 performance, ≥ 90 accessibility; checkout ≤ 2 s (T06)
+- [ ] Playwright journeys on mobile and desktop
+
+## Phase 14 · Launch gate (PRD M4)
+
+- [ ] 14.1 The full test matrix (T01–T42)
+- [ ] 14.2 Load test with k6
+- [ ] 14.3 Pre-review hardening and the reviewer's brief
+- [ ] 14.4 Production readiness checklist
+
+Gate
+- [ ] No blocker bugs; T01–T42 all pass
+- [ ] 20+ real ₹1 test orders: UPI, card, netbanking, COD, one refund, one exchange
+- [ ] k6 at 100 shoppers: errors < 1%, checkout p95 < 1.5 s; breaking point recorded (T40)
+- [ ] Restore drill under 4 hours (T28)
+- [ ] Independent human review done; no high/critical findings; ZAP clean
+- [ ] Alerts reach both phones; runbooks walked through; policy pages live; owner and partner sign off
+
+## Phase 15 · Soft launch, public launch and hypercare
+
+- [ ] 15.1 Soft-launch operations kit
+- [ ] 15.2 Public launch and hypercare checks
+- [ ] M5: soft launch to 50–100 loyal customers, 20+ real orders, issues fixed
+- [ ] M6: public launch on YouTube, Instagram, WhatsApp; QR code in the shop
+- [ ] 14 days of daily checks logged
+
+## Phase 16 · Phase 2 features (months 1–4 after launch, each when its trigger is met)
+
+- [ ] 16.1 Verified reviews with photos
+- [ ] 16.2 Wishlist and back-in-stock alerts
+- [ ] 16.3 Abandoned-cart reminders
+- [ ] 16.4 Cashfree as the backup gateway (the tunnel already lets `/hooks/cashfree` through)
+- [ ] 16.5 Full review queue and exceptions dashboard
+- [ ] 16.6 SMS OTP fallback
+- [ ] 16.7 Bigger server (KVM 4) and server/worker split
+- [ ] 16.8 Referral, loyalty, Google sign-in, Hindi pages, blog, Merchant Center
+
+## Phase 17 · Phase 3 features (month 5 onwards, only when justified)
+
+- [ ] 17.1 Meilisearch
+- [ ] 17.2 Real gold or silver module
+- [ ] 17.3 Multi-server setup
+- [ ] 17.4 PWA, reseller portal, in-store POS and other ideas
+
+---
+
+## Paused or waiting
+
+| Item | Waiting on |
+|---|---|
+| Domain, DNS, SSL, Resend email domain, `dev-api` tunnel, real-domain coming-soon site | Owner decision: domain last (Phase 2A gate stays open) |
+| Gmail app password | Owner passing Google's verification |
+| Coming-soon site going live (not preview) | Real Q6, Q7, Q11 details and the lawyer's terms §10 |
+| Tests on the owner's computer (Telegram, Sentry, R2 upload, tunnel) | Owner's computer set up (Task 1.0) |
+| R2 tokens for media, private, backups | Phase 2B |
+| Branch protection on `main` | Owner, before Phase 2B |
+| Dependabot PR #6 (Node 22.24 in one file only) | Don't merge; full pin update later |
+| WhatsApp templates submission | Meta business verification |
+| CA confirmation (Q13) | Owner, before Phase 5 |
+| Partner signature (Q14) | Owner, before Phase 15 |
+
+## Information needed from the owner (never commit private values; public shop details are fine)
+
+| What | Used for | Needed by |
+|---|---|---|
+| Legal name, entity type, GSTIN (Q6) | Coming-soon site, invoices | Coming-soon live; invoices in Phase 8 |
+| Grievance officer name, designation, email, phone (Q7) | Policy pages (law requires it) | Coming-soon live |
+| Support hours and shop hours (Q11) | Site, policies | Coming-soon live |
+| Shop phone, WhatsApp number, support email, address/map link, Instagram, YouTube, consumer-care name | Site footer and policies | Coming-soon live |
+| Lawyer's final text, incl. terms §10 "Limitation of liability" | Policy pages | Coming-soon live |
+| Domain name you want (.in and .com) | Everything web and email | When you decide to connect it |
+| Any real 925 silver pieces? (Q9) | Product data model | Start of Phase 3 |
+| Real first 20 products: data sheet and photos | Catalogue import | Phase 3 (dummy OK); real before Phase 13 |
+| OTP by email as well as WhatsApp? (Q15) | Login | Start of Phase 4 |
+| CA: GST 3%, HSN 7117, shipping/COD/gift-wrap tax, invoice number format (Q13) | Tax and invoices | Before Phase 5 (final before Phase 8) |
+| Backup person and their role (Q10) | Admin roles | Start of Phase 11 |
+| Independent reviewer (0-h) and security review date (Q12) | Reviews and Phase 12/14 | Phase 4 first review; Phase 12 date |
+| Partner signature on decisions (Q14) | Records | Before Phase 15 |
