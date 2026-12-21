@@ -284,13 +284,13 @@ If the token ever leaks: BotFather → `/revoke` → pick the bot → put the ne
 ## 8 · UptimeRobot (is the site up?)
 
 UptimeRobot checks from outside every 5 minutes and tells you if the site is down (PRD §19: the monitor must
-run outside our own server). Free plan: 50 monitors, 5-minute checks. It only makes sense once there is
+run outside our own server). Free plan: 5-minute checks (10 or 50 monitors; either is enough). It only makes sense once there is
 something on the internet to check: **the Pages site now, the server after Phase 2B.**
 
-Before relying on it for the business, read **uptimerobot.com/terms** once: blogs report the free plan's
-"non-commercial use" limit was removed in mid-2026, but we could not confirm that from the official page. If
-the terms still forbid business use, tell Claude: Better Stack's free plan (10 monitors, 3-minute checks) is
-the backup choice.
+**Business use is allowed.** The owner read uptimerobot.com/terms on 22 Dec 2026. Section 3 says "UptimeRobot is
+available for any use, including commercial and business use" (added 26 May 2026, with a Fair Use Policy at
+uptimerobot.com/terms-fair-use). Also: one account per person. The terms mention plans above "10, 50 or more
+monitors", so the free plan may now have 10 checks; we need about 6 at launch.
 
 1. **uptimerobot.com** → **Register for free** with the business email → turn on two-factor
    (**My Settings**).
