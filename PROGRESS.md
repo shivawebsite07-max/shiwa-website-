@@ -1,7 +1,7 @@
 # Progress log
 
 ## Current phase
-**Phase 1 · Repository and local foundation** (Prompt Book weeks 1–2). Tasks 1.1 to 1.4 done on 21 Dec 2026; next is Task 1.5.
+**Phase 1 · Repository and local foundation** (Prompt Book weeks 1–2). Tasks 1.1 to 1.5 done on 21 Dec 2026; next is the Phase 1 gate.
 
 Phase 1 milestone (gate):
 - [x] `pnpm dev:up` starts Postgres, Redis, the Medusa backend and the Next.js storefront; the Medusa admin opens locally (Task 1.3; screenshots in `docs/evidence/task-1.3/`)
@@ -11,6 +11,22 @@ Phase 1 milestone (gate):
 - [ ] Medusa version pinned and recorded in ADR 0002; no secrets in the repo; secret scanning on (Tasks 1.2, 1.5)
 
 ## Done
+
+### Phase 1, Task 1.5 · CI on GitHub (21 Dec 2026)
+- `.github/workflows/ci.yml`, three jobs: (1) check, formatting, unit tests with coverage, script tests, trace and
+  Python checks, dependency audit; (2) gitleaks 8.30.1 secret scan of the new commits (checksum-checked download);
+  (3) integration tests with Postgres 17 and Redis 7.4 service containers, both builds (backend started for the
+  storefront build), and the Playwright smoke test on `main` or pull requests labelled `e2e`.
+  Frozen lockfile, pnpm cache, cancel-in-progress, read-only token, every action pinned by SHA. Passes actionlint.
+- `pnpm audit:check` (`scripts/audit-check.mjs`, 6 tests): fails on high/critical advisories not in
+  `audit-allowlist.json` or past their review date. Two patched versions are forced with pnpm overrides
+  (brace-expansion 1.1.20, follow-redirects 1.16.3). **21 tar advisories accepted until 21 Mar 2027**: tar is
+  only used by Medusa's build tooling, and the fix needs tar 8, which that tooling doesn't support. To review
+  when Medusa is upgraded.
+- gitleaks over the whole history (8 commits): no leaks.
+- `.github/dependabot.yml`: weekly on Mondays, grouped; Medusa packages in their own group; never auto-merged.
+  `.github/pull_request_template.md` (checklist), `.github/CODEOWNERS`, `docs/github-setup.md` (owner's clicks).
+- Medusa telemetry: the env flag only stops new events; `medusa telemetry --disable` once per laptop (README, ADR 0002).
 
 ### Phase 1, Task 1.4 · Testing foundation (21 Dec 2026)
 - **Money** (`apps/backend/src/lib/money.ts`, written test-first, ADR 0003): whole paise everywhere in our code;
@@ -121,9 +137,7 @@ Phase 1 milestone (gate):
 - Open questions are asked **only when the phase that needs them starts**.
 
 ## Next
-1. **Task 1.5** · CI on GitHub Actions (check, tests, audit, secret scan, builds; E2E on main/labelled PRs),
-   Renovate/Dependabot, PR template, CODEOWNERS. Add `python3 docs/tools/check_trace.py` and both Python test
-   suites to CI.
+1. Owner: GitHub settings in `docs/github-setup.md` (branch protection, Dependabot alerts, `e2e` label).
 2. Phase gate (Prompt Book C.4), then Phase 2A.
 
 ## Open questions for the owner
@@ -145,7 +159,7 @@ None of them blocks Phase 1.
 | Action | When | Status |
 |---|---|---|
 | Install Git, Node 22, pnpm, Docker (≥ 6 GB memory), GitHub CLI and Claude Code on your computer (Prompt Book Task 1.0) | Before Task 1.3 runs locally | Not confirmed |
-| Turn on branch protection on `main` and secret scanning (written instructions come with Task 1.5) | After Task 1.5 | Not started |
+| Turn on branch protection on `main`, Dependabot alerts and the `e2e` label: follow `docs/github-setup.md` | Now (before the Phase 1 gate) | Not started |
 | Confirm the policy drafts reached the lawyer | Start of Phase 2A | Open |
 | CA confirmation of GSTIN, HSN 7117 at 3% (Q13), and the GST rounding rule in ADR 0003 (line level, to the paisa, halves up) | Before Phase 5 (final before Phase 8) | Deferred by owner |
 | Domain on Cloudflare (decision 4, only a nameserver change) | Phase 2A | Deferred by owner |

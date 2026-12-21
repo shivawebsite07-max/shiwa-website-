@@ -25,13 +25,17 @@
     "test": "turbo test",
     "test:integration": "pnpm --filter @shiva/backend test:integration",
     "test:e2e": "pnpm --filter @shiva/storefront test:e2e",
-    "test:all": "pnpm test && pnpm test:integration && pnpm test:e2e"
+    "test:all": "pnpm test && pnpm test:integration && pnpm test:e2e",
+    "audit:check": "node scripts/audit-check.mjs",
+    "test:scripts": "node --test scripts/*.test.mjs"
   },
   "pnpm": {
     "overrides": {
       "@types/react": "19.3.3",
       "@types/react-dom": "19.3.0",
-      "tsconfig-paths": "4.2.0"
+      "tsconfig-paths": "4.2.0",
+      "brace-expansion@<1.1.20": "1.1.20",
+      "follow-redirects@<1.16.3": "1.16.3"
     }
   },
   "devDependencies": {

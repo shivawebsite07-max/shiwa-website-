@@ -93,7 +93,11 @@
   `pnpm dev:up`: our DB tests on Vitest + Medusa's runner on Jest), `pnpm test:e2e` (Playwright, needs the app
   running; first time: `pnpm --filter @shiva/storefront exec playwright install chromium`), `pnpm test:all`.
   Helpers: apps/backend/tests/helpers (runConcurrently for races, mswServer for fake HTTP, createTestSchema).
-- Typecheck and lint: `pnpm check` (Turborepo runs it in every package); format: `pnpm format`
+- Typecheck and lint: `pnpm check` (Turborepo runs it in every package); format: `pnpm format`, `pnpm format:check`
+- Dependency audit: `pnpm audit:check` (fails on high/critical not in audit-allowlist.json, or past its reviewBy);
+  tests of repo scripts: `pnpm test:scripts`
+- CI: .github/workflows/ci.yml (actions pinned by SHA; E2E on main or PRs labelled "e2e"). Owner settings:
+  docs/github-setup.md
 - Build both apps: `pnpm build` (the storefront build needs the backend running)
 - Catalogue sheet check (Phase 0, Python stdlib, see docs/adr/0001):
   `python3 catalogue/tools/validate_catalogue.py <sheet.csv> --images <photo folder>`;

@@ -1,0 +1,181 @@
+# Continuous integration (Phase 1, Task 1.5; PRD §8, §12, §19). Runs on every push and pull request.
+# Budget: 2,000 free minutes a month, so jobs share setup, use caches, and E2E only runs on main or on
+# pull requests labelled "e2e". Every action is pinned to a full commit SHA (the tag is in the comment).
+name: CI
+
+on:
+  push:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  MEDUSA_DISABLE_TELEMETRY: "true"
+  NEXT_TELEMETRY_DISABLED: "1"
+  TURBO_TELEMETRY_DISABLED: "1"
+  CI: "true"
+
+jobs:
+  checks:
+    name: Check, unit tests, audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1 (version from package.json)
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install (exact lockfile)
+        run: pnpm install --frozen-lockfile
+      - name: Typecheck and lint
+        run: pnpm check
+      - name: Formatting
+        run: pnpm format:check
+      - name: Unit tests with coverage (money.ts must stay at 100%)
+        run: pnpm test
+      - name: Tests of the repo scripts
+        run: pnpm test:scripts
+      - name: Requirement trace and Python tools
+        run: |
+          python3 docs/tools/check_trace.py
+          python3 -m unittest discover -s docs/tools
+          python3 -m unittest discover -s catalogue/tools
+      - name: Dependency audit (high and critical fail unless in audit-allowlist.json)
+        run: pnpm audit:check
+
+  secrets:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Install gitleaks 8.30.1 (checksum checked)
+        run: |
+          curl -sSfL -o gitleaks.tar.gz https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum -c -
+          tar -xzf gitleaks.tar.gz gitleaks
+      - name: Scan the new commits
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          if [ "$EVENT" = "pull_request" ]; then
+            RANGE="$PR_BASE..$HEAD_SHA"
+          elif [ -n "$PUSH_BEFORE" ] && [ "$PUSH_BEFORE" != "0000000000000000000000000000000000000000" ] \
+               && git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null; then
+            RANGE="$PUSH_BEFORE..$HEAD_SHA"
+          else
+            RANGE="" # new branch: scan the whole history
+          fi
+          echo "Scanning: ${RANGE:-all commits}"
+          ./gitleaks git --redact --no-banner --log-opts="$RANGE" .
+
+  integration:
+    name: Integration tests, builds, E2E
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+        env:
+          POSTGRES_USER: medusa
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: medusa
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U medusa -d medusa" --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      # Fake CI-only values (the repo is public; nothing here is a real secret)
+      DB_HOST: localhost
+      DB_USERNAME: medusa
+      DB_PASSWORD: ci-only-password
+      TEST_DATABASE_URL: postgres://medusa:ci-only-password@localhost:5432/medusa_test
+      DATABASE_URL: postgres://medusa:ci-only-password@localhost:5432/medusa?sslmode=disable
+      REDIS_URL: redis://localhost:6379
+      STORE_CORS: http://localhost:8000
+      ADMIN_CORS: http://localhost:9000
+      AUTH_CORS: http://localhost:9000,http://localhost:8000
+      JWT_SECRET: ci-only-jwt
+      COOKIE_SECRET: ci-only-cookie
+      RUN_E2E: ${{ github.ref == 'refs/heads/main' || contains(github.event.pull_request.labels.*.name, 'e2e') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install (exact lockfile)
+        run: pnpm install --frozen-lockfile
+      - name: Create the test database
+        env:
+          PGPASSWORD: ci-only-password
+        run: psql -h localhost -U medusa -d medusa -c "CREATE DATABASE medusa_test"
+      - name: Integration tests (real Postgres and Redis)
+        # Redis database 1, as in local runs
+        env:
+          REDIS_URL: redis://localhost:6379/1
+        run: pnpm test:integration
+      - name: Build the backend
+        run: pnpm --filter @shiva/backend build
+      - name: Migrate and seed, then start the backend (the storefront build reads from it)
+        working-directory: apps/backend
+        env:
+          ADMIN_DISABLED: "true"
+        run: |
+          pnpm exec medusa db:migrate
+          pnpm exec medusa exec ./src/scripts/seed-base.ts
+          nohup pnpm exec medusa start > "$RUNNER_TEMP/backend.log" 2>&1 &
+          for i in $(seq 1 60); do curl -sf http://localhost:9000/health && break; sleep 2; done
+          curl -sf http://localhost:9000/health || { tail -50 "$RUNNER_TEMP/backend.log"; exit 1; }
+      - name: Storefront settings from the seeded key
+        env:
+          PGPASSWORD: ci-only-password
+        run: |
+          KEY=$(psql -h localhost -U medusa -d medusa -tAc "select token from api_key where type = 'publishable' and title = 'Website storefront' and revoked_at is null limit 1")
+          {
+            echo "NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY=$KEY"
+            echo "NEXT_PUBLIC_MEDUSA_BACKEND_URL=http://localhost:9000"
+            echo "NEXT_PUBLIC_DEFAULT_REGION=in"
+            echo "NEXT_PUBLIC_BASE_URL=http://localhost:8000"
+          } > apps/storefront/.env.local
+      - name: Build the storefront
+        run: pnpm --filter @shiva/storefront build
+      - name: Install the E2E browser
+        if: env.RUN_E2E == 'true'
+        run: pnpm --filter @shiva/storefront exec playwright install --with-deps chromium
+      - name: E2E smoke tests (main, or pull requests labelled "e2e")
+        if: env.RUN_E2E == 'true'
+        run: |
+          (cd apps/storefront && nohup pnpm start > "$RUNNER_TEMP/storefront.log" 2>&1 &)
+          for i in $(seq 1 60); do curl -sf -o /dev/null http://localhost:8000/ && break; sleep 2; done
+          pnpm test:e2e
+      - name: Keep the E2E report when it fails
+        if: failure() && env.RUN_E2E == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report
+          path: apps/storefront/playwright-report
+          retention-days: 7

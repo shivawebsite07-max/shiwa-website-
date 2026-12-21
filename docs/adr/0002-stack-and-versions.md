@@ -48,7 +48,10 @@ Other choices:
   until it has been tested with our flows (Phase 2B performance work).
 - **`@medusajs/cloud` plugin disabled** (we self-host). **Telemetry off:** `MEDUSA_DISABLE_TELEMETRY`,
   `NEXT_TELEMETRY_DISABLED` and `TURBO_TELEMETRY_DISABLED` are set by our scripts and CI. The Medusa CLI reads its
-  flag from the shell before loading `.env`, so putting it in `.env` alone is not enough.
+  flag from the shell before loading `.env`, so putting it in `.env` alone is not enough. The flag only stops new
+  events being queued; events queued earlier on a machine are still sent unless Medusa's own per-machine switch is
+  off: run `pnpm --filter @shiva/backend exec medusa telemetry --disable` once on each laptop (checked in
+  `@medusajs/telemetry` 2.25.1). Docker containers and CI start with the flag set, so they never queue anything.
 - **Install scripts:** pnpm only runs the install script of `@medusajs/telemetry`. The scripts of `@swc/core`,
   `esbuild`, `msgpackr-extract`, `protobufjs` and `unrs-resolver` stay blocked: they download or check native
   binaries that pnpm already installs through optional dependencies, and both apps build and run without them.

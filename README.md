@@ -37,6 +37,10 @@ Start the whole shop on your computer (the first time takes a few minutes):
 ```bash
 pnpm install
 ```
+Once per computer, switch off Medusa's usage reporting completely:
+```bash
+pnpm --filter @shiva/backend exec medusa telemetry --disable
+```
 ```bash
 pnpm dev:up
 ```
@@ -95,6 +99,10 @@ Tests:
 | `pnpm test:integration` | Tests against the real database and Redis (run `pnpm dev:up` first) |
 | `pnpm test:e2e` | Opens the shop in a phone-sized and a desktop browser and checks it (shop must be running) |
 | `pnpm test:all` | All three, one after the other |
+
+GitHub runs the checks and tests on every push and pull request (`.github/workflows/ci.yml`); the settings you
+need to switch on once are in `docs/github-setup.md`. `pnpm audit:check` checks dependencies for known
+security problems; accepted exceptions are in `audit-allowlist.json`, each with a reason and a review date.
 
 The first time, install the test browser:
 ```bash

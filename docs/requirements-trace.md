@@ -3,7 +3,7 @@
 Every requirement ID in PRD sections 14 and 17 (GL-01 … AD-23, 137 IDs) and every test T01–T42 from PRD section 22.
 The PRD is the source of truth; the text copies are in `docs/prd/`. Update this file at the end of every task.
 
-Last updated: 21 Dec 2026 (Phase 1, Task 1.4).
+Last updated: 21 Dec 2026 (Phase 1, Task 1.5).
 
 ## How to read this file
 
@@ -249,4 +249,4 @@ Phase 1 builds no PRD requirement ID. It builds the base that every later ID sta
 | Docker dev environment and `pnpm dev:*` scripts | 1.3 | `docker-compose.dev.yml`, `docker/`, `scripts/dev.mjs`, `.env.example`, ADR 0005 | clean-copy run, screenshots in `docs/evidence/task-1.3/`; `apps/storefront/e2e/smoke.spec.ts`; `packages/shared/src/__tests__/backend-url.test.ts` | done + tested |
 | Test foundation: Vitest, Medusa integration runner, concurrency helper, msw, Playwright; ADR 0004 | 1.4 | `apps/backend/vitest.config.mts`, `jest.config.js`, `tests/helpers/`, `apps/storefront/playwright.config.ts` | `tests/helpers/concurrency.test.ts`, `tests/concurrency-demo.int.test.ts`, `tests/helpers/msw.test.ts`, `e2e/smoke.spec.ts` | done + tested |
 | Money: paise, ₹ format, GST from inclusive prices, Medusa converters; ADR 0003 (CLAUDE.md rule 1) | 1.4 | `apps/backend/src/lib/money.ts` | `apps/backend/src/lib/__tests__/money.test.ts` (100% coverage, enforced) | done + tested |
-| CI, Dependabot, PR template, CODEOWNERS, branch protection guide | 1.5 | | | todo |
+| CI, dependency audit gate, secret scan, Dependabot, PR template, CODEOWNERS, branch protection guide | 1.5 | `.github/`, `scripts/audit-check.mjs`, `audit-allowlist.json`, `docs/github-setup.md` | `scripts/audit-check.test.mjs`; actionlint; CI run on GitHub | done + tested (branch protection: owner action) |
