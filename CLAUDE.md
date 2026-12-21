@@ -48,7 +48,8 @@
    with an owner alert after the last attempt.
 10. LOGS: structured JSON with request id. Never log OTPs, tokens, secrets, card/bank/UPI details or full
     addresses. Mask phone numbers (98******10). Use the shared logger with redaction.
-11. SECRETS: never in Git. Every new setting is added to .env.example with a fake value and a comment.
+11. SECRETS: never in Git. THE REPO IS PUBLIC (owner's choice): never commit keys, .env files, customer
+    data, order/DB exports, invoices, KYC or bank details; seed and test data must be fake. Every new setting is added to .env.example with a fake value and a comment.
     Test keys locally and on staging, live keys only on production.
 12. TIME: store UTC (timestamptz). Display IST (Asia/Kolkata). Dates like "23 Dec 2026". INR format ₹1,24,999.
 13. SWITCHES: features that may need turning off in an emergency (COD, online payment, checkout, gateway)
@@ -73,6 +74,8 @@
   and WAIT for approval before writing code, unless the prompt says "no plan needed".
 - Work in small steps. Run typecheck, lint and tests after each step. Show the real output.
 - If something in the PRD is ambiguous or seems wrong, stop and ask; record the answer in PROGRESS.md.
+- Open owner questions live in docs/decisions.md Part 4 with a "Needed by" phase. Ask one only when the
+  current task truly needs it; otherwise use the placeholder and carry on. Don't ask early.
 - Write an ADR for every non-obvious technical decision (one page: context, decision, alternatives, consequences).
 - End every task by updating PROGRESS.md and docs/requirements-trace.md, then commit with a
   conventional commit message (feat:, fix:, test:, chore:, docs:) that lists the requirement IDs.

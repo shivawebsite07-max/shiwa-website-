@@ -19,7 +19,7 @@ Three answers differ from the PRD. Everything else follows the PRD's recommendat
 
 | Part | When | What | Cost |
 |---|---|---|---|
-| **2A · Now** | Weeks 2–3 | Domain on Cloudflare (DNS, SSL). A free **coming-soon site with the policy pages on Cloudflare Pages**, so Razorpay, Cashfree and Meta KYC can go ahead. Email DNS records (SPF, DKIM, DMARC) and Resend verification. An R2 bucket for product images. GitHub organisation, CI, Bitwarden. | ₹0 |
+| **2A · Now** | Weeks 2–3 | Domain on Cloudflare (DNS, SSL). A free **coming-soon site with the policy pages on Cloudflare Pages**, so Razorpay, Cashfree and Meta KYC can go ahead. Email DNS records (SPF, DKIM, DMARC) and Resend verification. An R2 bucket for product images. CI, Bitwarden. (GitHub: the owner's personal account; see Part 0, item 5.) | ₹0 |
 | **2B · Before launch** | About week 11–12 | Buy the KVM 2. Server hardening, Docker Compose, Caddy, Cloudflare firewall rules and Access, deploy pipeline, continuous backups, the first restore drill (T28). Staging runs there for Phase 14 testing. | ₹19,176 prepaid (24 months) |
 
 Things that need care while everything runs on your computer:
@@ -50,6 +50,11 @@ Things that need care while everything runs on your computer:
 - **Razorpay/Cashfree/Meta checks.** If a reviewer asks for a live website with policy pages before the domain is connected, publish the coming-soon site (Task 2A.2) on its free `*.pages.dev` address and give them that link. If they insist on the real domain, connect the nameservers then. That takes about an hour and doesn't stop local development.
 - **The webhook tunnel (Task 2A.4)** needs a hostname on a domain managed by Cloudflare (for example `dev-api.<domain>`). Until the domain is connected, use Cloudflare's free temporary "quick tunnel" address for testing (it changes every time it starts, so the webhook URL in the Razorpay test dashboard has to be updated each time), or connect the domain early just for this.
 
+### 5 · Owner choices after the Phase 0 gate (21 Dec 2026)
+- **The GitHub repository stays public.** This is the owner's choice. As a result, nothing private may ever be committed: no keys, `.env` files, customer data, real order exports, database dumps, invoices, KYC documents, or bank/UPI details. Test keys go only in the local `.env`, which Git ignores.
+- **GitHub stays on the owner's personal account** (`shivawebsite07-max`). There is no organisation. This replaces "GitHub organisation" in step 0-c and decision 3.
+- **The open questions (Part 4, Q6, Q7, Q9–Q14) are asked only when the phase that needs them starts**, not earlier.
+
 ---
 
 ## Part 1 · The 24 decisions
@@ -58,7 +63,7 @@ Things that need care while everything runs on your computer:
 |---|---|---|---|---|---|
 | 1 | Platform | Custom (Next.js + Medusa) · Shopify · WordPress | **Custom code: Next.js + Medusa v2** | ☑ Agreed | The whole Prompt Book assumes this. Choosing Shopify instead would replace Phases 1–13 with a different, shorter plan. |
 | 2 | Database | PostgreSQL · MongoDB | **PostgreSQL** | ☑ Agreed | Medusa requires it. The database itself enforces the stock, refund, ledger and invoice rules (CLAUDE.md rule 5). |
-| 3 | Who builds it | Freelancer · agency · in-house | Experienced freelancer, fixed price by milestone, plus a retainer | **☑ Changed to: the owner builds it, using Claude Code and this Prompt Book** | The owner follows the Prompt Book task by task. Every account and the GitHub organisation are still in the business's name. No developer contract, IP clause or milestone payments are needed. Still required: the paid independent human review of the payment, refund, stock and security code before launch (₹10–25K, Phase 14), and an experienced developer you can call for a few hours when stuck (see Part 0). |
+| 3 | Who builds it | Freelancer · agency · in-house | Experienced freelancer, fixed price by milestone, plus a retainer | **☑ Changed to: the owner builds it, using Claude Code and this Prompt Book** | The owner follows the Prompt Book task by task. Every account is still in the business's name; GitHub stays on the owner's personal account (Part 0, item 5). No developer contract, IP clause or milestone payments are needed. Still required: the paid independent human review of the payment, refund, stock and security code before launch (₹10–25K, Phase 14), and an experienced developer you can call for a few hours when stuck (see Part 0). |
 | 4 | Server at launch and when to grow | KVM 1 · KVM 2 · KVM 4 | One KVM 2 (India), for production plus an on-demand staging copy; upgrade in place when the §8 triggers fire | **☑ Agreed, with a change: everything runs locally on the owner's computer until shortly before launch. The KVM 2 is bought only then.** | Saves the server bill during the build (the 24-month prepaid term starts later). Changes Phase 2 and how webhooks are tested: see Part 0. |
 | 5 | Formal security test (VAPT) | Before launch · before first festive sale | **Before launch if the budget allows; otherwise before the first festive sale.** The automated scan and the human code review are mandatory either way. | ☑ Agreed | Before launch: add VAPT scope in Task 14.3 and about ₹30–100K to the budget. Later: put a calendar date in PROGRESS.md (see conflict C2). |
 | 6 | Payment gateways | Razorpay · Cashfree · both | **Razorpay at launch. Open a Cashfree account now; integrate it in P2 (Task 16.4).** | ☑ Agreed | Phase 6 builds only the Razorpay module. The "active gateway" switch exists from day one (Task 5.1), so adding Cashfree later needs no checkout redesign. See conflict C1 about Cashfree's offer. |
@@ -170,11 +175,17 @@ The draft answers were agreed on 21 Dec 2026. The blanks (Q6, Q7, Q9, Q10) still
 | Q3 | Does store credit expire? | No expiry | Phase 7 |
 | Q4 | How is shipping, the COD fee and gift wrap taxed (HSN/SAC and rate)? | Same rate as the jewellery (3%) until the CA says otherwise | Phase 5 (CA) |
 | Q5 | Invoice number format | `SJ/26-27/000001` (16 characters max) | Phase 8 (CA) |
-| Q6 | GSTIN, legal business name and entity type | ________ | Phase 0 (KYC) |
+| Q6 | GSTIN, legal business name and entity type | ________ | Phase 2A (policy pages, payment KYC) |
 | Q7 | Grievance officer: name, email, phone | ________ | Phase 2A (policy pages) |
 | Q8 | How long to keep abandoned guest carts and their phone numbers | 90 days, then anonymise | Phase 8 |
 | Q9 | Are any current pieces real 925 silver? (decision 23) | ________ | Phase 3 |
 | Q10 | Which staff need admin logins at launch, and with which role (owner / staff)? | Owner (me) as owner; backup person as staff: ________ | Phase 11 |
+| Q11 | Support hours (shown on policy pages, contact page and messages) | ________ | Phase 2A (policy pages) |
+| Q12 | Date for the independent security review (conflict C2) | ________ | Book during Phase 12; review in Phase 14 |
+| Q13 | CA confirms GSTIN, HSN 7117 at 3%, and the tax on shipping / COD fee / gift wrap (Q4) | ________ | Phase 5 (tax code), final before Phase 8 |
+| Q14 | Partner signature on this file | ________ | Before launch (Phase 15) |
+
+**Owner instruction (21 Dec 2026):** ask these only when the phase in "Needed by" actually needs them, not before.
 
 ---
 
