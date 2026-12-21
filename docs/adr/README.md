@@ -1,1 +1,13 @@
-# Architecture decision records (one file per decision, from Phase 1)
+# Architecture decision records
+
+One file per non-obvious technical decision (CLAUDE.md, "How to work"). Copy `0000-template.md`, take the next
+number, keep it to one page. Never rewrite an accepted ADR: write a new one that supersedes it.
+
+| ADR | Title | Status |
+|---|---|---|
+| [0000](0000-template.md) | Template | n/a |
+| [0001](0001-catalogue-precheck-in-python.md) | Catalogue pre-check written in Python (stdlib only) | accepted |
+| [0002](0002-stack-and-versions.md) | Stack and pinned versions | proposed: filled in by Task 1.2 |
+
+Note: the Prompt Book names these "ADR-001 stack" and "ADR-002 money". Because 0001 was already used in Phase 0,
+the stack ADR is 0002 and the money ADR (Task 1.4) will be 0003.

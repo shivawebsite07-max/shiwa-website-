@@ -1,15 +1,46 @@
 # Progress log
 
-## Phase 0 · Groundwork (PRD milestone M1): complete, 21 Dec 2026
+## Current phase
+**Phase 1 · Repository and local foundation** (Prompt Book weeks 1–2). Task 1.1 done on 21 Dec 2026; next is Task 1.2.
 
-### Milestone checklist (from the Prompt Book)
+Phase 1 milestone (gate):
+- [ ] `pnpm dev:up` starts Postgres, Redis, the Medusa backend and the Next.js storefront; the Medusa admin opens locally (Task 1.3)
+- [ ] `pnpm check` and `pnpm test` pass; integration tests run against real Postgres and Redis in Docker (Tasks 1.2, 1.4)
+- [ ] GitHub Actions runs check + tests on every push and pull request; branch protection on `main` (Task 1.5)
+- [x] `CLAUDE.md`, `PROGRESS.md`, `docs/requirements-trace.md` (all IDs listed), PRD text copies and the ADR folder exist (Task 1.1)
+- [ ] Medusa version pinned and recorded in ADR 0002; no secrets in the repo; secret scanning on (Tasks 1.2, 1.5)
+
+## Done
+
+### Phase 1, Task 1.1 · Repository skeleton (21 Dec 2026)
+- `docs/prd/`: PRD v2.1 copied into 35 searchable files (cover, sections 01–28, appendices A–F) plus an index
+  (`docs/prd/README.md`). Tables are markdown tables; diagrams, wireframes and the timeline are written out as lists.
+  Checked: all 137 requirement IDs and T01–T42 are present; a word count against the PDF found nothing missing
+  except repeated table headers, callout-title capitals and page footers.
+- `docs/requirements-trace.md`: one row for each of the 137 requirement IDs (§14, §17) and T01–T42, with priority,
+  PRD phase and build phase (from Prompt Book appendices D1/D2). The Phase 0 table is kept below them.
+- `docs/tools/check_trace.py` (+15 tests): fails if the trace misses or duplicates an ID or a test, or has an unknown status.
+- `docs/adr/0000-template.md`, `docs/adr/0002-stack-and-versions.md` (placeholder for Task 1.2), ADR index.
+- Root files: `.gitignore` (Node, Next, env files, coverage, Playwright reports), `.editorconfig`, `.nvmrc` (22),
+  `README.md`, `LICENSE` ("Proprietary - owned by Shiva Jewel").
+- `CLAUDE.md` kept as it is: it already contains all of Prompt Book C.1 plus the Phase 0 owner rules (checked line by line).
+- Choices made in this task (no PRD ambiguity was found):
+  - ADRs keep the 4-digit numbering of ADR 0001, so the Prompt Book's "ADR-001 stack" is **0002** and its
+    "ADR-002 money" (Task 1.4) will be **0003**.
+  - The §17 admin table has no phase column: its Must rows are shown as P1 in the trace. Tests have no priority in
+    the PRD: they are shown as "Launch gate" because §22 makes "T01–T42 pass" a launch criterion (T23 is P2).
+  - LICENSE uses "Shiva Jewel" until the legal name is known (Q6, Phase 2A).
+
+### Phase 0 · Groundwork (PRD milestone M1): complete, 21 Dec 2026
+
+#### Milestone checklist (from the Prompt Book)
 - [x] Decisions 1–24 recorded in `docs/decisions.md` (Task 0.1). Partner signature still pending.
 - [x] All accounts exist in the business's name; credentials in Bitwarden; 2FA on every account. *(Owner-reported. GitHub stays on the personal account by owner choice.)*
 - [x] Razorpay, Shiprocket and Meta/WhatsApp applications submitted. *(Owner-reported. Razorpay may wait for the Phase 2A coming-soon site.)*
 - [~] Policy drafts sent to the lawyer; ~12 WhatsApp templates plus the OTP template ready to submit. *(Drafts and 16 templates are ready. The lawyer is booked; the owner should confirm the drafts were sent.)*
 - [x] Appendix D sheet filled for the first 20 products, with photos named by code. *(**Dummy** products 9001–9020 by owner choice; real products come later.)*
 
-### Done
+#### Done
 - `docs/decisions.md` (+PDF): all 24 decisions agreed. 3: owner builds; 4: local-first until Phase 2B; 19: owner runs operations.
 - `CLAUDE.md`: project rules for Claude.
 - `content/policies/`: 8 policy drafts (DRAFT, with LAWYER: notes) and a placeholder list.
@@ -18,12 +49,27 @@
 - `catalogue/tools/validate_catalogue.py`: sheet checker, with 29 tests (stdlib `unittest`). Review fixes on 21 Dec: no crash on a short row or a missing `--images` value; rejects a weight of `inf`/`nan` and a size listed twice in `stock_qty`.
 - `docs/requirements-trace.md` and `docs/adr/0001` started.
 
-### Owner choices (21 Dec 2026, after the gate)
+#### Owner choices (21 Dec 2026, after the gate)
 - The repo stays **public**, so nothing private is ever committed (CLAUDE.md rule 11).
 - GitHub stays on the owner's **personal account**. There is no organisation.
 - Open questions are asked **only when the phase that needs them starts**.
 
-### Open questions: ask only when needed (full list in docs/decisions.md Part 4)
+## Next
+1. **Task 1.2** · Monorepo: pnpm workspaces, Medusa v2 backend, Next.js starter, strict TypeScript, ESLint/Prettier,
+   `pnpm check`, Redis modules, R2/local file provider, idempotent seed (India region, INR, tax-inclusive, "Website"
+   channel, "Najafgarh store" location). Fill in ADR 0002.
+2. **Task 1.3** · Docker Compose dev environment and `pnpm dev:up` / `dev:down` / `dev:reset` / `db:*` / `logs`.
+3. **Task 1.4** · Test harness: Vitest, Medusa integration tests on real Postgres/Redis, concurrency helper,
+   HTTP mocks, Playwright smoke test, `money.ts` with ADR 0003.
+4. **Task 1.5** · CI on GitHub Actions (check, tests, audit, secret scan, builds; E2E on main/labelled PRs),
+   Renovate/Dependabot, PR template, CODEOWNERS. Add `python3 docs/tools/check_trace.py` and both Python test
+   suites to CI.
+5. Phase gate (Prompt Book C.4), then Phase 2A.
+
+## Open questions for the owner
+Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.
+None of them blocks Phase 1.
+
 | Ask at | Question |
 |---|---|
 | Start of Phase 2A | Q6 GSTIN / legal name / entity type · Q7 grievance officer · Q11 support hours. Also confirm the policy drafts reached the lawyer |
@@ -35,4 +81,37 @@
 | Before Phase 13 | Real first 20 products replace the dummy ones |
 | Before Phase 15 | Q14 partner signature on decisions |
 
-## Next: Phase 1 · Repository and local foundation (Task 1.1)
+## Owner actions outside code
+| Action | When | Status |
+|---|---|---|
+| Install Git, Node 22, pnpm, Docker (≥ 6 GB memory), GitHub CLI and Claude Code on your computer (Prompt Book Task 1.0) | Before Task 1.3 runs locally | Not confirmed |
+| Turn on branch protection on `main` and secret scanning (written instructions come with Task 1.5) | After Task 1.5 | Not started |
+| Confirm the policy drafts reached the lawyer | Start of Phase 2A | Open |
+| CA confirmation of GSTIN, HSN 7117 at 3% (Q13) | Before Phase 5 (final before Phase 8) | Deferred by owner |
+| Domain on Cloudflare (decision 4, only a nameserver change) | Phase 2A | Deferred by owner |
+| Submit WhatsApp templates to Meta | When Meta verifies the business (by Phase 10) | Waiting on Meta |
+| Partner signature on `docs/decisions.md` (Q14) | Before Phase 15 | Open |
+
+## Phase map (from the Prompt Book, Part B)
+
+| Phase | Name | Weeks | Milestone: the phase is done when… | PRD tests proven |
+|---|---|---|---|---|
+| 0 | Groundwork | 1–2 | Decisions 1–24 recorded; every account applied for in the business's name; policy drafts with the lawyer; WhatsApp templates submitted. **= PRD M1** | — |
+| 1 | Repository and local foundation | 1–2 | One command starts the whole store locally; CI is green; CLAUDE.md, PRD text and tracker are in the repo | — |
+| 2A | Cloudflare, coming-soon site, email, tunnel | 2–3 | Domain on Cloudflare; coming-soon site with policy pages live on Cloudflare Pages (for KYC); email domain verified; R2 and Turnstile ready; webhook tunnel to your computer (`/hooks/*` only); Sentry and Telegram alerts working. **₹0** | — |
+| 3 | Catalogue and data model | 3–4 | All Appendix D fields stored; 20 real products imported by CSV; product codes, URLs and 301s work; price history records changes; code and Hinglish search work through the API | T01, T02, T26 (API level) |
+| 4 | Identity and privacy | 4–5 | WhatsApp OTP login with all limits; guest and customer sessions; ownership guard on every customer route; consent records; "delete my data" works | T21, T25, T34, T37 |
+| 5 | Cart, pricing, GST, promotions, shipping, COD | 5–6 | The server computes every total, including GST split, shipping, COD fee, prepaid saving and coupons; COD and PAN rules enforced; pincode lookups work | T05 (API), T08, T13, T15, T33, T35 |
+| 6 | Payments and order integrity | 6–8 | Razorpay test payments create orders only via verified webhook or server fetch; holds expire; duplicate and out-of-order events are safe; status machine enforced; reconciliation jobs run. **Core of PRD M3** | T07, T09–T12, T14, T29–T33, T39, T42 |
+| 7 | Refunds, returns, ledger | 8–9 | Refund engine with idempotency, database limits and approvals; ledger append-only; returns flow with packing record and QC; store credit; COD manual payout recording | T18, T19, T20, T36 |
+| 8 | Invoices and compliance data | 9 | Gap-free GST invoices and credit notes as PDFs; monthly GST export; e-way-bill flag; retention jobs | T15 (invoice), T25 (invoice kept) |
+| 9 | Shipping and fulfilment | 9–10 | Shiprocket: serviceability, shipment, label, pickup, tracking webhooks, NDR, RTO, reverse pickup; hourly sync | T05, T16, T17 |
+| 10 | Notifications | 10 | WhatsApp templates and email sent from the queue with a message log; COD confirm buttons work; owner alerts on Telegram | OP-02 within 1 min, T14 (buttons) |
+| 11 | Admin, roles, audit, operations | 10–11 | Two roles (owner, staff) enforced on every admin route; audit log append-only; packing, QC, counter-sale and refund-approval screens; switches; reports and exports. **PRD M3 complete** | T22, T24, T41 |
+| 2B | Server: buy, harden, deploy, back up | 11–12 | KVM 2 bought and hardened; only Cloudflare can reach it; staging live behind Access; push-to-deploy; continuous backups; first timed restore; webhooks moved to staging | T28 (first run), T38 |
+| 12 | Security hardening and observability | 11–12 | Headers, CSP, CORS, cookie rules; log redaction proven; Sentry; business alerts fire; ZAP scan and dependency audit in CI clean | Security rows of §12 |
+| 13 | Storefront (frontend) | 11–14 | All P1 customer pages built on the Medusa starter; Razorpay checkout; SEO; consent-gated analytics; Lighthouse targets met | T03, T04, T06, T26, T27 |
+| 14 | Launch gate | 13–14 | T01–T42 all pass; k6 at 100 shoppers passes and the breaking point is recorded; restore under 4 h; independent review done; no high or critical issues. **= PRD M4** | All |
+| 15 | Soft launch → public launch → hypercare | 15–18 | 20+ real orders from friendly customers (**M5**); public launch (**M6**); two weeks of daily checks | — |
+| 16 | Phase 2 features | Months 1–4 | Reviews, wishlist, back-in-stock, abandoned cart, Cashfree failover, full review queue and exceptions dashboard, SMS fallback if needed | T23, new tests |
+| 17 | Phase 3 features | Month 5+ | Built only when the data and the business justify it | New tests |

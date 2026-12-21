@@ -88,3 +88,6 @@
 - Catalogue sheet check (Phase 0, Python stdlib, see docs/adr/0001):
   `python3 catalogue/tools/validate_catalogue.py <sheet.csv> --images <photo folder>`;
   its tests: `python3 -m unittest discover -s catalogue/tools`
+- Requirement trace check (every PRD ID and T01-T42 listed once): `python3 docs/tools/check_trace.py`;
+  its tests: `python3 -m unittest discover -s docs/tools`
+- PRD text copies for searching: `grep -rn "<ID or words>" docs/prd` (the PDF is the source of truth)
