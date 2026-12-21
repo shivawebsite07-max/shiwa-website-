@@ -44,8 +44,8 @@ Test results: backend unit 249 passed · shared 138 · integration 3 + 48 · scr
 machine's own Chromium). Speed with 2,000 products (p95): listing 65 ms, search 51 ms, suggest 49 ms. The admin
 screens were clicked through in a real browser.
 
-Not verified: photos from R2's `incoming/` (tested with a stand-in; there are no R2 keys here), `pnpm catalogue:import`
-through Docker (the script behind it was run directly), and GitHub CI on this branch.
+Not verified: photos from R2's `incoming/` (tested with a stand-in; there are no R2 keys here), and `pnpm catalogue:import`
+through Docker (the script behind it was run directly). GitHub CI passed on this branch (run 50924442041).
 
 Left for later phases, on purpose:
 - Phase 5 and 6: cart and reservations must apply the bestseller stock buffer; `src/catalogue/settings.ts` moves to
