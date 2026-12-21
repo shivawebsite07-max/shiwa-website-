@@ -18,6 +18,17 @@ Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026
 
 ## Done
 
+### Phase 2A · Task closer and self-review (22 Dec 2026)
+Fixes from the strict review (each with tests or a hand check):
+- `/health/ready` failure logs now go through the scrubber (driver errors can name hosts, users or addresses).
+- Scrubber also removes user:password inside URLs, Telegram bot tokens and IPv4 addresses (62 tests, 100%).
+- Owner-facing times (test alert, test email) shown in IST, "23 Dec 2026, 14:05 IST" (`src/lib/time.ts`, rule 12).
+- Alert rate limiter forgets expired incidents (memory can't grow with order-number keys).
+- Webhook gate refuses bodies over 1 MB (413), checked by hand; gate probe still passes.
+- Tunnel output lists Cashfree too, matching the guide.
+Checks: `pnpm check` 8/8; unit backend 194, shared 62, coming-soon 72; integration Vitest 3 + Jest 7; E2E 6/6;
+scripts 21; format, pins, trace, audit OK; gitleaks: no leaks in the Phase 2A commits.
+
 ### Phase 2A · Tasks 2A.1–2A.5 (21 Dec 2026)
 Commits `604c985` (live-key guard, coming-soon site), `6f6fa80` (Gmail SMTP, tunnel gate, readiness),
 `1dc7179` (Sentry, Telegram, storefront health), then the guides and records. ADR 0006.

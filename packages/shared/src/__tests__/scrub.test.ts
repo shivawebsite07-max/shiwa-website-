@@ -16,6 +16,16 @@ describe("scrubText", () => {
     ["hex 0123456789abcdef0123456789abcdef!", "hex [token]!"],
     ["secret AbCdEfGhIjKlMnOpQrStUvWxYz0123456789abcd+/== end", "secret [token] end"],
     ["324 Nawada Bazar, New Delhi 110043", "324 Nawada Bazar, New Delhi [pincode]"],
+    [
+      "connect redis://default:s3cret@cache:6379 failed",
+      "connect redis://[credentials]@cache:6379 failed",
+    ],
+    ["db postgres://shop@10.0.0.5:5432/x", "db postgres://[credentials]@[ip]:5432/x"],
+    ["ECONNREFUSED 172.18.0.2:5432", "ECONNREFUSED [ip]:5432"],
+    [
+      "POST https://api.telegram.org/bot1234567890:AAFakeFakeFakeFakeFakeFakeFakeFake12/sendMessage",
+      "POST https://api.telegram.org/bot[token]/sendMessage",
+    ],
   ])("%s", (input, output) => {
     expect(scrubText(input)).toBe(output)
   })
@@ -24,6 +34,9 @@ describe("scrubText", () => {
     const text =
       "Order SJ-NS-0142 failed after 3 tries at 23 Dec 2026, amount ₹1,24,999 (status 503)"
     expect(scrubText(text)).toBe(text)
+    // Version numbers and plain URLs stay readable
+    const tech = "Medusa 2.25.1 at https://api.example.com/store/carts, node 22.23.5"
+    expect(scrubText(tech)).toBe(tech)
   })
 
   it("doesn't treat numbers starting 1-5 as phones, or 7-digit numbers as PIN codes", () => {

@@ -21,6 +21,10 @@
 	# Case-sensitive on purpose ("path" would also let /HOOKS/ through)
 	@hooks path_regexp ^/hooks/[a-z0-9-]+$
 	handle @hooks {
+		# Webhook bodies are a few KB; refuse anything over 1 MB (413) before it reaches the backend
+		request_body {
+			max_size 1MB
+		}
 		reverse_proxy medusa:9000 {
 			# Medusa sees the gate as the client; the real caller's address is in X-Forwarded-For
 			header_up X-Forwarded-Host {host}

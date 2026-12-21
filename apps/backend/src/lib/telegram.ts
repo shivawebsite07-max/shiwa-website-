@@ -62,6 +62,8 @@ export const DEFAULT_WINDOWS_MS: Record<Severity, number> = {
   info: 60 * 60_000,
 }
 export const HOURLY_CAP = 30
+/** Above this many remembered incidents, expired ones are forgotten before each send. */
+export const PRUNE_AT = 200
 /** Telegram allows 4096 characters; stay below it. */
 export const MAX_TEXT = 3500
 
@@ -132,12 +134,31 @@ export class OwnerAlerts {
     this.timeoutMs = options.timeoutMs ?? 10_000
   }
 
+  /** How many incidents the rate limiter currently remembers (for tests and debugging). */
+  get trackedIncidents(): number {
+    return this.lastSent.size
+  }
+
+  /**
+   * Forgets incidents whose window has passed and that have nothing held back, so memory can't grow with every
+   * new key (keys may contain order numbers). Nothing is lost: an expired incident would be sent anyway.
+   */
+  private forgetExpired(now: number): void {
+    for (const [incident, last] of this.lastSent) {
+      const severity = incident.slice(0, incident.indexOf(":")) as Severity
+      if (now - last >= this.windowsMs[severity] && !this.heldBack.has(incident)) {
+        this.lastSent.delete(incident)
+      }
+    }
+  }
+
   async send(alert: Alert): Promise<AlertResult> {
     if (!this.config) return { status: "disabled" }
     if (!SEVERITIES.includes(alert.severity))
       return { status: "failed", reason: "unknown severity" }
 
     const now = this.now()
+    if (this.lastSent.size >= PRUNE_AT) this.forgetExpired(now)
     const incident = `${alert.severity}:${alert.key}`
     const last = this.lastSent.get(incident)
     if (last !== undefined && now - last < this.windowsMs[alert.severity]) {

@@ -6,6 +6,7 @@ import {
   formatAlert,
   MAX_TEXT,
   OwnerAlerts,
+  PRUNE_AT,
   telegramConfig,
   type TelegramConfig,
 } from "../telegram"
@@ -158,6 +159,27 @@ describe("OwnerAlerts", () => {
     time.advance(5 * 60_000)
     await alerts.send(alert)
     expect(sent[3]!.text).not.toContain("held back")
+  })
+
+  it("forgets expired incidents so memory doesn't grow, but keeps ones with repeats held back", async () => {
+    fakeTelegram()
+    const time = clock()
+    const alerts = new OwnerAlerts({ config, now: time.now, hourlyCap: 10_000 })
+    for (let i = 0; i < PRUNE_AT; i++)
+      await alerts.send({ severity: "warning", key: `order:${i}`, title: "t" })
+    // One incident gets a repeat held back, so it must be remembered
+    expect((await alerts.send({ severity: "warning", key: "order:0", title: "t" })).status).toBe(
+      "rate_limited",
+    )
+    expect(alerts.trackedIncidents).toBe(PRUNE_AT)
+
+    time.advance(15 * 60_000)
+    await alerts.send({ severity: "critical", key: "new", title: "t" })
+    // Expired incidents are forgotten, except the one with a held-back repeat; plus the new one
+    expect(alerts.trackedIncidents).toBe(2)
+    expect((await alerts.send({ severity: "warning", key: "order:0", title: "t" })).status).toBe(
+      "sent",
+    )
   })
 
   it("caps the total per hour", async () => {
