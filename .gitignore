@@ -50,3 +50,9 @@ Thumbs.db
 !.vscode/extensions.json
 *.swp
 *.log
+
+# Local Docker changes for one machine (proxy certificates and similar), see README
+docker-compose.dev.override.yml
+
+# Next.js writes this itself (different content for dev and build); `pnpm typecheck` runs `next typegen` to create it
+next-env.d.ts

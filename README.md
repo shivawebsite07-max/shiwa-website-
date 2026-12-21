@@ -22,32 +22,69 @@ from the Prompt Book. The requirements are in the PRD (v2.1).
 | `content/policies/` | Policy page drafts (for lawyer review) |
 | `docs/whatsapp-templates.md` | WhatsApp message templates for Meta |
 | `catalogue/` | Product sheet template, instructions, checker, dummy products |
+| `apps/backend` | Medusa backend (shop server and admin) |
+| `apps/storefront` | Next.js shop that customers see |
+| `packages/shared` | Small shared code for both apps |
+| `docker-compose.dev.yml`, `scripts/dev.mjs` | Local Docker environment and the `pnpm dev:*` commands |
+| `docs/evidence/` | Screenshots that prove a task works |
 
 ## How to start
 
-Today there is no app to run yet: Phase 1 is building it (Tasks 1.2 to 1.5 add the Medusa backend, the storefront,
-Docker, tests and CI). What you need on your computer is listed in the Prompt Book, Task 1.0: Git, Node.js 22
-(see `.nvmrc`), pnpm, Docker and Claude Code.
+What you need on your computer is in the Prompt Book, Task 1.0: Git, Node.js 22 (see `.nvmrc`), pnpm, Docker
+Desktop (give it at least 6 GB of memory) and Claude Code. On Windows, keep this folder inside WSL2.
+
+Start the whole shop on your computer (the first time takes a few minutes):
+```bash
+pnpm install
+```
+```bash
+pnpm dev:up
+```
+Then open:
+
+| Address | What |
+|---|---|
+| http://localhost:8000 | The shop (storefront) |
+| http://localhost:9000/app | The admin. Login: `admin@example.com` / `devpassword123` (fake, local only, set in `.env`) |
+| http://localhost:8025 | Mailpit: every email the shop sends locally lands here, nothing goes out |
+
+Everything runs in Docker and can only be reached from your own computer. The first `pnpm dev:up` creates `.env`
+from `.env.example` (fake values) and fills the database with the base data (India region, INR prices, "Website"
+channel, "Najafgarh store"). It is safe to run again.
 
 To work on the next task, open Claude Code in this folder and paste the session opener (Prompt Book C.2)
 followed by the task prompt.
 
-## Commands (current)
+## Commands
 
-Check that the requirement trace lists every PRD requirement and test:
+| Command | What it does |
+|---|---|
+| `pnpm dev:up` | Starts Postgres, Redis, Mailpit, the backend and the shop; runs migrations and the base seed |
+| `pnpm dev:down` | Stops everything. Your local data stays |
+| `pnpm dev:reset` | Deletes all local data (asks you to type `yes` first). Then `pnpm dev:up` starts fresh |
+| `pnpm db:migrate` | Runs database migrations (also done on every start) |
+| `pnpm db:seed` | Adds the base data and the local admin login again (changes nothing if it is already there) |
+| `pnpm logs` | Shows live logs (`pnpm logs medusa` for one part). Stop with Ctrl+C |
+| `pnpm check` | Type check and lint for all code |
+| `pnpm build` | Builds both apps (the shop's build needs the backend running) |
+
+Code changes show up straight away (hot reload). If they don't (some Windows setups), set `DEV_POLLING=true`
+in `.env` and run `pnpm dev:up` again.
+
+**Behind a company proxy?** If Docker can't download packages because of a proxy certificate, put the changes for
+your machine in `docker-compose.dev.override.yml` (never committed). `pnpm dev:*` picks it up by itself.
+
+Docs and catalogue checks (Python, no install needed):
 ```bash
 python3 docs/tools/check_trace.py
 ```
-Run the tests of the docs tools:
 ```bash
 python3 -m unittest discover -s docs/tools
 ```
-Check a product sheet:
 ```bash
 python3 catalogue/tools/validate_catalogue.py catalogue/sample/products-dummy.csv --images catalogue/sample/images
 ```
-Run the catalogue checker's tests:
 ```bash
 python3 -m unittest discover -s catalogue/tools
 ```
-App commands (`pnpm dev:up`, `pnpm test`, `pnpm check`, …) arrive in Tasks 1.2 to 1.5.
+Test commands (`pnpm test`, `pnpm test:integration`, `pnpm test:e2e`) arrive in Task 1.4.

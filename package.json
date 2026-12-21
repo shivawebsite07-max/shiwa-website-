@@ -15,7 +15,13 @@
     "format": "prettier --write \"apps/**/*.{ts,tsx,js,mjs,json}\" \"packages/**/*.{ts,json}\" \"*.{ts,json}\"",
     "format:check": "prettier --check \"packages/**/*.{ts,json}\" \"apps/backend/src/lib/**/*.ts\" \"apps/backend/src/scripts/**/*.ts\" \"apps/backend/medusa-config.ts\"",
     "backend:dev": "turbo dev --filter=@shiva/backend",
-    "storefront:dev": "turbo dev --filter=@shiva/storefront"
+    "storefront:dev": "turbo dev --filter=@shiva/storefront",
+    "dev:up": "node scripts/dev.mjs up",
+    "dev:down": "node scripts/dev.mjs down",
+    "dev:reset": "node scripts/dev.mjs reset",
+    "db:migrate": "node scripts/dev.mjs migrate",
+    "db:seed": "node scripts/dev.mjs seed",
+    "logs": "node scripts/dev.mjs logs"
   },
   "pnpm": {
     "overrides": {

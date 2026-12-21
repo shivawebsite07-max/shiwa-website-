@@ -12,6 +12,8 @@ const S3_PATHNAME = process.env.MEDUSA_CLOUD_S3_PATHNAME
  * @type {import('next').NextConfig}
  */
 const nextConfig = {
+  // Our workspace package ships TypeScript source; Next.js compiles it
+  transpilePackages: ["@shiva/shared"],
   reactStrictMode: true,
   async headers() {
     return [

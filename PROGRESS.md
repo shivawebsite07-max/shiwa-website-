@@ -1,16 +1,33 @@
 # Progress log
 
 ## Current phase
-**Phase 1 · Repository and local foundation** (Prompt Book weeks 1–2). Tasks 1.1 and 1.2 done on 21 Dec 2026; next is Task 1.3.
+**Phase 1 · Repository and local foundation** (Prompt Book weeks 1–2). Tasks 1.1 to 1.3 done on 21 Dec 2026; next is Task 1.4.
 
 Phase 1 milestone (gate):
-- [ ] `pnpm dev:up` starts Postgres, Redis, the Medusa backend and the Next.js storefront; the Medusa admin opens locally (Task 1.3)
+- [x] `pnpm dev:up` starts Postgres, Redis, the Medusa backend and the Next.js storefront; the Medusa admin opens locally (Task 1.3; screenshots in `docs/evidence/task-1.3/`)
 - [ ] `pnpm check` and `pnpm test` pass; integration tests run against real Postgres and Redis in Docker (Tasks 1.2, 1.4)
 - [ ] GitHub Actions runs check + tests on every push and pull request; branch protection on `main` (Task 1.5)
 - [x] `CLAUDE.md`, `PROGRESS.md`, `docs/requirements-trace.md` (all IDs listed), PRD text copies and the ADR folder exist (Task 1.1)
 - [ ] Medusa version pinned and recorded in ADR 0002; no secrets in the repo; secret scanning on (Tasks 1.2, 1.5)
 
 ## Done
+
+### Phase 1, Task 1.3 · Local Docker environment (21 Dec 2026)
+- `docker-compose.dev.yml` + `scripts/dev.mjs`: `pnpm dev:up`, `dev:down`, `dev:reset` (asks for "yes"),
+  `db:migrate`, `db:seed`, `logs`. Postgres 17.12 (main + `medusa_test` database), Redis 7.4.12 (appendonly),
+  Mailpit 1.35.1, backend with hot reload and migrations on start, storefront with `next dev`. ADR 0005.
+- Images pinned by digest; all ports on 127.0.0.1 only; nothing runs as root; memory limits fit 6 GB.
+- `pnpm dev:up` also seeds the base data, creates a fake local admin (`admin@example.com`) and writes the
+  storefront's key into the gitignored `apps/storefront/.env.local`.
+- Root `.env.example` (fake values, every line explained). README "How to start" and CLAUDE.md commands updated.
+- **Proof** (from a clean copy with no packages and no `.env`): `pnpm dev:up` ready in 1 min 23 s; admin login and
+  the India region shown; storefront home page loads (desktop and mobile); backend and storefront hot reload work;
+  a second seed changes nothing; `dev:reset` deletes nothing without "yes". Screenshots: `docs/evidence/task-1.3/`.
+- Fixes found while proving it: the storefront's server now reaches the backend by its Docker name
+  (`packages/shared` `resolveBackendUrl`, unit tests come with Vitest in Task 1.4); admin hot reload on a fixed port;
+  `next-env.d.ts` is no longer committed (Next rewrites it), and `typecheck` creates it with `next typegen`.
+- Claude's cloud machine needs its proxy certificate inside Docker; that lives in a gitignored
+  `docker-compose.dev.override.yml` and is not needed on the owner's computer.
 
 ### Phase 1, Task 1.2 · Monorepo (21 Dec 2026)
 - Generated with the official `create-medusa-app@2.25.1` (Medusa backend + Next.js starter), copied in without its
@@ -81,15 +98,13 @@ Phase 1 milestone (gate):
 - Open questions are asked **only when the phase that needs them starts**.
 
 ## Next
-1. **Task 1.3** · Docker Compose dev environment and `pnpm dev:up` / `dev:down` / `dev:reset` / `db:*` / `logs`.
-   Note: `.gitignore` ignores every `*.sql` file (to keep database dumps out of the public repo), so the Postgres
-   init script needs a narrow exception for its exact path, or must be a shell script. Create `.env.example` here.
-2. **Task 1.4** · Test harness: Vitest, Medusa integration tests on real Postgres/Redis, concurrency helper,
-   HTTP mocks, Playwright smoke test, `money.ts` with ADR 0003.
-3. **Task 1.5** · CI on GitHub Actions (check, tests, audit, secret scan, builds; E2E on main/labelled PRs),
+1. **Task 1.4** · Test harness: Vitest, Medusa integration tests on real Postgres/Redis, concurrency helper,
+   HTTP mocks, Playwright smoke test, `money.ts` with ADR 0003, ADR 0004 (test runners), tests for
+   `env.ts`, `resolveBackendUrl` and the seed's idempotency.
+2. **Task 1.5** · CI on GitHub Actions (check, tests, audit, secret scan, builds; E2E on main/labelled PRs),
    Renovate/Dependabot, PR template, CODEOWNERS. Add `python3 docs/tools/check_trace.py` and both Python test
    suites to CI.
-4. Phase gate (Prompt Book C.4), then Phase 2A.
+3. Phase gate (Prompt Book C.4), then Phase 2A.
 
 ## Open questions for the owner
 Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.
