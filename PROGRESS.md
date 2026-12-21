@@ -1,12 +1,12 @@
 # Progress log
 
 ## Current phase
-**Phase 1 · Repository and local foundation** (Prompt Book weeks 1–2). Tasks 1.1 to 1.5 done and reviewed on 21 Dec 2026; Phase 1 gate run the same day.
+**Phase 1 · Repository and local foundation** (Prompt Book weeks 1–2). Tasks 1.1 to 1.5 done and reviewed on 21 Dec 2026; Phase 1 gate passed the same day (branch protection deferred by the owner). Merged into `main` through pull request #1.
 
 Phase 1 milestone (gate):
 - [x] `pnpm dev:up` starts Postgres, Redis, the Medusa backend and the Next.js storefront; the Medusa admin opens locally (Task 1.3; screenshots in `docs/evidence/task-1.3/`)
 - [x] `pnpm check` and `pnpm test` pass; integration tests run against real Postgres and Redis in Docker (Tasks 1.2, 1.4)
-- [~] GitHub Actions runs check + tests on every push and pull request (done, green); branch protection on `main`: **deferred by the owner** (21 Dec 2026; guide in `docs/github-setup.md`) (Task 1.5)
+- [~] GitHub Actions runs check + tests on every push and pull request (done, green on push and on pull request #1); branch protection on `main`: **deferred by the owner** (21 Dec 2026; guide in `docs/github-setup.md`) (Task 1.5)
 - [x] `CLAUDE.md`, `PROGRESS.md`, `docs/requirements-trace.md` (all IDs listed), PRD text copies and the ADR folder exist (Task 1.1)
 - [x] Medusa version pinned and recorded in ADR 0002; no secrets in the repo (gitleaks: whole history clean); secret scanning on (Tasks 1.2, 1.5)
 
@@ -155,14 +155,27 @@ Phase 1 milestone (gate):
 - `catalogue/tools/validate_catalogue.py`: sheet checker, with 29 tests (stdlib `unittest`). Review fixes on 21 Dec: no crash on a short row or a missing `--images` value; rejects a weight of `inf`/`nan` and a size listed twice in `stock_qty`.
 - `docs/requirements-trace.md` and `docs/adr/0001` started.
 
+#### Fix after the merge: Dependabot major upgrades undone (21 Dec 2026)
+- After pull request #1, Dependabot pull requests #2–#4 were merged: Postgres 17.12→19.0, Redis 7.4.12→8.12.2,
+  Node 22.23.5→26.15.1 (dev Dockerfile). Their CI was green but meaningless: CI still used Postgres 17, Redis 7.4
+  and Node 22 from `.nvmrc`. Postgres 19 cannot open a database made by 17, so `pnpm dev:up` would have failed on
+  existing data, and Node 26 is outside the `engines` range (`<23`). Cause: Task 1.5's Dependabot setup did not
+  ignore major versions (a gap in Claude's work, not the owner's).
+- Fix: the three merges reverted; Dependabot ignores semver-major for npm, docker and docker-compose; new
+  `pnpm pins:check` (`scripts/check-pins.mjs`, 9 tests in `scripts/check-pins.test.mjs`) runs in CI and fails when
+  CI images differ from `docker-compose.dev.yml`, the Dockerfile's Node differs from `.nvmrc` (now exact 22.23.5),
+  or a major leaves 17/7/22. Shown failing with 6 problems on the merged `main`, passing after the fix.
+- CI run 50838276917 on `main` was green on all 3 jobs, and the E2E smoke tests ran on GitHub for the first time (passed).
+- Rule for the owner (also in `docs/github-setup.md`): ask Claude to review any Dependabot pull request before merging.
+
 #### Owner choices (21 Dec 2026, after the gate)
 - The repo stays **public**, so nothing private is ever committed (CLAUDE.md rule 11).
 - GitHub stays on the owner's **personal account**. There is no organisation.
 - Open questions are asked **only when the phase that needs them starts**.
 
 ## Next
-1. Merge this branch into `main` through a pull request (CI then runs the E2E tests on GitHub for the first time).
-2. Phase gate (Prompt Book C.4), then Phase 2A.
+1. Merge the Dependabot fix pull request into `main` (CI then runs the E2E tests on `main`).
+2. Phase 2A.
 
 ## Open questions for the owner
 Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.

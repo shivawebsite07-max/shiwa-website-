@@ -26,6 +26,7 @@
     "test:integration": "pnpm --filter @shiva/backend test:integration",
     "test:e2e": "pnpm --filter @shiva/storefront test:e2e",
     "test:all": "pnpm test && pnpm test:integration && pnpm test:e2e",
+    "pins:check": "node scripts/check-pins.mjs",
     "audit:check": "node scripts/audit-check.mjs",
     "test:scripts": "node --test scripts/*.test.mjs"
   },
