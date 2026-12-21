@@ -8,32 +8,75 @@ Prints one line per problem and a summary. Exit code 1 if any row has an ERROR.
 This is a quick pre-check for the catalogue person. The real importer (Prompt Book Task 3.3)
 repeats every check on the server before anything is saved.
 """
+
 import csv
+import math
 import os
 import re
 import sys
 
 COLUMNS = [
-    "product_code", "handle", "name", "category", "sub_category", "variant_group", "styles", "occasions",
-    "finish_plating", "base_metal", "stones", "colour", "set_contents", "net_quantity", "weight_g",
-    "dimensions", "closure", "size_options", "anti_tarnish", "mrp_inr", "selling_price_inr", "stock_qty",
-    "hsn", "gst_percent", "country_of_origin", "maker_or_importer_name_address", "returnable",
-    "made_to_order_days", "real_metal", "image_files", "video_url", "description", "care_notes",
-    "seo_title", "seo_description",
+    "product_code",
+    "handle",
+    "name",
+    "category",
+    "sub_category",
+    "variant_group",
+    "styles",
+    "occasions",
+    "finish_plating",
+    "base_metal",
+    "stones",
+    "colour",
+    "set_contents",
+    "net_quantity",
+    "weight_g",
+    "dimensions",
+    "closure",
+    "size_options",
+    "anti_tarnish",
+    "mrp_inr",
+    "selling_price_inr",
+    "stock_qty",
+    "hsn",
+    "gst_percent",
+    "country_of_origin",
+    "maker_or_importer_name_address",
+    "returnable",
+    "made_to_order_days",
+    "real_metal",
+    "image_files",
+    "video_url",
+    "description",
+    "care_notes",
+    "seo_title",
+    "seo_description",
 ]
 
 CATEGORIES = {
     "Necklace Sets": {
-        "Rajwadi / Rajwada sets": "NS", "Rani Haar": "NS", "Long sets": "NS", "Short & choker sets": "NS",
-        "Kundan-Polki": "NS", "Moissanite & AD sets": "NS", "South Indian temple": "NS",
-        "Layered (4-layer)": "NS", "Kitty-party sets": "NS", "Bead chokers": "NS",
+        "Rajwadi / Rajwada sets": "NS",
+        "Rani Haar": "NS",
+        "Long sets": "NS",
+        "Short & choker sets": "NS",
+        "Kundan-Polki": "NS",
+        "Moissanite & AD sets": "NS",
+        "South Indian temple": "NS",
+        "Layered (4-layer)": "NS",
+        "Kitty-party sets": "NS",
+        "Bead chokers": "NS",
     },
     "Bangles & Kadas": {
-        "Rajwadi kadas": "KD", "Gram-gold bangles": "BG", "Micro-polish bangles": "BG",
-        "Anti-tarnish bangles": "BG", "Bracelets": "BG",
+        "Rajwadi kadas": "KD",
+        "Gram-gold bangles": "BG",
+        "Micro-polish bangles": "BG",
+        "Anti-tarnish bangles": "BG",
+        "Bracelets": "BG",
     },
     "Chains & Pendants": {
-        "Daily-wear chains": "CH", "Anti-tarnish adjustable chains": "CH", "Pendant sets": "PD",
+        "Daily-wear chains": "CH",
+        "Anti-tarnish adjustable chains": "CH",
+        "Pendant sets": "PD",
         "Diamond-look pendants": "PD",
     },
     "Mangalsutra": {"Long": "MS", "Short": "MS", "Daily wear": "MS"},
@@ -41,24 +84,69 @@ CATEGORIES = {
     "Rings": {"Diamond-look / AD rings": "RG", "Adjustable rings": "RG"},
     "Accessories": {"Jewellery pouches and boxes": "AC", "Care kits": "AC"},
 }
-STYLES = {"Rajwadi", "South Indian / temple", "Kundan-Polki", "Moissanite / AD", "Gram gold / micro-polish", "Anti-tarnish"}
-OCCASIONS = {"Bridal & wedding", "Festive", "Daily wear & office", "Party & kitty", "Gifting"}
-FINISHES = {"Gold plated", "1-gram gold / micro-polish", "Antique / matte", "Rose gold", "Rhodium / silver tone", "Anti-tarnish"}
-STONES = {"Kundan", "Polki", "Moissanite", "AD / CZ", "Pearls", "Beads", "Meenakari", "Plain"}
-COLOURS = {"Red", "Green", "White", "Pink", "Blue", "Multi", "Gold tone", "Silver tone", "Rose gold tone", "Antique gold tone"}
+STYLES = {
+    "Rajwadi",
+    "South Indian / temple",
+    "Kundan-Polki",
+    "Moissanite / AD",
+    "Gram gold / micro-polish",
+    "Anti-tarnish",
+}
+OCCASIONS = {
+    "Bridal & wedding",
+    "Festive",
+    "Daily wear & office",
+    "Party & kitty",
+    "Gifting",
+}
+FINISHES = {
+    "Gold plated",
+    "1-gram gold / micro-polish",
+    "Antique / matte",
+    "Rose gold",
+    "Rhodium / silver tone",
+    "Anti-tarnish",
+}
+STONES = {
+    "Kundan",
+    "Polki",
+    "Moissanite",
+    "AD / CZ",
+    "Pearls",
+    "Beads",
+    "Meenakari",
+    "Plain",
+}
+COLOURS = {
+    "Red",
+    "Green",
+    "White",
+    "Pink",
+    "Blue",
+    "Multi",
+    "Gold tone",
+    "Silver tone",
+    "Rose gold tone",
+    "Antique gold tone",
+}
 SIZES = {"2.2", "2.4", "2.6", "2.8", "2.10", "Adjustable", "Free size"}
 YN = {"Y", "N"}
 
 CODE_RE = re.compile(r"^SJ-([A-Z]{2})-(\d{4})(-[\w.]+)?$")
 HANDLE_RE = re.compile(r"^[a-z0-9]+(-[a-z0-9]+)*$")
-YOUTUBE_RE = re.compile(r"^https://(www\.)?(youtube\.com/(watch\?v=|shorts/)|youtu\.be/)[\w-]{6,}")
+YOUTUBE_RE = re.compile(
+    r"^https://(www\.)?(youtube\.com/(watch\?v=|shorts/)|youtu\.be/)[\w-]{6,}"
+)
 # Words that would make an imitation piece sound like real metal (PD-07, CLAUDE.md rule 19).
 BANNED_CLAIMS = re.compile(
     r"\b(real gold|pure gold|solid gold|real silver|pure silver|sterling|hallmark(ed)?|bis|916|22k|22 ?kt|18k|925|huid)\b",
     re.IGNORECASE,
 )
 METAL_WORD = re.compile(r"\b(gold|silver)\b", re.IGNORECASE)
-METAL_OK_CONTEXT = re.compile(r"\b(gold|silver)[- ]?(plated|plating|tone|toned|look|polish)\b|\bgram[- ]gold\b|\brose gold\b", re.IGNORECASE)
+METAL_OK_CONTEXT = re.compile(
+    r"\b(gold|silver)[- ]?(plated|plating|tone|toned|look|polish)\b|\bgram[- ]gold\b|\brose gold\b",
+    re.IGNORECASE,
+)
 
 
 def slugify(text):
@@ -104,10 +192,15 @@ def check_row(n, row, image_dir, seen_codes, seen_handles):
     elif sub not in CATEGORIES[cat]:
         E(f"sub_category '{sub}' not allowed for '{cat}'")
     elif m and m.group(1) != CATEGORIES[cat][sub]:
-        E(f"code prefix SJ-{m.group(1)} doesn't match sub-category (expected SJ-{CATEGORIES[cat][sub]})")
+        E(
+            f"code prefix SJ-{m.group(1)} doesn't match sub-category (expected SJ-{CATEGORIES[cat][sub]})"
+        )
 
     for col, allowed, required in [
-        ("styles", STYLES, False), ("occasions", OCCASIONS, True), ("stones", STONES, True), ("colour", COLOURS, True),
+        ("styles", STYLES, False),
+        ("occasions", OCCASIONS, True),
+        ("stones", STONES, True),
+        ("colour", COLOURS, True),
     ]:
         vals = split(row[col])
         if required and not vals:
@@ -117,13 +210,20 @@ def check_row(n, row, image_dir, seen_codes, seen_handles):
                 E(f"{col} value '{v}' not in the list")
     if row["finish_plating"].strip() not in FINISHES:
         E(f"finish_plating '{row['finish_plating']}' not in the list")
-    for col in ["base_metal", "set_contents", "net_quantity", "maker_or_importer_name_address", "description", "care_notes"]:
+    for col in [
+        "base_metal",
+        "set_contents",
+        "net_quantity",
+        "maker_or_importer_name_address",
+        "description",
+        "care_notes",
+    ]:
         if not row[col].strip():
             E(f"{col} is required")
 
     try:
         w = float(row["weight_g"])
-        if w <= 0 or round(w, 1) != w:
+        if not math.isfinite(w) or w <= 0 or round(w, 1) != w:
             E("weight_g must be a positive number with at most 1 decimal")
     except ValueError:
         E("weight_g must be a number")
@@ -134,9 +234,17 @@ def check_row(n, row, image_dir, seen_codes, seen_handles):
             E(f"size '{s}' not in the list")
     stock = row["stock_qty"].strip()
     if sizes and len(sizes) > 1:
-        pairs = dict(p.split(":", 1) for p in split(stock) if ":" in p)
-        if set(pairs) != set(sizes) or not all(v.isdigit() for v in pairs.values()):
-            E("stock_qty must be 'size:qty' for every size in size_options, e.g. 2.4:3|2.6:5")
+        entries = [p.split(":", 1) for p in split(stock) if ":" in p]
+        pairs = dict(entries)
+        if (
+            len(entries) != len(split(stock))
+            or len(entries) != len(pairs)
+            or set(pairs) != set(sizes)
+            or not all(v.isdigit() for v in pairs.values())
+        ):
+            E(
+                "stock_qty must be 'size:qty' for every size in size_options, e.g. 2.4:3|2.6:5"
+            )
     elif not stock.isdigit():
         E("stock_qty must be a whole number (0 or more)")
 
@@ -146,7 +254,9 @@ def check_row(n, row, image_dir, seen_codes, seen_handles):
     if row["real_metal"].strip() == "Y":
         E("real_metal = Y can't be imported until the Phase 3 real-metal module exists")
     if cat == "Earrings" and row["returnable"].strip() == "Y":
-        E("earrings must be returnable = N (hygiene rule; damage claims are still covered)")
+        E(
+            "earrings must be returnable = N (hygiene rule; damage claims are still covered)"
+        )
     mto = row["made_to_order_days"].strip()
     if mto:
         if not mto.isdigit() or not (1 <= int(mto) <= 60):
@@ -195,13 +305,20 @@ def check_row(n, row, image_dir, seen_codes, seen_handles):
     if len(row["seo_description"]) > 160:
         E("seo_description must be ≤ 160 characters")
 
-    text = " ".join(row[c] for c in ["name", "description", "seo_title", "seo_description", "set_contents"])
+    text = " ".join(
+        row[c]
+        for c in ["name", "description", "seo_title", "seo_description", "set_contents"]
+    )
     if BANNED_CLAIMS.search(text):
-        E(f"claims real metal/hallmark: '{BANNED_CLAIMS.search(text).group(0)}' (PD-07)")
+        E(
+            f"claims real metal/hallmark: '{BANNED_CLAIMS.search(text).group(0)}' (PD-07)"
+        )
     for mm in METAL_WORD.finditer(text):
-        window = text[max(0, mm.start() - 6): mm.end() + 10]
+        window = text[max(0, mm.start() - 6) : mm.end() + 10]
         if not METAL_OK_CONTEXT.search(window):
-            W(f"'{mm.group(0)}' used without 'plated'/'tone' nearby: check wording (PD-07)")
+            W(
+                f"'{mm.group(0)}' used without 'plated'/'tone' nearby: check wording (PD-07)"
+            )
             break
     return errs, warns
 
@@ -211,9 +328,15 @@ def main():
         print(__doc__)
         sys.exit(2)
     path = sys.argv[1]
-    image_dir = sys.argv[sys.argv.index("--images") + 1] if "--images" in sys.argv else None
+    image_dir = None
+    if "--images" in sys.argv:
+        i = sys.argv.index("--images")
+        if i + 1 >= len(sys.argv):
+            print("ERROR: --images needs a folder name after it")
+            sys.exit(2)
+        image_dir = sys.argv[i + 1]
     with open(path, newline="", encoding="utf-8-sig") as fh:
-        reader = csv.DictReader(fh)
+        reader = csv.DictReader(fh, restval=None)
         missing = [c for c in COLUMNS if c not in (reader.fieldnames or [])]
         extra = [c for c in (reader.fieldnames or []) if c not in COLUMNS]
         if missing or extra:
@@ -223,6 +346,12 @@ def main():
         seen_codes, seen_handles = set(), set()
         for n, row in enumerate(reader, start=2):
             rows += 1
+            if None in row or any(row.get(c) is None for c in COLUMNS):
+                print(
+                    f"ERROR   row {n}: wrong number of cells (check for a missing or extra comma)"
+                )
+                total_e += 1
+                continue
             errs, warns = check_row(n, row, image_dir, seen_codes, seen_handles)
             for e in errs:
                 print(f"ERROR   row {n} {row['product_code']}: {e}")

@@ -82,3 +82,6 @@
 - Start everything locally: `pnpm dev:up` (fill in as the project grows)
 - Tests: `pnpm test`, `pnpm test:integration`, `pnpm test:e2e`
 - Typecheck and lint: `pnpm check`
+- Catalogue sheet check (Phase 0, Python stdlib, see docs/adr/0001):
+  `python3 catalogue/tools/validate_catalogue.py <sheet.csv> --images <photo folder>`;
+  its tests: `python3 -m unittest discover -s catalogue/tools`
