@@ -1,9 +1,17 @@
 # Progress log
 
 ## Current phase
-**Phase 2A · Cloudflare, coming-soon site, email, tunnel, monitoring.** Code and guides done on 21 Dec 2026
-(Tasks 2A.1–2A.5). What's left is owner set-up on the Cloudflare, Sentry, Telegram and UptimeRobot websites,
-following `infra/cloudflare/README-2A.md`.
+**Phase 3 · Catalogue and data model.** Code, tests and records done on 22 Dec 2026 (Tasks 3.1–3.6). Waiting for the
+owner's check. Real products replace the 20 dummy ones before Phase 13.
+
+Phase 3 milestone:
+- [x] All Appendix D fields stored, in admin and through the API
+- [~] 20 products imported by CSV: done with the **dummy** products (owner, 21 Dec 2026); the real ones follow
+- [x] Product codes, addresses and 301s work (T26, API level)
+- [x] Price history records changes from admin, import and scheduled sales
+- [x] Code and Hinglish search work through the API (T01, T02)
+
+**Phase 2A** still needs owner set-up on websites (`infra/cloudflare/README-2A.md`).
 
 Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026):
 - [~] ~~Domain on Cloudflare~~ → moved to the last step before launch (guide part 10)
@@ -17,6 +25,34 @@ Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026
   (guide parts 6 and 7) and runs `pnpm alert:test`
 
 ## Done
+
+### Phase 3 · Tasks 3.1–3.6 (22 Dec 2026)
+Branch `claude/blissful-ride-dgmyzm`, commits `0dd7f8c` and `17368c3`, then the records. ADRs 0007–0011. The owner was
+away, so plans and choices are in the ADRs instead of waiting for approval.
+- **3.1** Module `jewellery` with database checks; selling price ≤ MRP on every way in; admin box "Jewellery details".
+- **3.2** 8 categories with 33 sub-categories, 19 rule-based collections, code counter, automatic 301s, admin page Redirects.
+- **3.3** Import (CSV + ZIP, storage folder or local folder) with dry run, one undoable workflow per product, progress,
+  export, "Duplicate product", admin page Import catalogue, `pnpm catalogue:import` / `catalogue:export`.
+- **3.4** Price history that compares instead of listening, prior price, warning for an MRP raised before a sale.
+- **3.5** `GET /store/catalog/products` (filters, counts, sorting, badges), product page data, menu, collections.
+- **3.6** `GET /store/search`, `/suggest`, `/popular`, `/clicks`, admin page Search words.
+
+Import of `catalogue/sample/products-dummy.csv`: check "Create 20, errors 0" with no product written, then
+"created 20", then a second run "unchanged 20". All 20 warnings are "no video link".
+
+Test results: backend unit 249 passed · shared 138 · integration 3 + 48 · scripts 21 · storefront smoke 6 (with the
+machine's own Chromium). Speed with 2,000 products (p95): listing 65 ms, search 51 ms, suggest 49 ms. The admin
+screens were clicked through in a real browser.
+
+Not verified: photos from R2's `incoming/` (tested with a stand-in; there are no R2 keys here), `pnpm catalogue:import`
+through Docker (the script behind it was run directly), and GitHub CI on this branch.
+
+Left for later phases, on purpose:
+- Phase 5 and 6: cart and reservations must apply the bestseller stock buffer; `src/catalogue/settings.ts` moves to
+  the settings module.
+- Phase 13: storefront uses these routes, answers old addresses with the 301, and listens to `catalogue.revalidate`.
+- Phase 2B: set `CATALOGUE_IMPORT_DIR` and `TRUSTED_IP_HEADER` on the server.
+- Phase 11: only the owner role may import, export and change prices.
 
 ### Phase 2A · Tasks 2A.1–2A.5 (21 Dec 2026)
 Commits `604c985` (live-key guard, coming-soon site), `6f6fa80` (Gmail SMTP, tunnel gate, readiness),
@@ -220,7 +256,8 @@ then move to `p=quarantine` (`infra/email/README.md`).
 ## Next
 1. Owner: follow `infra/cloudflare/README-2A.md` parts 1–7 (and part 8 for the Pages site).
 2. Owner: run `pnpm tunnel:up` and `pnpm alert:test` once on your computer (they can't run from the build sandbox).
-3. Phase 3 · Catalogue and data model.
+3. Owner: try the import and the admin pages (`pnpm dev:up`, then admin → Import catalogue).
+4. Phase 4 · Identity and privacy (starts with Q15: OTP by email too?).
 
 ## Open questions for the owner
 Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.
@@ -229,7 +266,6 @@ None of them blocks Phase 1.
 | Ask at | Question |
 |---|---|
 | Before the coming-soon site goes live | Q6 GSTIN / legal name / entity type · Q7 grievance officer · Q11 support hours (dummy values for now, owner 21 Dec 2026) |
-| Start of Phase 3 | Q9 any real 925 silver pieces? |
 | Start of Phase 4 | Q15 OTP by email as well as WhatsApp? (decision 24 says WhatsApp only) |
 | Start of Phase 5 | Q13 CA confirmation of GST (final before Phase 8) |
 | When Meta verifies the business (by Phase 10) | Submit the WhatsApp templates in `docs/whatsapp-templates.md` |
@@ -244,6 +280,7 @@ None of them blocks Phase 1.
 | Install Git, Node 22, pnpm, Docker (≥ 6 GB memory), GitHub CLI and Claude Code on your computer (Prompt Book Task 1.0) | Before Task 1.3 runs locally | Not confirmed |
 | Branch protection on `main`, Dependabot alerts, `e2e` label: `docs/github-setup.md` | Owner chose "not now" (21 Dec 2026); before Phase 2B (first deploy) at the latest | Deferred by owner |
 | Approve the accepted `tar` audit exception (build tooling only, `audit-allowlist.json`) | Before 21 Mar 2027 review date | Open |
+| Lawyer: wording next to the prior price ("lowest price in the 30 days before the sale") | Before launch | Open |
 | Confirm the policy drafts reached the lawyer | Start of Phase 2A | Done (21 Dec 2026) |
 | Lawyer: text for terms §10 "Limitation of liability" | Before the coming-soon site goes live | Open |
 | Phase 2A set-up on websites: Cloudflare, R2, Turnstile, Pages, Sentry, Telegram bot, UptimeRobot (`infra/cloudflare/README-2A.md`) | Now (Phase 2A) | In progress: Bitwarden + 2FA, Cloudflare + 2FA, R2 done (22 Dec 2026). Backups bucket: lifecycle delete after **36** days, bucket lock **9** days (lock shorter than delete, OK). Dev bucket key saved in Bitwarden. Telegram bot created, token rotated (the first one was shown in a chat), chat id found, both in Bitwarden. Next: Pages (after this branch merges to `main`), Turnstile, Sentry, UptimeRobot |

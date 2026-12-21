@@ -199,11 +199,14 @@ medusaIntegrationTestRunner({
       expect((await suggest("kade")).data.categories[0].path).toContain("/bangles-kadas/")
       expect((await suggest("0142")).data.products).toHaveLength(2)
       expect((await suggest("j")).status).toBe(400)
-      let limited
-      for (let i = 0; i < 130 && !limited; i++) {
-        const answer = await suggest("jhu")
-        if (answer.status === 429) limited = answer
-      }
+      // Another visitor: exactly 120 suggestions a minute, and searches are counted apart
+      options.headers["x-test-ip"] = "10.2.0.9"
+      const answers = []
+      for (let i = 0; i < 121; i++) answers.push(await suggest("jhu"))
+      expect(answers.slice(0, 120).every((a) => a.status === 200)).toBe(true)
+      const limited = answers[120]
+      expect(limited?.status).toBe(429)
+      expect((await search("jhumka")).status).toBe(200)
       expect(limited?.headers["retry-after"]).toMatch(/^\d+$/)
       expect(limited?.headers["cache-control"]).toBe("no-store")
       options.headers["x-test-ip"] = "10.2.0.1"
