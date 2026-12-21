@@ -1,0 +1,84 @@
+# Shiva Jewel store: rules for Claude
+
+## Project
+- Custom e-commerce store for Shiva Jewel (imitation / fashion jewellery, Najafgarh, New Delhi).
+- Source of truth for requirements: docs/prd/PRD-v2.1.pdf and its text copy in docs/prd/*.md.
+  Requirement IDs (GL-, HM-, PL-, SR-, PD-, CT-, CO-, OP-, AC-, TR-, RX-, RV-, WL-, OF-, CP-, AD-)
+  and tests (T01-T42) come from the PRD. Always cite the IDs you implement.
+- Progress log: PROGRESS.md. Requirement tracker: docs/requirements-trace.md. Decisions: docs/adr/.
+- Business decisions and setting defaults agreed by the owner: docs/decisions.md. Read it whenever a task
+  touches settings, policies, prices, COD, refunds or hosting.
+- The owner builds this store with Claude, following the Prompt Book. The owner is not a developer.
+
+## Stack (pinned; never upgrade unless the task says so)
+- TypeScript strict everywhere. Node.js 22 LTS. pnpm workspaces.
+- apps/backend: Medusa v2 (exact version pinned in package.json; check it before using any API).
+- apps/storefront: Next.js App Router + Tailwind, from Medusa's Next.js starter.
+- PostgreSQL (major version pinned in docker-compose), Redis, BullMQ for our own jobs.
+- Payments: Razorpay via our own Medusa payment module provider. Shipping: Shiprocket.
+- Messages: Meta WhatsApp Cloud API (direct), email via Resend (or Brevo). Owner alerts: Telegram bot.
+- Files: Cloudflare R2 (S3 API). Hosting: one Hostinger KVM VPS, Docker Compose, Caddy, behind Cloudflare.
+- Tests: Vitest (unit + integration against real Postgres/Redis in Docker), Playwright (E2E), k6 (load).
+- Until Phase 2B everything runs locally (decision 4). Use test keys only. Webhooks reach the local
+  backend through the dev tunnel, which forwards /hooks/* only.
+
+## Non-negotiable rules
+1. MONEY: all amounts in our own tables are integer paise (BIGINT). Medusa core stores amounts in its own
+   format (check the pinned version; v2 uses decimal major units). Convert ONLY through
+   apps/backend/src/lib/money.ts, which is fully unit tested. Never use JS floating point for money
+   arithmetic. GST-inclusive prices: tax = round(price * rate / (100 + rate)) at line level, rounding rule
+   documented in an ADR.
+2. NEVER TRUST THE BROWSER: the server recalculates price, discount, tax, shipping, COD fee and total
+   before creating any payment. Client-sent totals are ignored and the attempt is logged.
+3. ORDERS ARE CONFIRMED ONLY by a verified Razorpay webhook or by a server-side fetch of the payment from
+   Razorpay's API. Both paths call the same idempotent confirm function.
+4. IDEMPOTENCY: every webhook event is stored with a unique (provider, event_id) before processing.
+   Every handler and job can run twice with no second effect. Every refund has an idempotency key.
+5. DATABASE ENFORCES INVARIANTS: stock never negative, reservations never exceed stock, refunds never exceed
+   captured amount, ledger rows never updated or deleted (trigger), invoice numbers gap-free. Code checks
+   are not enough; add constraints/triggers in migrations and test them.
+6. STATUS MACHINE: operational order status changes only through OrderOpsService.transition(), which
+   validates the allowed moves from PRD section 10 and records who/when/why. No free-form status setting.
+7. OWNERSHIP: every store route that returns or changes an order, address, invoice, return, review or
+   payment must check it belongs to the authenticated customer (or verified guest token). Use the shared
+   guard in src/api/_guards. Unknown or foreign IDs return 404, and the attempt is logged.
+8. VALIDATION: every API route validates input with Zod (body, query, params). Reject unknown fields.
+9. SLOW OR UNRELIABLE WORK GOES TO THE QUEUE: messages, emails, PDFs, Shiprocket calls, search indexing,
+   reconciliation. Jobs are idempotent, retry with exponential backoff, and land in a failed-jobs list
+   with an owner alert after the last attempt.
+10. LOGS: structured JSON with request id. Never log OTPs, tokens, secrets, card/bank/UPI details or full
+    addresses. Mask phone numbers (98******10). Use the shared logger with redaction.
+11. SECRETS: never in Git. Every new setting is added to .env.example with a fake value and a comment.
+    Test keys locally and on staging, live keys only on production.
+12. TIME: store UTC (timestamptz). Display IST (Asia/Kolkata). Dates like "23 Dec 2026". INR format ₹1,24,999.
+13. SWITCHES: features that may need turning off in an emergency (COD, online payment, checkout, gateway)
+    read from the settings/switches module, enforced on the server, not just hidden in the UI.
+14. EXTERNAL APIs (Medusa, Razorpay, Shiprocket, Meta WhatsApp, Resend, Cloudflare): before using any
+    method, endpoint, event name or field, check the official documentation for the version we use.
+    If you cannot verify it, say so explicitly and write the code behind an interface with a TODO and a
+    test double. Never invent an API.
+15. DEPENDENCIES: ask before adding any new dependency that isn't tiny and well-known, any paid service,
+    or any change to Medusa core tables. Prefer what Medusa already provides.
+16. MIGRATIONS: every schema change is a migration, reviewed, run on staging before production. Never edit
+    production data by hand; build an admin tool or a one-off script that is reviewed and logged.
+17. TESTS: every change ships with tests. Money, stock, payment, refund and auth logic needs unit tests AND
+    integration tests against real Postgres, including concurrency tests where races are possible.
+    Never skip, weaken or delete a test to make the suite pass; fix the code or explain why the test is wrong.
+18. DARK PATTERNS ARE BANNED (PRD section 16): no fake urgency, no pre-ticked boxes, no hidden fees.
+19. HONEST LABELS: never describe a product as "gold" or "silver"; imitation pieces carry the disclosure line.
+
+## How to work
+- Start every task by reading CLAUDE.md, PROGRESS.md, the PRD sections named in the task, and the existing
+  code you will touch. Then present a short plan (files, data changes, tests, risks, open questions)
+  and WAIT for approval before writing code, unless the prompt says "no plan needed".
+- Work in small steps. Run typecheck, lint and tests after each step. Show the real output.
+- If something in the PRD is ambiguous or seems wrong, stop and ask; record the answer in PROGRESS.md.
+- Write an ADR for every non-obvious technical decision (one page: context, decision, alternatives, consequences).
+- End every task by updating PROGRESS.md and docs/requirements-trace.md, then commit with a
+  conventional commit message (feat:, fix:, test:, chore:, docs:) that lists the requirement IDs.
+- Explain things to the owner in plain language when asked; the owner is not a developer.
+
+## Commands (keep this section up to date)
+- Start everything locally: `pnpm dev:up` (fill in as the project grows)
+- Tests: `pnpm test`, `pnpm test:integration`, `pnpm test:e2e`
+- Typecheck and lint: `pnpm check`
