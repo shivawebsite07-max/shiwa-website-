@@ -9,6 +9,12 @@ Status: DRAFT v1 (Task 0.4), 21 Dec 2026. Based on PRD Appendix D (columns), §1
 | `sample/images/` | 5 placeholder photos per dummy product, labelled "DUMMY IMAGE". |
 | `tools/validate_catalogue.py` | Checks a sheet before import. Run it, fix every ERROR, then mark products ready. |
 
+Import (after `pnpm dev:up`): admin → **Import catalogue**, or
+`pnpm catalogue:import catalogue/sample/products-dummy.csv catalogue/sample/images confirm publish`.
+Without `confirm` it only shows what would change. The stock in the sheet replaces the stock in the shop, so start from a
+fresh export (`pnpm catalogue:export <file.csv>`, or the button in admin). A price drop in the sheet is a normal price
+change; for a sale use Price Lists in admin.
+
 Open the CSV in Google Sheets or Excel. Save as **CSV UTF-8** (Excel: File → Save As → "CSV UTF-8"), otherwise ₹ and Hindi text break.
 
 ## 1. One row = one product
@@ -51,7 +57,7 @@ Open the CSV in Google Sheets or Excel. Save as **CSV UTF-8** (Excel: File → S
 | **maker_or_importer_name_address** | Who made / packed it | Full name and address. Until the CA and lawyer confirm, use: `Packed and marketed by Shiva Jewel, 324 Nawada Bazar, Najafgarh, New Delhi 110043`. |
 | **returnable** | Can it be returned? | `Y`/`N`. **Earrings are always `N`** (hygiene). Made-to-order is always `N`. Damaged or wrong items are still covered for everything. |
 | made_to_order_days | Days to make it | Blank for ready stock; 1–60 for made-to-order. Stock can be 0. |
-| **real_metal** | Real gold/silver? | Always `N` for now. `Y` is refused until the real-metal module exists (Phase 3, decision Q9). |
+| **real_metal** | Real gold/silver? | Always `N` for now. `Y` is refused until the real-metal module exists (decision Q9: not now). |
 | **image_files** | Photo file names | `SJ-NS-9001_01.jpg\|SJ-NS-9001_02.jpg\|…`. 5–8 photos. `_01` is the main photo. |
 | video_url | YouTube link | `https://youtu.be/…` or a Shorts link. Needed before "ready". |
 | **description** | 2–4 plain sentences | What it is, the work, finish, what's included. No claims of real metal (see §4). |

@@ -146,7 +146,8 @@ medusaIntegrationTestRunner({
       const wrong: unknown[] = []
       for (const [query, expected] of cases) {
         const found = [...(await codes(query))].sort()
-        if (JSON.stringify(found) !== JSON.stringify(expected)) wrong.push({ query, expected, found })
+        if (JSON.stringify(found) !== JSON.stringify(expected))
+          wrong.push({ query, expected, found })
       }
       expect(wrong).toEqual([])
     })
@@ -163,8 +164,12 @@ medusaIntegrationTestRunner({
         expect(await codes(`sort=${sort}`)).toEqual(order)
       }
       // Hand-picked pieces first, then bestsellers
-      await sql("update jewellery_product_details set featured_rank = 1 where product_code = 'SJ-NS-0001'")
-      await sql("update jewellery_product_details set is_bestseller = true where product_code = 'SJ-BG-0001'")
+      await sql(
+        "update jewellery_product_details set featured_rank = 1 where product_code = 'SJ-NS-0001'",
+      )
+      await sql(
+        "update jewellery_product_details set is_bestseller = true where product_code = 'SJ-BG-0001'",
+      )
       await refreshProducts(container, Object.values(ids))
       expect((await codes("")).slice(0, 2)).toEqual(["NS-0001", "BG-0001"])
       expect(await codes("collection=bestsellers")).toEqual(["BG-0001"])
@@ -225,7 +230,11 @@ medusaIntegrationTestRunner({
         const { data } = await get("limit=48")
         return data.products.find((p: { code: string }) => p.code === code)
       }
-      expect((await card("SJ-CH-0001")).stock).toEqual({ status: "low_stock", left: 2, label: "Only 2 left" })
+      expect((await card("SJ-CH-0001")).stock).toEqual({
+        status: "low_stock",
+        left: 2,
+        label: "Only 2 left",
+      })
       expect((await card("SJ-CH-0001")).badges.map((b: { label: string }) => b.label)).toEqual([
         "Only 2 left",
         "New",
@@ -258,7 +267,10 @@ medusaIntegrationTestRunner({
 
       // A bestseller keeps one unit for the shop counter, but never hides its last piece
       const bestseller = async (code: string) => {
-        await sql("update jewellery_product_details set is_bestseller = true where product_code = ?", [code])
+        await sql(
+          "update jewellery_product_details set is_bestseller = true where product_code = ?",
+          [code],
+        )
         await refreshProducts(container, [ids[code] as string])
       }
       await bestseller("SJ-CH-0001")
@@ -277,7 +289,12 @@ medusaIntegrationTestRunner({
       await refreshProducts(container, [ids["SJ-NS-0001"] as string])
       expect(await codes("collection=sale")).toEqual(["NS-0001"])
 
-      const other = await listProducts(sql, { salesChannelIds: ["sc_other"] }, {}, { limit: 9, offset: 0 })
+      const other = await listProducts(
+        sql,
+        { salesChannelIds: ["sc_other"] },
+        {},
+        { limit: 9, offset: 0 },
+      )
       expect(other).toEqual({ products: [], total: 0 })
       const noKey = await api.get("/store/catalog/products", quiet)
       expect(noKey.status).toBe(400)
@@ -289,7 +306,10 @@ medusaIntegrationTestRunner({
       )
       await refreshProducts(container, Object.values(ids))
       const page = (path: string) =>
-        api.get(`/store/catalog/products/${path}`, { headers: { "x-publishable-api-key": key }, ...quiet })
+        api.get(`/store/catalog/products/${path}`, {
+          headers: { "x-publishable-api-key": key },
+          ...quiet,
+        })
       const { data, headers } = await page("red-haar-sj-ns-0001")
       expect(data.product).toMatchObject({
         code: "SJ-NS-0001",
@@ -311,7 +331,12 @@ medusaIntegrationTestRunner({
       })
       expect(headers["cache-tag"]).toContain(`product-${ids["SJ-NS-0001"]}`)
       const bangle = (await page("gram-gold-bangles-sj-bg-0001")).data.product
-      expect(bangle.variants.map((v: { size: string; stock: { status: string } }) => [v.size, v.stock.status])).toEqual([
+      expect(
+        bangle.variants.map((v: { size: string; stock: { status: string } }) => [
+          v.size,
+          v.stock.status,
+        ]),
+      ).toEqual([
         ["2.4", "out_of_stock"],
         ["2.6", "in_stock"],
       ])
@@ -319,12 +344,22 @@ medusaIntegrationTestRunner({
     })
 
     it("refuses wrong input and sets cache headers only for visitors who aren't signed in", async () => {
-      for (const query of ["surprise=1", "colour=Purple", "sort=cheap", "limit=500", "min_price=-1", "min_discount=15", "category=a'b"]) {
+      for (const query of [
+        "surprise=1",
+        "colour=Purple",
+        "sort=cheap",
+        "limit=500",
+        "min_price=-1",
+        "min_discount=15",
+        "category=a'b",
+      ]) {
         expect([query, (await get(query)).status]).toEqual([query, 400])
       }
       expect((await get("collection=nothing")).status).toBe(404)
       const { headers } = await get()
-      expect(headers["cache-control"]).toBe("public, max-age=0, s-maxage=60, stale-while-revalidate=300")
+      expect(headers["cache-control"]).toBe(
+        "public, max-age=0, s-maxage=60, stale-while-revalidate=300",
+      )
       expect(headers["cache-tag"]).toBe("catalogue")
       const signedIn = await api.get("/store/catalog/products", {
         headers: { "x-publishable-api-key": key, authorization: "Bearer x" },
@@ -339,10 +374,16 @@ medusaIntegrationTestRunner({
       expect(categories).toHaveLength(8)
       expect(categories[0]).toMatchObject({
         path: "/necklace-sets/",
-        children: expect.arrayContaining([expect.objectContaining({ path: "/necklace-sets/rajwadi/" })]),
+        children: expect.arrayContaining([
+          expect.objectContaining({ path: "/necklace-sets/rajwadi/" }),
+        ]),
       })
       const { collections } = (await api.get("/store/catalog/collections", options)).data
-      expect(collections[0]).toEqual({ handle: "new-arrivals", name: "New arrivals", kind: "smart" })
+      expect(collections[0]).toEqual({
+        handle: "new-arrivals",
+        name: "New arrivals",
+        kind: "smart",
+      })
     })
 
     it("uses the same few queries for 1 product and for 48", async () => {

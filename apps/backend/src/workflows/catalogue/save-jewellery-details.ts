@@ -18,7 +18,7 @@ import { assertWithinMrpStep, planCodesStep, saveJewelleryDetailsStep } from "./
 
 /** Saves jewellery details (admin). Refuses an MRP below the current selling price; all or nothing. */
 export const saveJewelleryDetailsWorkflow = createWorkflow(
-  "save-jewellery-details-workflow",
+  "save-jewellery-details",
   (data: WorkflowData<{ input: SaveDetailsInput; by: ChangedBy }>) => {
     const saved = saveJewelleryDetailsStep(data)
     const variantIds = transform({ data }, ({ data }) =>

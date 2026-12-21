@@ -53,6 +53,9 @@ module.exports = defineConfig({
         redisUrl,
         // Failed subscribers retry with exponential backoff instead of being dropped (CLAUDE.md rule 9).
         jobOptions: { attempts: 3, backoff: { type: "exponential", delay: 2000 } },
+        // Five events side by side, so checking a big photo ZIP doesn't hold up the others (ADR 0009). Every
+        // subscriber must therefore be safe to run at the same moment as another one.
+        workerOptions: { concurrency: 5 },
       },
     },
     {

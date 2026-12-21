@@ -25,7 +25,11 @@ describe("lowestPriceInPrevious30Days", () => {
   })
 
   it("an earlier sale within the 30 days before counts, an older one doesn't", () => {
-    const rows = (gap: number) => [base(249_900, -200), sale(179_900, 0, 5, "old"), sale(199_900, 5 + gap)]
+    const rows = (gap: number) => [
+      base(249_900, -200),
+      sale(179_900, 0, 5, "old"),
+      sale(199_900, 5 + gap),
+    ]
     expect(prior(rows(29), 35)).toBe(179_900)
     expect(prior(rows(31), 37)).toBe(249_900)
   })

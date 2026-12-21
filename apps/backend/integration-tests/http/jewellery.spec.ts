@@ -17,7 +17,7 @@ import { JEWELLERY_MODULE } from "../../src/modules/jewellery"
 import type JewelleryModuleService from "../../src/modules/jewellery/service"
 import { REDIRECTS_MODULE } from "../../src/modules/redirects"
 import type RedirectsModuleService from "../../src/modules/redirects/service"
-import seedCatalogue from "../../src/scripts/seed-catalogue"
+import seedCatalogue, { categoryIdsByKey } from "../../src/scripts/seed-catalogue"
 import { refusal, saveProduct, seedShop, sheetProduct, variantIds } from "../helpers/shop"
 
 jest.setTimeout(180 * 1000)
@@ -241,6 +241,28 @@ medusaIntegrationTestRunner({
       // The code must stay at the end of the address; a refused rename leaves no redirect
       expect(await refusal(rename("no-code"))).toContain("must end with the product code")
       expect(await redirects().resolvePath("/product/first-name-sj-ns-0001/")).toBeNull()
+    })
+
+    it("renaming a category moves its own address and those of its sub-categories (T26)", async () => {
+      const container = getContainer()
+      await seedShop(container)
+      const id = (await categoryIdsByKey(container)).get("earrings") as string
+      const rename = (handle: string) =>
+        updateProductCategoriesWorkflow(container).run({
+          input: { selector: { id }, update: { handle } },
+        })
+      await rename("jhumkas-and-more")
+      expect(await redirects().resolvePath("/earrings/")).toEqual({
+        to_path: "/jhumkas-and-more/",
+        status: 301,
+      })
+      expect(await redirects().resolvePath("/earrings/studs/")).toEqual({
+        to_path: "/jhumkas-and-more/studs/",
+        status: 301,
+      })
+      // Addresses the shop itself needs can't be taken by a category
+      expect(await refusal(rename("cart"))).not.toBe("")
+      expect(await redirects().resolvePath("/jhumkas-and-more/")).toBeNull()
     })
   },
 })

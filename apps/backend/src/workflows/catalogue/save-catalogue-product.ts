@@ -68,7 +68,7 @@ type ImagePayload = { id?: string; url?: string; metadata?: Record<string, unkno
 
 /** Puts new photos in the file storage (R2). Photos the product already has are kept as they are. */
 const uploadPhotosStep = createStep(
-  "upload-catalogue-photos",
+  "upload-photos",
   async (input: SaveProductInput, { container }) => {
     const files = container.resolve(Modules.FILE)
     const known = new Map(input.current?.images.map((image) => [image.name, image]) ?? [])
@@ -108,7 +108,7 @@ const uploadPhotosStep = createStep(
 
 /** Sizes, stock items and details as they are now, after the product was written. */
 const readBackStep = createStep(
-  "read-catalogue-product",
+  "read-back",
   async (input: { productId: string }, { container }) => {
     const variants = await sqlFrom(container)<{
       id: string

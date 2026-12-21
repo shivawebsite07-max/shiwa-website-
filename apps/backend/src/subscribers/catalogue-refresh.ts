@@ -53,7 +53,6 @@ export const config: SubscriberConfig = {
     "product-variant.created",
     "product-variant.updated",
     "product-variant.deleted",
-    "product-category.created",
     "product-category.updated",
     "product-category.deleted",
     // Module events: sent for every price written, whichever screen, workflow or import did it

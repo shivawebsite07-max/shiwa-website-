@@ -26,7 +26,7 @@ export async function assertWithinMrp(
 
 /** Fails the workflow (and so undoes it) if a selling price is above the MRP. */
 export const assertWithinMrpStep = createStep(
-  "assert-prices-within-mrp",
+  "assert-within-mrp",
   async ({ variantIds }: { variantIds: string[] }, { container }) => {
     await assertWithinMrp(container, variantIds)
     return new StepResponse(undefined)
@@ -48,7 +48,7 @@ export const saveJewelleryDetailsStep = createStep(
 
 /** What is still missing of the code on the product itself. Changes nothing. */
 export const planCodesStep = createStep(
-  "plan-product-codes",
+  "plan-codes",
   async ({ productId }: { productId: string }, { container }) => {
     const sql = sqlFrom(container)
     const [product] = await sql<{ handle: string; code: string }>(

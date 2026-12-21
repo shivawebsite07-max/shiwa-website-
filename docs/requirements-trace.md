@@ -3,7 +3,7 @@
 Every requirement ID in PRD sections 14 and 17 (GL-01 … AD-23, 137 IDs) and every test T01–T42 from PRD section 22.
 The PRD is the source of truth; the text copies are in `docs/prd/`. Update this file at the end of every task.
 
-Last updated: 21 Dec 2026 (Phase 2A, Tasks 2A.1–2A.5).
+Last updated: 22 Dec 2026 (Phase 3, Tasks 3.1–3.6). Paths without a folder are under `apps/backend/`; `*.spec.ts` files are in its `integration-tests/http/`.
 
 ## How to read this file
 
@@ -41,28 +41,28 @@ Last updated: 21 Dec 2026 (Phase 2A, Tasks 2A.1–2A.5).
 | HM-10 | "Visit our store in Najafgarh": store photo, map, hours, call and WhatsApp buttons. (§14.2) | Should | P1 | 13 | todo | | |
 | HM-11 | WhatsApp / email sign-up for new arrivals, with an unticked consent checkbox. (§14.2) | Should | P1 | 4 (consent API), 13 | todo | | |
 | HM-12 | YouTube channel block ("Join 29K+ viewers") with a subscribe link. (§14.2) | Could | P1 | 13 | todo | | |
-| PL-01 | Product grid: 2 columns on mobile, 4 on desktop. (§14.3) | Must | P1 | 3 (API), 13 | todo | | |
-| PL-02 | Filters from section 13. (§14.3) | Must | P1 | 3 (API), 13 | todo | | |
-| PL-03 | Sort options from section 13. (§14.3) | Must | P1 | 3 (API), 13 | todo | | |
-| PL-04 | "Load more" button with a count ("Showing 24 of 137"). (§14.3) | Must | P1 | 3 (API), 13 | todo | | |
-| PL-05 | Empty state when no product matches, with "clear filters" and suggestions. (§14.3) | Must | P1 | 3 (API), 13 | todo | | |
+| PL-01 | Product grid: 2 columns on mobile, 4 on desktop. (§14.3) | Must | P1 | 3 (API), 13 | in progress (API done; grid in Phase 13) | cards in `src/catalogue/listing.ts` | `listing.spec.ts`: sorts and pages; "uses the same few queries" |
+| PL-02 | Filters from section 13. (§14.3) | Must | P1 | 3 (API), 13 | in progress (API done; UI in Phase 13) | `src/catalogue/listing.ts`, `src/api/store/catalog/*` | `listing.spec.ts`: "every filter finds the right pieces", "counts what each filter value would show" |
+| PL-03 | Sort options from section 13. (§14.3) | Must | P1 | 3 (API), 13 | in progress (API done; UI in Phase 13) | `src/catalogue/listing.ts`, `src/api/store/catalog/*` | `listing.spec.ts`: "sorts, always with sold-out pieces last" |
+| PL-04 | "Load more" button with a count ("Showing 24 of 137"). (§14.3) | Must | P1 | 3 (API), 13 | in progress (API done; UI in Phase 13) | `count`, `limit`, `offset` in `GET /store/catalog/products` | `listing.spec.ts`: "pages without repeats" |
+| PL-05 | Empty state when no product matches, with "clear filters" and suggestions. (§14.3) | Must | P1 | 3 (API), 13 | in progress (API answers empty with counts; UI in Phase 13) | `src/catalogue/listing.ts`, `src/api/store/catalog/*` | `listing.spec.ts`: unknown category |
 | PL-06 | Category banner and a short SEO description (collapsed by default). (§14.3) | Should | P1 | 3 (API), 13 | todo | | |
-| PL-07 | Out-of-stock items move to the end of the list. (§14.3) | Should | P1 | 3 (API), 13 | todo | | |
+| PL-07 | Out-of-stock items move to the end of the list. (§14.3) | Should | P1 | 3 (API), 13 | in progress (API done; UI in Phase 13) | `src/catalogue/listing.ts`, `src/api/store/catalog/*` | `listing.spec.ts`: "sorts, always with sold-out pieces last" |
 | PL-08 | Quick view (desktop) and quick-add with a variant picker (mobile). (§14.3) | Could | P2 | 13, 16 | todo | | |
-| SR-01 | Instant suggestions after 2 letters: products (image and price) and categories. (§14.4) | Must | P1 | 3 (API), 13 (UI) | todo | | |
-| SR-02 | Search by product code: "0142" or "SJ-NS-0142" opens that product directly. (§14.4) | Must | P1 | 3 (API), 13 (UI) | todo | | |
-| SR-03 | Spelling tolerance and Hinglish synonyms: jhumka/jhumki, kada/kade/kde, mangalsutra/mangalsutr, … (§14.4) | Must | P1 | 3 (API), 13 (UI) | todo | | |
+| SR-01 | Instant suggestions after 2 letters: products (image and price) and categories. (§14.4) | Must | P1 | 3 (API), 13 (UI) | in progress (API done; UI in Phase 13) | `src/catalogue/postgres-search.ts`, `GET /store/search/suggest` | `search.spec.ts`: "suggests products and categories"; `catalogue-speed.spec.ts` (p95 49 ms) |
+| SR-02 | Search by product code: "0142" or "SJ-NS-0142" opens that product directly. (§14.4) | Must | P1 | 3 (API), 13 (UI) | in progress (API done; UI in Phase 13) | `parseCodeQuery`, `GET /store/search` | `search.spec.ts`: T01; `catalogue.test.ts` |
+| SR-03 | Spelling tolerance and Hinglish synonyms: jhumka/jhumki, kada/kade/kde, mangalsutra/mangalsutr, … (§14.4) | Must | P1 | 3 (API), 13 (UI) | in progress (API done; UI in Phase 13) | `src/catalogue/search-text.ts`, synonyms in admin "Search words" | `search.spec.ts`: T02, synonyms; `search-text.test.ts` |
 | SR-04 | No-results page: suggestions plus "Send us a screenshot on WhatsApp and we'll find it". (§14.4) | Must | P1 | 3 (API), 13 (UI) | todo | | |
-| SR-05 | Popular and recent searches shown when the search box opens. (§14.4) | Should | P1 | 3 (API), 13 (UI) | todo | | |
-| SR-06 | Admin report of top searches and searches with zero results (tells us what to stock and how to name things). (§14.4) | Should | P1 | 3 (API), 13 (UI) | todo | | |
+| SR-05 | Popular and recent searches shown when the search box opens. (§14.4) | Should | P1 | 3 (API), 13 (UI) | in progress (API done; UI in Phase 13) | `GET /store/search/popular` (recent searches live in the browser, Phase 13) | `search.spec.ts`: "counts searches without personal data" |
+| SR-06 | Admin report of top searches and searches with zero results (tells us what to stock and how to name things). (§14.4) | Should | P1 | 3 (API), 13 (UI) | done + tested | `src/catalogue/search-log.ts`, admin page `routes/search-words` | `search.spec.ts`: "counts searches without personal data, and shows popular and failed ones" |
 | PD-01 | Gallery of 5–8 photos: white background, on-model or neck shot, close-up of stones, and a scale shot in hand. (§14.5) | Must | P1 | 13 (UI) | content ready (Phase 0) | `catalogue/README.md` §5, checker | see Phase 0 table |
 | PD-02 | Product video in the gallery. (§14.5) | Must | P1 | 13 (UI) | content ready (Phase 0) | checker | see Phase 0 table |
 | PD-03 | Title and product code. (§14.5) | Must | P1 | 13 (UI) | todo | | |
-| PD-04 | Price block: selling price, MRP, % off, "Inclusive of all taxes". (§14.5) | Must | P1 | 3 (prior price data), 13 (UI) | todo | | |
-| PD-05 | Variant selectors: colour or stone swatches; bangle size with a "Size guide" link. (§14.5) | Must | P1 | 13 (UI) | todo | | |
-| PD-06 | Specification table: finish / plating, base metal, stones, weight (g), length / dimensions, closure type, set … (§14.5) | Must | P1 | 3, 13 (UI) | content ready (Phase 0) | template columns, checker | see Phase 0 table |
-| PD-07 | Honest disclosure line, for example "Gold-plated imitation jewellery. (§14.5) | Must | P1 | 3, 13 (UI) | content ready (Phase 0) | `catalogue/README.md` §4, checker, CLAUDE.md rule 19 | see Phase 0 table |
-| PD-08 | Stock status ("In stock", "Only 2 left"), always from real stock counts. (§14.5) | Must | P1 | 3 (data), 13 (UI) | todo | | |
+| PD-04 | Price block: selling price, MRP, % off, "Inclusive of all taxes". (§14.5) | Must | P1 | 3 (prior price data), 13 (UI) | in progress (price block and prior price in the API; UI in Phase 13) | `src/catalogue/price-history.ts`, `prior-price.ts`, `priceBlock` | `prices.spec.ts`, `prior-price.test.ts` |
+| PD-05 | Variant selectors: colour or stone swatches; bangle size with a "Size guide" link. (§14.5) | Must | P1 | 13 (UI) | in progress (sizes and colour siblings in the API; UI in Phase 13) | `src/catalogue/detail.ts` | `listing.spec.ts`: "shows a product page with sizes, sister colours" |
+| PD-06 | Specification table: finish / plating, base metal, stones, weight (g), length / dimensions, closure type, set … (§14.5) | Must | P1 | 3, 13 (UI) | in progress (stored and served; table in Phase 13) | `src/modules/jewellery`, `src/catalogue/detail.ts`; template columns, checker | `jewellery.spec.ts`: "creates a product with all jewellery details"; Phase 0 table |
+| PD-07 | Honest disclosure line, for example "Gold-plated imitation jewellery. (§14.5) | Must | P1 | 3, 13 (UI) | in progress (stored, served, banned words refused; UI in Phase 13) | `validation.ts`, `disclosureLineFor`; `catalogue/README.md` §4, checker | `admin-catalogue.spec.ts`: "saves the details"; `catalogue.test.ts`; Phase 0 table |
+| PD-08 | Stock status ("In stock", "Only 2 left"), always from real stock counts. (§14.5) | Must | P1 | 3 (data), 13 (UI) | in progress (live stock and labels in the API; UI in Phase 13) | `stockInfo` in `src/catalogue/listing.ts` | `listing.spec.ts`: "says “Only N left” only when that is really so" |
 | PD-09 | Pincode check: estimated delivery date, COD available or not, same-day eligibility. (§14.5) | Must | P1 | 9 (real data), 13 (UI) | todo | | |
 | PD-10 | Buttons: Add to cart (main), Buy now, and "Ask on WhatsApp" (pre-filled with code and link). (§14.5) | Must | P1 | 13 (UI) | todo | | |
 | PD-11 | Share (WhatsApp, copy link). (§14.5) | Must | P1 | 13 (UI) | todo | | |
@@ -122,7 +122,7 @@ Last updated: 21 Dec 2026 (Phase 2A, Tasks 2A.1–2A.5).
 | RV-02 | Star rating, text, up to 5 photos. (§14.12) | Should | P2 | 16 | todo | | |
 | WL-01 | Wishlist available to guests on the device; saved to the account after login. (§14.12) | Should | P2 | 16 | todo | | |
 | OF-01 | Coupon types: % off, flat ₹ off, free shipping, buy X get Y, first order, prepaid only, category-specific, … (§14.12) | Must | P1 | 5 | todo | | |
-| OF-02 | Scheduled sale prices with start and end times, without a code. (§14.12) | Must | P1 | 5 | todo | | |
+| OF-02 | Scheduled sale prices with start and end times, without a code. (§14.12) | Must | P1 | 5 | in progress (scheduled price lists, history and MRP warning; offers UI in Phase 5) | `src/jobs/scheduled-sales.ts`, `widgets/sale-mrp-warning.tsx` | `prices.spec.ts`: "notices a scheduled sale starting and ending", "warns about a sale" |
 | OF-03 | Countdown timers only when the sale really ends at that time. (§14.12) | Must | P1 | 5 | todo | | |
 | RV-03 | Small reward (for example a ₹50 coupon) for a review with photos, whatever the rating. (§14.12) | Could | P2 | 16 | todo | | |
 | OF-04 | Referral: "Give ₹100, get ₹100". (§14.12) | Could | P2 | 16 | todo | | |
@@ -134,7 +134,7 @@ Last updated: 21 Dec 2026 (Phase 2A, Tasks 2A.1–2A.5).
 | CP-06 | Size guides: bangle, ring, necklace length (Appendix D). (§14.13) | Must | P1 | 13 | content ready (Phase 0) | `size_options` rules in checker | see Phase 0 table |
 | CP-07 | Jewellery care guide. (§14.13) | Should | P1 | 13 | todo | | |
 | CP-08 | Blog and style guides (bridal looks, festive edits) for Google traffic. (§14.13) | Could | P2 | 16 | todo | | |
-| AD-01 | Products: add and edit with every attribute (Appendix D), multiple photos, video link, auto-generated code, … (§17) | Must | P1 | 3 | todo | | |
+| AD-01 | Products: add and edit with every attribute (Appendix D), multiple photos, video link, auto-generated code, … (§17) | Must | P1 | 3 | done + tested | `src/admin/widgets/product-jewellery.tsx`, `routes/catalogue-import`, `src/catalogue/import/*` | `import.spec.ts`, `admin-catalogue.spec.ts`, `import-parts.test.ts`, `details-form.test.ts`, `image-clean.test.ts` |
 | AD-02 | Stock: quantity per variant, live reservations visible, low-stock alert threshold, stock change history. (§17) | Must | P1 | 3 (stock data) | todo | | |
 | AD-03 | Orders: list with filters (status, payment method, date, pincode), order detail, only the status moves … (§17) | Must | P1 | 6 (status layer) | todo | | |
 | AD-04 | Shipping: push orders to Shiprocket, choose a courier (cheapest or fastest), bulk-print labels and manifest, … (§17) | Must | P1 | 9 | todo | | |
@@ -162,9 +162,9 @@ Last updated: 21 Dec 2026 (Phase 2A, Tasks 2A.1–2A.5).
 
 | ID | Short description | Priority | PRD phase | Build phase | Status | Implementation | Tests |
 |---|---|---|---|---|---|---|---|
-| T01 | Search "0142" → Opens product SJ-NS-0142 directly | Launch gate | P1 | Task 3.6 (API); again in 13.2 (UI), 14 | todo | | |
-| T02 | Search "kde" and "mojonight" → Shows kadas and moissanite products | Launch gate | P1 | Task 3.6; again in 13.2, 14 | todo | | |
-| T03 | Apply 3 filters on mobile, then remove one chip → Results update correctly; the count matches | Launch gate | P1 | Task 3.5 (API facets); again in 13.2, 14 | todo | | |
+| T01 | Search "0142" → Opens product SJ-NS-0142 directly | Launch gate | P1 | Task 3.6 (API); again in 13.2 (UI), 14 | in progress (passes in the API; UI in 13.2) | `GET /store/search` | `search.spec.ts`: "T01: a product code opens the product" |
+| T02 | Search "kde" and "mojonight" → Shows kadas and moissanite products | Launch gate | P1 | Task 3.6; again in 13.2, 14 | in progress (passes in the API; UI in 13.2) | `GET /store/search` | `search.spec.ts`: "T02: Hinglish words and common misspellings" |
+| T03 | Apply 3 filters on mobile, then remove one chip → Results update correctly; the count matches | Launch gate | P1 | Task 3.5 (API facets); again in 13.2, 14 | in progress (filters and counts pass in the API; UI in 13.2) | `GET /store/catalog/products` | `listing.spec.ts`: "every filter", "counts what each filter value would show" |
 | T04 | Open a product from page 2, press back → Returns to the same position in the list | Launch gate | P1 | Task 13.2; again in 14 | todo | | |
 | T05 | Pincode check: Delhi NCR, another state, unserviceable → Correct date; same-day shown only in NCR; a clear "not deliverable" message | Launch gate | P1 | Task 5.3 (rules), 9.1 (real); again in 13.2, 14 | todo | | |
 | T06 | Tap the product video on 4G → Plays within 3 seconds; the page was fast before the tap | Launch gate | P1 | Task 13.2; again in 13.4, 14 | todo | | |
@@ -187,7 +187,7 @@ Last updated: 21 Dec 2026 (Phase 2A, Tasks 2A.1–2A.5).
 | T23 | (P2) Review submitted by a non-buyer → Not allowed; buyer reviews show "Verified buyer" | P2 gate | P2 | Task 16.1; again in — | todo | | |
 | T24 | Counter sale entered on the phone screen → Online stock drops at once; entry is in the audit log | Launch gate | P1 | Task 6.8 (API), 11.3 (screen); again in 14 | todo | | |
 | T25 | "Delete my data" request → Personal data erased; invoices kept as tax law requires; confirmation sent | Launch gate | P1 | Task 4.5; again in 8.3, 14 | todo | | |
-| T26 | Old product URL after renaming → Redirects (301) to the new URL | Launch gate | P1 | Task 3.2 (API); again in 13.4, 14 | todo | | |
+| T26 | Old product URL after renaming → Redirects (301) to the new URL | Launch gate | P1 | Task 3.2 (API); again in 13.4, 14 | in progress (passes in the API; the 301 itself in 13.4) | `src/modules/redirects`, `GET /store/redirects/resolve` | `jewellery.spec.ts`: T26 for products and categories; `admin-catalogue.spec.ts` |
 | T27 | GA4 purchase event for a test order → Fires once with the correct value and items | Launch gate | P1 | Task 13.4; again in 14 | todo | | |
 | T28 | Restore a production backup onto a fresh VPS, timed → Store works; data within 5 minutes of the failure point; time under 4 hours … | Launch gate | P1 | Task 2B.5; again in 14, monthly × 3, then quarterly | todo | | |
 | T29 | The same webhook sent 3 times → One order, one ledger row, one message | Launch gate | P1 | Task 6.3; again in 14 (chaos) | todo | | |

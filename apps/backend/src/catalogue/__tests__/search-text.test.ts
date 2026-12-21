@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import { cleanTerms, expandQuery, isLoggable, normaliseText, queryWords, synonymsFor } from "../search-text"
+import {
+  cleanTerms,
+  expandQuery,
+  isLoggable,
+  normaliseText,
+  queryWords,
+  synonymsFor,
+} from "../search-text"
 
 const GROUPS = [
   ["maang tikka", "tikka", "teeka"],
@@ -17,7 +24,14 @@ describe("search text", () => {
   it("limits a search to 12 words of 40 letters, whatever is typed", () => {
     expect(queryWords("a ".repeat(500))).toHaveLength(12)
     expect(queryWords("x".repeat(500))).toEqual(["x".repeat(40)])
-    expect(queryWords("' OR 1=1; drop table product; -- :* & | !")).toEqual(["or", "1", "1", "drop", "table", "product"])
+    expect(queryWords("' OR 1=1; drop table product; -- :* & | !")).toEqual([
+      "or",
+      "1",
+      "1",
+      "drop",
+      "table",
+      "product",
+    ])
   })
 
   it("widens the longest known phrase first and leaves other words alone", () => {

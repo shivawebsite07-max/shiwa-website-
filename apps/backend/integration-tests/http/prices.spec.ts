@@ -1,6 +1,9 @@
 /// <reference types="jest" />
 /** Price history and the prior price (Task 3.4; PD-04, OF-02). */
-import { updateProductVariantsWorkflow, deletePriceListsWorkflow } from "@medusajs/medusa/core-flows"
+import {
+  updateProductVariantsWorkflow,
+  deletePriceListsWorkflow,
+} from "@medusajs/medusa/core-flows"
 import { Modules } from "@medusajs/framework/utils"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 
@@ -13,7 +16,7 @@ import {
 } from "../../src/catalogue/price-history"
 import { lowestPriceInPrevious30Days } from "../../src/catalogue/prior-price"
 import scheduledSales from "../../src/jobs/scheduled-sales"
-import { sqlFrom } from "../../src/lib/db"
+import { inTransaction, sqlFrom } from "../../src/lib/db"
 import {
   adminHeaders,
   createSale,
@@ -87,7 +90,9 @@ medusaIntegrationTestRunner({
     it("shows the prior price in every answer that shows a discount, and keeps it for the whole sale", async () => {
       const shop = await setUp()
       await age(shop, 40)
-      const listId = await createSale(shop.container, [{ variant_id: shop.variantId, amount: 1999 }])
+      const listId = await createSale(shop.container, [
+        { variant_id: shop.variantId, amount: 1999 },
+      ])
       const headers = { headers: { "x-publishable-api-key": shop.key } }
       const block = {
         price: 199_900,
@@ -99,7 +104,10 @@ medusaIntegrationTestRunner({
         const list = await api.get("/store/catalog/products", headers)
         expect(list.data.products[0]).toMatchObject(block)
         const page = await api.get("/store/catalog/products/haar-sj-ns-0001", headers)
-        expect(page.data.product).toMatchObject({ ...block, variants: [expect.objectContaining(block)] })
+        expect(page.data.product).toMatchObject({
+          ...block,
+          variants: [expect.objectContaining(block)],
+        })
         const suggest = await api.get("/store/search?q=haar", headers)
         expect(suggest.data.products[0]).toMatchObject(block)
       })
@@ -162,16 +170,22 @@ medusaIntegrationTestRunner({
       )
       await refreshProducts(shop.container, [shop.productId])
       expect(await history(shop)).toHaveLength(1)
-      // Whole seconds, because Medusa stores times without microseconds. The clock can't be moved in Postgres, so the plan is moved into the past instead (all at once: the event
-      // queue is still working on the new price list)
-      await shop.sql(
-        `with old as (update price set updated_at = now() - interval '1 day' where price_list_id = ?)
-         update price_list set starts_at = date_trunc('second', now()) - interval '9 minutes',
-           ends_at = date_trunc('second', now()) + interval '1 minute',
-           updated_at = now() - interval '1 day' where id = ?`,
-        [listId, listId],
-      )
-      expect(await variantsWithDueSales(shop.sql, new Date())).toEqual([shop.variantId])
+      // The clock can't be moved in Postgres, so the plan is moved into the past instead. Under the lock of the
+      // price sync, because the event queue may just be working on the new price list. Whole seconds: Medusa
+      // stores times without microseconds.
+      await inTransaction(shop.container, async (sql) => {
+        await sql("select pg_advisory_xact_lock(hashtextextended('price_history', 0))")
+        await sql(
+          "update price set updated_at = now() - interval '1 day' where price_list_id = ?",
+          [listId],
+        )
+        await sql(
+          `update price_list set starts_at = date_trunc('second', now()) - interval '9 minutes',
+             ends_at = date_trunc('second', now()) + interval '1 minute',
+             updated_at = now() - interval '1 day' where id = ?`,
+          [listId],
+        )
+      })
       await scheduledSales(shop.container)
       expect(await variantsWithDueSales(shop.sql, new Date())).toEqual([])
       const [sale] = await shop.sql<{ on_time: boolean; source: string }>(
@@ -180,10 +194,16 @@ medusaIntegrationTestRunner({
       )
       expect(sale).toEqual({ on_time: true, source: "scheduled" })
       const listed = async () =>
-        shop.sql("select price_paise::float8 as price, prior_price_paise::float8 as prior, on_sale from catalogue_product")
+        shop.sql(
+          "select price_paise::float8 as price, prior_price_paise::float8 as prior, on_sale from catalogue_product",
+        )
       expect(await listed()).toEqual([{ price: 199_900, prior: 249_900, on_sale: true }])
 
-      await shop.sql("update price_list set ends_at = date_trunc('second', now()) - interval '2 minutes' where id = ?", [listId])
+      await shop.sql(
+        "update price_list set ends_at = date_trunc('second', now()) - interval '2 minutes' where id = ?",
+        [listId],
+      )
+      expect(await variantsWithDueSales(shop.sql, new Date())).toEqual([shop.variantId])
       await scheduledSales(shop.container)
       expect(await listed()).toEqual([{ price: 249_900, prior: 199_900, on_sale: false }])
       const [ended] = await shop.sql<{ on_time: boolean }>(
