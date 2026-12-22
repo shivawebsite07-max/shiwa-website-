@@ -3,7 +3,7 @@
 Every requirement ID in PRD sections 14 and 17 (GL-01 … AD-23, 137 IDs) and every test T01–T42 from PRD section 22.
 The PRD is the source of truth; the text copies are in `docs/prd/`. Update this file at the end of every task.
 
-Last updated: 22 Dec 2026 (Phase 4, Tasks 4.1–4.3). Paths without a folder are under `apps/backend/`; `*.spec.ts` files are in its `integration-tests/http/`.
+Last updated: 22 Dec 2026 (Phase 4, Tasks 4.1–4.4). Paths without a folder are under `apps/backend/`; `*.spec.ts` files are in its `integration-tests/http/`.
 
 ## How to read this file
 
@@ -63,7 +63,7 @@ Last updated: 22 Dec 2026 (Phase 4, Tasks 4.1–4.3). Paths without a folder are
 | PD-06 | Specification table: finish / plating, base metal, stones, weight (g), length / dimensions, closure type, set … (§14.5) | Must | P1 | 3, 13 (UI) | in progress (stored and served; table in Phase 13) | `src/modules/jewellery`, `src/catalogue/detail.ts`; template columns, checker | `jewellery.spec.ts`: "creates a product with all jewellery details"; Phase 0 table |
 | PD-07 | Honest disclosure line, for example "Gold-plated imitation jewellery. (§14.5) | Must | P1 | 3, 13 (UI) | in progress (stored, served, banned words refused; UI in Phase 13) | `validation.ts`, `disclosureLineFor`; `catalogue/README.md` §4, checker | `admin-catalogue.spec.ts`: "saves the details"; `catalogue.test.ts`; Phase 0 table |
 | PD-08 | Stock status ("In stock", "Only 2 left"), always from real stock counts. (§14.5) | Must | P1 | 3 (data), 13 (UI) | in progress (live stock and labels in the API; UI in Phase 13) | `stockInfo` in `src/catalogue/listing.ts` | `listing.spec.ts`: "says “Only N left” only when that is really so" |
-| PD-09 | Pincode check: estimated delivery date, COD available or not, same-day eligibility. (§14.5) | Must | P1 | 9 (real data), 13 (UI) | todo | | |
+| PD-09 | Pincode check: estimated delivery date, COD available or not, same-day eligibility. (§14.5) | Must | P1 | 4 (lookup, memory), 5, 9 (real data), 13 (UI) | in progress (place and remembered pincode; dates, COD, same-day later) | `src/pincodes/lookup.ts`, `GET /store/pincode/:pin`, storefront `lib/data/pincode.ts` | `addresses.spec.ts`: "GET /store/pincode/:pin"; by hand in a browser |
 | PD-10 | Buttons: Add to cart (main), Buy now, and "Ask on WhatsApp" (pre-filled with code and link). (§14.5) | Must | P1 | 13 (UI) | todo | | |
 | PD-11 | Share (WhatsApp, copy link). (§14.5) | Must | P1 | 13 (UI) | todo | | |
 | PD-12 | Trust badges: Secure payment · COD available · 7-day exchange · Quality-checked before dispatch. (§14.5) | Must | P1 | 13 (UI) | todo | | |
@@ -83,8 +83,8 @@ Last updated: 22 Dec 2026 (Phase 4, Tasks 4.1–4.3). Paths without a folder are
 | CT-08 | Gift wrap and message card (paid add-on, never pre-ticked). (§14.6) | Should | P1 | 5, 13 (UI) | todo | | |
 | CO-01 | Single-page, mobile-first checkout in three clear steps: Contact & address → Delivery → Payment. (§14.7) | Must | P1 | 13 (UI) | todo | | |
 | CO-02 | Login with an OTP sent on WhatsApp (one-tap fill on Android) or continue as guest. (§14.7) | Must | P1 | 4, 13 (UI) | in progress (login by email works; WhatsApp login built, switched off until Phase 10; designed screens in Phase 13) | `src/auth/`, `src/api/store/auth/`, `src/messaging/`, storefront `src/lib/data/login.ts` | `login.spec.ts`, `messages.spec.ts` |
-| CO-03 | Address: pincode first, which auto-fills city and state. (§14.7) | Must | P1 | 4, 13 (UI) | todo | | |
-| CO-04 | Validation: 10-digit Indian mobile, 6-digit serviceable pincode, required fields. (§14.7) | Must | P1 | 4, 13 (UI) | todo | | |
+| CO-03 | Address: pincode first, which auto-fills city and state. (§14.7) | Must | P1 | 4, 13 (UI) | in progress (works; design in Phase 13) | `packages/shared/src/address.ts`, `src/pincodes/`, storefront `address-fields` | `addresses.spec.ts`, `address.test.ts`; by hand in a browser |
+| CO-04 | Validation: 10-digit Indian mobile, 6-digit serviceable pincode, required fields. (§14.7) | Must | P1 | 4, 13 (UI) | in progress (checked on both sides; "serviceable" in Phase 9) | `packages/shared/src/address.ts`, `checkSavedAddress` and `checkCartAddresses` in `src/api/_middlewares.ts` | `addresses.spec.ts`: "refuse mistakes…", `address.test.ts` |
 | CO-05 | Delivery options with dates and costs: Standard (3–7 days) and Same-day / next-day in Delhi NCR (eligible … (§14.7) | Must | P1 | 5, 13 (UI) | todo | | |
 | CO-06 | Payment through Razorpay: UPI (app buttons on mobile, QR code on desktop), cards, netbanking, wallets, and … (§14.7) | Must | P1 | 6, 13 (UI) | todo | | |
 | CO-07 | COD rules set from admin: maximum order value (for example ₹5,000), blocked pincodes, blocked numbers with … (§14.7) | Must | P1 | 5, 13 (UI) | todo | | |
@@ -284,3 +284,5 @@ Decisions: `docs/decisions.md` Part 0 item 8 (email codes first, WhatsApp from P
 | Shop settings with a record of every change; admin page "Login codes" with today's count (rule 13) | 4.2 | `src/settings/`, `src/modules/shop-settings/`, `src/admin/routes/login-codes/` | `login.spec.ts`: "the owner's page" | done + tested |
 | Ownership guard on every `/store` route: closed unless listed, same 404 for "not yours" and "unknown", attempts logged, owner alert at 20 an hour (PRD §12, rule 7) | 4.3 | `src/api/_guards/`, `src/lib/security-log.ts`, ADR 0015 | `ownership.spec.ts` (sweep over Medusa's real route list) | done + tested |
 | Guest's pass for one order, 30 minutes, after buying or after a tracking code | 4.3 | `src/auth/order-access.ts`, `src/api/store/carts/[id]/order-access/` | `order-access.spec.ts`, `order-access.test.ts`; by hand in a browser | done + tested |
+| India Post's pincode list in our database, reproducible import, GST state code per state, no outside service (Task 4.4) | 4.4 | `src/pincodes/`, `src/modules/pincodes/`, `src/lib/gst-states.ts`, `docs/pincode-list.md`, ADR 0016 | `read-list.test.ts`, `gst-states.test.ts`, `addresses.spec.ts`: "the import" | done + tested (with sample and made-up lists; the real file is still to be loaded) |
+| An order keeps its own copy of the address (PRD §18) | 4.4 | Medusa's order address, landmark and state code included | `addresses.spec.ts`: "an order keeps its own copy" | done + tested |

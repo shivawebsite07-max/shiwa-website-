@@ -106,6 +106,8 @@
 - Catalogue (Phase 3, need `pnpm dev:up`): `pnpm catalogue:import <sheet.csv> <photos.zip | folder | incoming>` checks
   only; add the words `confirm` (import) and `publish` (show in the shop). `pnpm catalogue:export <file.csv>`. Admin
   pages: Import catalogue, Search words, Redirects, and "Jewellery details" on each product. ADRs 0007–0011.
+- Pincode list: `pnpm pincodes:import <pincode.csv>` (docs/pincode-list.md; a new database has a sample of 10). Address rules: edit
+  packages/shared/src/address.ts (or phone.ts), then copy it to apps/backend/src/lib/ (a test checks). ADR 0016.
 - Catalogue rules: edit packages/shared/src/catalogue.ts, then copy it to apps/backend/src/lib/ (a test checks)
 - Messages to customers: always `queueMessage()` (`apps/backend/src/messaging/queue.ts`, ADR 0013), never a channel directly.
   Locally email and WhatsApp land in the test inbox, http://localhost:8025. Real WhatsApp comes in Phase 10.

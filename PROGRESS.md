@@ -3,10 +3,11 @@
 ## Current phase
 **Phase 4 · Customer identity and privacy.** Plan approved by the owner on 22 Dec 2026, with email login first and
 WhatsApp from Phase 10 (`docs/decisions.md` Part 0, item 8).
-- [x] 4.1 Message sender · [x] 4.2 Login with a code · [x] 4.3 Ownership · [ ] 4.4 Addresses · [ ] 4.5 Privacy
+- [x] 4.1 Message sender · [x] 4.2 Login with a code · [x] 4.3 Ownership · [x] 4.4 Addresses · [ ] 4.5 Privacy
 
-**Must be done before launch (moved out of Phase 4):** real WhatsApp sending and Meta's delivery reports (Phase 10), and
-a working email account for the shop (the Gmail app password is on hold).
+**Must be done before launch (moved out of Phase 4):** real WhatsApp sending and Meta's delivery reports (Phase 10), a
+working email account for the shop (the Gmail app password is on hold), and India Post's full pincode list loaded
+(`docs/pincode-list.md`; until then only 10 sample pincodes work).
 
 **Phase 3 · Catalogue and data model.** Code, tests and records done on 22 Dec 2026 (Tasks 3.1–3.6). Checked by the
 owner on their own laptop the same day; the open gate items are settled (see "Owner's check" below). Real products
@@ -45,6 +46,25 @@ Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026
   (guide parts 6 and 7) and runs `pnpm alert:test`
 
 ## Done
+
+### Phase 4, Task 4.4 · Addresses and pincodes (22 Dec 2026)
+ADR 0016. CO-03, CO-04, PD-09 (lookup and remembered pincode), PRD §18, §19.
+- **Pincode first:** it fills in city and state from India Post's list in our own database; no outside service. The
+  state always comes from the pincode, the city can be changed. The pincode is remembered for the visit.
+- **Only a sample of 10 pincodes is loaded.** The owner downloads the full list by hand (data.gov.in asks robots to stay
+  away). The import was tried with a made-up file of 152,000 post offices: 13 seconds.
+- **Address rules** are the same in browser and server, with one plain sentence per field. They apply to saved addresses
+  and to delivery and billing addresses of a cart. India only; the last name is optional; landmark is kept too.
+- **One default address** per customer; checkout starts with it. **An order keeps its own copy:** changing or deleting the
+  saved address later changes nothing on the order (tested).
+- Delivery possible, COD and same-day answer "not known" until Phases 9 and 5.
+- The storefront's five address forms are now one (plain look; design in Phase 13). Trying it in a real browser found and
+  fixed one bug: a new pincode on a saved address kept the old city.
+- Test changes: phone tests moved to `packages/shared`; test addresses got an area, which is now required.
+- Not checked against the source: GST state codes (CA, Q13), the licence text and the real pincode file.
+- For Phase 6: the checkout must refuse an order without an address (Medusa doesn't).
+- Test results: backend unit 367 passed · shared 186 · coming-soon 72 · integration 3 + 147 (12 new) · browser smoke 6 ·
+  scripts, pins, audit OK · both builds OK.
 
 ### Phase 4, Task 4.3 · Ownership checks (22 Dec 2026)
 ADR 0015. PRD §12, §10 promise 4, TR-01 (API), T34.
@@ -408,7 +428,8 @@ Full phase-by-phase checklist (done, paused, left, and the information needed fr
 1. Owner: follow `infra/cloudflare/README-2A.md` parts 1–7 (and part 8 for the Pages site).
 2. Owner: run `pnpm tunnel:up` and `pnpm alert:test` once on your computer (they can't run from the build sandbox).
 3. Owner: try the import and the admin pages (`pnpm dev:up`, then admin → Import catalogue).
-4. Phase 4, Task 4.4 · Addresses and pincode lookup.
+4. Owner: download the pincode file and load it once (`docs/pincode-list.md`).
+5. Phase 4, Task 4.5 · Consent, preferences and account deletion.
 
 ## Open questions for the owner
 Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.

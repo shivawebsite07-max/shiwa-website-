@@ -1,3 +1,8 @@
+/**
+ * Indian mobile numbers, the same everywhere. Copied byte for byte to apps/backend/src/lib/phone.ts (a test compares
+ * them): change this one, then copy it.
+ */
+
 /** "+919812345610" → "98******10": the only form of a phone number that logs and alerts may hold (rule 10). */
 export function maskPhone(phone: string): string {
   const digits = phone.replace(/\D/g, "").slice(-10)

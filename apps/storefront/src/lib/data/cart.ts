@@ -1,8 +1,10 @@
 "use server"
 
 import { sdk } from "@lib/config"
+import { addressFromForm } from "@lib/util/address-form"
 import medusaError from "@lib/util/medusa-error"
 import { HttpTypes } from "@medusajs/types"
+import { STORE_COUNTRY } from "@shiva/shared"
 import { revalidateTag } from "next/cache"
 import { redirect } from "next/navigation"
 import {
@@ -27,7 +29,7 @@ const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : S
 export async function retrieveCart(cartId?: string, fields?: string) {
   const id = cartId || (await getCartId())
   fields ??=
-    "*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, +items.total, *promotions, +shipping_methods.name"
+    "*items, *region, *items.product, *items.variant, *items.thumbnail, *items.metadata, +items.total, *promotions, +shipping_methods.name, *shipping_address, *billing_address"
 
   if (!id) {
     return null
@@ -295,33 +297,21 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
       throw new Error("No existing cart found when setting addresses")
     }
 
-    const field = (name: string) => String(formData.get(name) ?? "")
-    const address = (prefix: "shipping_address" | "billing_address") => ({
-      first_name: field(`${prefix}.first_name`),
-      last_name: field(`${prefix}.last_name`),
-      address_1: field(`${prefix}.address_1`),
-      address_2: "",
-      company: field(`${prefix}.company`),
-      postal_code: field(`${prefix}.postal_code`),
-      city: field(`${prefix}.city`),
-      country_code: field(`${prefix}.country_code`),
-      province: field(`${prefix}.province`),
-      phone: field(`${prefix}.phone`),
-    })
-
-    const shippingAddress = address("shipping_address")
+    const shippingAddress = addressFromForm(formData, "shipping_address.")
     const sameAsBilling = formData.get("same_as_billing") === "on"
     const data: HttpTypes.StoreUpdateCart = {
       shipping_address: shippingAddress,
-      billing_address: sameAsBilling ? shippingAddress : address("billing_address"),
-      email: field("email"),
+      billing_address: sameAsBilling
+        ? shippingAddress
+        : addressFromForm(formData, "billing_address."),
+      email: String(formData.get("email") ?? ""),
     }
     await updateCart(data)
   } catch (e: unknown) {
     return errorMessage(e)
   }
 
-  redirect(`/${formData.get("shipping_address.country_code")}/checkout?step=delivery`)
+  redirect(`/${STORE_COUNTRY}/checkout?step=delivery`)
 }
 
 /**

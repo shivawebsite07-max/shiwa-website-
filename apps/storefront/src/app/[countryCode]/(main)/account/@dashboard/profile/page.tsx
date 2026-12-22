@@ -4,7 +4,6 @@ import ProfileBillingAddress from "@modules/account/components/profile-billing-a
 import LoginContact from "@modules/account/components/login-contact"
 import ProfileName from "@modules/account/components/profile-name"
 import { notFound } from "next/navigation"
-import { listRegions } from "@lib/data/regions"
 import { retrieveCustomer } from "@lib/data/customer"
 
 export const metadata: Metadata = {
@@ -14,9 +13,8 @@ export const metadata: Metadata = {
 
 export default async function Profile() {
   const customer = await retrieveCustomer()
-  const regions = await listRegions()
 
-  if (!customer || !regions) {
+  if (!customer) {
     notFound()
   }
 
@@ -35,7 +33,7 @@ export default async function Profile() {
         <Divider />
         <LoginContact label="Mobile number" value={customer.phone} />
         <Divider />
-        <ProfileBillingAddress customer={customer} regions={regions} />
+        <ProfileBillingAddress customer={customer} />
       </div>
     </div>
   )

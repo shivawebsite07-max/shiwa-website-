@@ -50,7 +50,8 @@ export function shopVisitors(api: Api, getContainer: () => MedusaContainer) {
     address: (phone = newPhone()) => ({
       first_name: MARKER,
       last_name: "Test",
-      address_1: "1 Test Road",
+      address_1: "1",
+      address_2: "Test Road",
       city: "New Delhi",
       postal_code: "110043",
       country_code: "in",

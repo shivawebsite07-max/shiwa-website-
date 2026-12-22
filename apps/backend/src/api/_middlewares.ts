@@ -16,6 +16,7 @@ import {
 import { recordPriceChange, variantsOfPriceLists } from "../catalogue/price-history"
 import { sqlFrom } from "../lib/db"
 import { RateLimiter } from "../lib/rate-limit"
+import { checkAddress } from "../pincodes/check-address"
 import { adminId, clientIp } from "./_lib"
 
 const refuse = (message: string) => new MedusaError(MedusaError.Types.INVALID_DATA, message)
@@ -129,6 +130,63 @@ export function refuseUnprovenContact(
   if (req.body && typeof req.body === "object" && "phone" in req.body) {
     throw refuse("Please confirm the new mobile number with a code first.")
   }
+  next()
+}
+
+const ADDRESS_FLAGS = ["address_name", "is_default_shipping", "is_default_billing"]
+
+const refuseAddress = (res: MedusaResponse, problems: Record<string, string>): void => {
+  // `fields` lets the form show each sentence next to its field (CO-04)
+  const message = [...new Set(Object.values(problems))].join(" ")
+  res.status(400).json({ type: "invalid_data", message, fields: problems })
+}
+
+/** Medusa's own check of the body has already run and kept a copy: its route reads that one. */
+function replaceBody(req: MedusaRequest, body: Record<string, unknown>): void {
+  req.body = body
+  if (req.validatedBody) req.validatedBody = { ...req.validatedBody, ...body }
+}
+
+/**
+ * Saved addresses (Task 4.4). A change needs the whole address, so the parts always fit together; only the name of
+ * the address and the default marks can be changed on their own.
+ */
+export async function checkSavedAddress(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction,
+): Promise<void> {
+  const entries = Object.entries((req.body ?? {}) as Record<string, unknown>)
+  const flags = entries.filter(([name]) => ADDRESS_FLAGS.includes(name))
+  const parts = entries.filter(([name]) => !ADDRESS_FLAGS.includes(name))
+  if (parts.length || !flags.length || !req.params.address_id) {
+    const checked = await checkAddress(sqlFrom(req.scope), Object.fromEntries(parts))
+    if ("problems" in checked) return refuseAddress(res, checked.problems)
+    replaceBody(req, { ...checked.address, ...Object.fromEntries(flags) })
+  }
+  next()
+}
+
+/**
+ * Delivery and billing address of a cart. The cart's own address may also be named by its id alone (checked by
+ * guardOwnership): that one was checked when it was saved.
+ */
+export async function checkCartAddresses(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction,
+): Promise<void> {
+  const body = { ...(req.body as Record<string, unknown> | undefined) }
+  for (const name of ["shipping_address", "billing_address"]) {
+    const sent = body[name]
+    if (!sent || typeof sent !== "object") continue
+    const { id, ...parts } = sent as Record<string, unknown>
+    if (id !== undefined && !Object.keys(parts).length) continue
+    const checked = await checkAddress(sqlFrom(req.scope), parts)
+    if ("problems" in checked) return refuseAddress(res, checked.problems)
+    body[name] = { ...(id === undefined ? {} : { id }), ...checked.address }
+  }
+  replaceBody(req, body)
   next()
 }
 

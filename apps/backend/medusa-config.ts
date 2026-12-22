@@ -58,6 +58,7 @@ module.exports = defineConfig({
     { resolve: "./src/modules/messages" },
     { resolve: "./src/modules/logins" },
     { resolve: "./src/modules/shop-settings" },
+    { resolve: "./src/modules/pincodes" },
     {
       resolve: "@medusajs/medusa/auth",
       options: {

@@ -1,0 +1,11 @@
+circlename,regionname,divisionname,officename,pincode,officetype,delivery,district,statename,latitude,longitude
+SAMPLE,,,Connaught Place S.O,110001,PO,Delivery,NEW DELHI,DELHI,NA,NA
+SAMPLE,,,Najafgarh S.O,110043,PO,Delivery,SOUTH WEST,DELHI,NA,NA
+SAMPLE,,,Gurgaon H.O,122001,HO,Delivery,GURUGRAM,HARYANA,NA,NA
+SAMPLE,,,Chandigarh G.P.O,160017,HO,Delivery,CHANDIGARH,CHANDIGARH,NA,NA
+SAMPLE,,,Noida S.O,201301,PO,Delivery,GAUTAM BUDDHA NAGAR,UTTAR PRADESH,NA,NA
+SAMPLE,,,Jaipur G.P.O,302001,HO,Delivery,JAIPUR,RAJASTHAN,NA,NA
+SAMPLE,,,Mumbai G.P.O,400001,HO,Delivery,MUMBAI,MAHARASHTRA,NA,NA
+SAMPLE,,,Bengaluru G.P.O,560001,HO,Delivery,BENGALURU URBAN,KARNATAKA,NA,NA
+SAMPLE,,,Chennai G.P.O,600001,HO,Delivery,CHENNAI,TAMIL NADU,NA,NA
+SAMPLE,,,Kolkata G.P.O,700001,HO,Delivery,KOLKATA,WEST BENGAL,NA,NA

@@ -10,6 +10,8 @@
 *.dump
 *.backup
 exports/
+# India Post's full pincode list: 150,000 rows, downloaded by hand (docs/pincode-list.md)
+/pincode*.csv
 backups/
 private/
 

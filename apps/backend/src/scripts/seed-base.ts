@@ -12,6 +12,7 @@
  * - Region "India" (currency inr, country in, tax-inclusive prices, no payment provider until Razorpay)
  * - Tax region "in" with a 3% placeholder rate (decisions Q4/Q13; the real GST provider is Task 5.2)
  * - Stock location "Najafgarh store", linked to the Website channel and the manual fulfilment provider
+ * - A small sample of pincodes when there is no list yet, only in development (Task 4.4, docs/pincode-list.md)
  *
  * Medusa APIs used here were checked against the installed 2.25.1 package docs and types.
  */
@@ -33,6 +34,7 @@ import {
 } from "@medusajs/medusa/core-flows"
 
 import { INDIA_REGION_STORE_POLICIES } from "../lib/region-store-policies"
+import { loadSampleIfEmpty } from "../pincodes/import"
 
 export const BASE = {
   storeName: "Shiva Jewel",
@@ -270,6 +272,10 @@ export default async function seedBase({ container }: ExecArgs): Promise<void> {
   } else {
     await createStoresWorkflow(container).run({ input: { stores: [storeData] } })
     logger.info(`seed-base: created store "${BASE.storeName}"`)
+  }
+
+  if (await loadSampleIfEmpty(container)) {
+    logger.info("seed-base: loaded a sample of pincodes. For all of India: docs/pincode-list.md")
   }
 
   // The publishable key is public by design (it is sent by every browser), so printing it is safe.

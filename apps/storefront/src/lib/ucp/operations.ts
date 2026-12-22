@@ -357,7 +357,13 @@ const applyCheckoutDetails = async (
   }
 
   if (Object.keys(update).length) {
-    await sdk.store.cart.update(cart.id, update)
+    try {
+      await sdk.store.cart.update(cart.id, update)
+    } catch (error) {
+      const { status, message } = error as { status?: number; message: string }
+      if (status !== 400) throw error
+      return ucpError(CHECKOUT, 400, "invalid_input", message)
+    }
   }
   return null
 }

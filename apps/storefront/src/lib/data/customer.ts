@@ -1,6 +1,7 @@
 "use server"
 
 import { sdk } from "@lib/config"
+import { addressFromForm } from "@lib/util/address-form"
 import medusaError from "@lib/util/medusa-error"
 import { HttpTypes } from "@medusajs/types"
 import { revalidateTag } from "next/cache"
@@ -95,22 +96,10 @@ export const addCustomerAddress = async (
   currentState: Record<string, unknown>,
   formData: FormData,
 ): Promise<{ success: boolean; error: string | null }> => {
-  const isDefaultBilling = (currentState.isDefaultBilling as boolean) || false
-  const isDefaultShipping = (currentState.isDefaultShipping as boolean) || false
-
   const address = {
-    first_name: formData.get("first_name") as string,
-    last_name: formData.get("last_name") as string,
-    company: formData.get("company") as string,
-    address_1: formData.get("address_1") as string,
-    address_2: formData.get("address_2") as string,
-    city: formData.get("city") as string,
-    postal_code: formData.get("postal_code") as string,
-    province: formData.get("province") as string,
-    country_code: formData.get("country_code") as string,
-    phone: formData.get("phone") as string,
-    is_default_billing: isDefaultBilling,
-    is_default_shipping: isDefaultShipping,
+    ...addressFromForm(formData),
+    is_default_billing: currentState.isDefaultBilling === true,
+    is_default_shipping: formData.get("is_default_shipping") === "on",
   }
 
   const headers = {
@@ -125,7 +114,7 @@ export const addCustomerAddress = async (
       return { success: true, error: null }
     })
     .catch((err) => {
-      return { success: false, error: err.toString() }
+      return { success: false, error: err.message }
     })
 }
 
@@ -142,7 +131,7 @@ export const deleteCustomerAddress = async (addressId: string): Promise<void> =>
       return { success: true, error: null }
     })
     .catch((err) => {
-      return { success: false, error: err.toString() }
+      return { success: false, error: err.message }
     })
 }
 
@@ -157,21 +146,9 @@ export const updateCustomerAddress = async (
   }
 
   const address = {
-    first_name: formData.get("first_name") as string,
-    last_name: formData.get("last_name") as string,
-    company: formData.get("company") as string,
-    address_1: formData.get("address_1") as string,
-    address_2: formData.get("address_2") as string,
-    city: formData.get("city") as string,
-    postal_code: formData.get("postal_code") as string,
-    province: formData.get("province") as string,
-    country_code: formData.get("country_code") as string,
-  } as HttpTypes.StoreUpdateCustomerAddress
-
-  const phone = formData.get("phone") as string
-
-  if (phone) {
-    address.phone = phone
+    ...addressFromForm(formData),
+    // Only the address book's form has the box; another address becomes the default, never none
+    ...(formData.get("is_default_shipping") === "on" ? { is_default_shipping: true } : {}),
   }
 
   const headers = {
@@ -186,6 +163,6 @@ export const updateCustomerAddress = async (
       return { success: true, error: null }
     })
     .catch((err) => {
-      return { success: false, error: err.toString() }
+      return { success: false, error: err.message }
     })
 }

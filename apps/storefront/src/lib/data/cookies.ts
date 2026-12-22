@@ -116,3 +116,18 @@ export const getOrderPass = async (): Promise<
   const token = cookies.get("_shiva_order_pass")?.value
   return token ? { "x-order-token": token } : {}
 }
+
+// The pincode the visitor last used, until the browser is closed (PD-09)
+export const setPincode = async (pincode: string) => {
+  const cookies = await nextCookies()
+  cookies.set("_shiva_pincode", pincode, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+  })
+}
+
+export const getPincode = async (): Promise<string | null> => {
+  const cookies = await nextCookies()
+  return cookies.get("_shiva_pincode")?.value ?? null
+}

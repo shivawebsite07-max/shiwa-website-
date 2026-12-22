@@ -44,7 +44,7 @@ medusaIntegrationTestRunner({
     /** The request a route needs, with these ids in it. Fields besides the ids are only for the owner's own try. */
     const FIELDS: Record<string, object> = {
       "POST /store/customers/me": { first_name: MARKER },
-      "POST /store/customers/me/addresses/:address_id": { city: "Delhi" },
+      "POST /store/customers/me/addresses/:address_id": { ...address(), city: "Delhi" },
       "POST /store/carts": {},
       "POST /store/carts/:id": { metadata: { note: "test" } },
       "POST /store/carts/:id/line-items/:line_id": { quantity: 2 },
@@ -97,6 +97,7 @@ medusaIntegrationTestRunner({
           "GET /store/catalog/products/:handle",
           "GET /store/collections/:id",
           "GET /store/currencies/:code",
+          "GET /store/pincode/:pin",
           "GET /store/product-categories/:id",
           "GET /store/product-options/:id",
           "GET /store/product-tags/:id",
@@ -254,7 +255,7 @@ medusaIntegrationTestRunner({
         const { status } = await send(
           `POST /store/carts/${own.cartId}`,
           {},
-          { shipping_address: { id: own.addressId, city: "Gurugram" } },
+          { shipping_address: { id: own.addressId, ...address(), city: "Gurugram" } },
         )
         expect(status).toBe(200)
       })

@@ -12,8 +12,10 @@ import { guardCustomerSession, staffLoginOnly } from "../auth/session"
 import { reportRequestError } from "../lib/sentry"
 import { guardOwnership } from "./_guards/ownership"
 import {
+  checkCartAddresses,
   checkPriceListPrices,
   checkReopenedPriceList,
+  checkSavedAddress,
   limitPerMinute,
   noteWhoChangedPrices,
   refuseUnprovenContact,
@@ -60,6 +62,16 @@ export default defineMiddlewares({
       middlewares: [authenticate("customer", ["bearer"])],
     },
     { method: ["POST"], matcher: "/store/customers/me", middlewares: [refuseUnprovenContact] },
+    // Every address a customer can save or send is checked, and gets its state from the pincode (Task 4.4, ADR 0016)
+    ...["/store/customers/me/addresses", "/store/customers/me/addresses/:address_id"].map(
+      (matcher) => ({ method: ["POST" as const], matcher, middlewares: [checkSavedAddress] }),
+    ),
+    ...["/store/carts", "/store/carts/:id"].map((matcher) => ({
+      method: ["POST" as const],
+      matcher,
+      middlewares: [checkCartAddresses],
+    })),
+    { method: ["GET"], matcher: "/store/pincode/:pin", middlewares: [limitPerMinute(120)] },
     {
       method: ["POST"],
       matcher: "/store/search",
