@@ -107,6 +107,8 @@
   only; add the words `confirm` (import) and `publish` (show in the shop). `pnpm catalogue:export <file.csv>`. Admin
   pages: Import catalogue, Search words, Redirects, and "Jewellery details" on each product. ADRs 0007–0011.
 - Catalogue rules: edit packages/shared/src/catalogue.ts, then copy it to apps/backend/src/lib/ (a test checks)
+- Messages to customers: always `queueMessage()` (`apps/backend/src/messaging/queue.ts`, ADR 0013), never a channel directly.
+  Locally email and WhatsApp land in the test inbox, http://localhost:8025. Real WhatsApp comes in Phase 10.
 - One integration spec alone: `cd apps/backend && pnpm test:integration:http <name>`
 - Coming-soon site: `pnpm --filter @shiva/coming-soon build` (preview), `... preview` (http://localhost:8788),
   `... build:live` (refuses [DUMMY] values in content/site.json). Owner set-up guide: infra/cloudflare/README-2A.md

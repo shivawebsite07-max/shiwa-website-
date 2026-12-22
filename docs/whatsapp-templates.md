@@ -16,7 +16,7 @@
 
 | # | Template name | Category | Buttons | Phase |
 |---|---|---|---|---|
-| 1 | `sj_login_otp` | AUTHENTICATION | Copy code | P1 (needed for Phase 4) |
+| 1 | `sj_login_otp` | AUTHENTICATION | Copy code | P1 (needed for Phase 10; owner, 22 Dec 2026) |
 | 2 | `sj_order_confirmed` | UTILITY | URL: view order | P1 |
 | 3 | `sj_cod_confirm` | UTILITY | Quick reply: Confirm order · Cancel order | P1 |
 | 4 | `sj_payment_pending` | UTILITY | URL: complete payment | P1 |

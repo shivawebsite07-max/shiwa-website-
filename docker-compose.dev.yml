@@ -101,6 +101,8 @@ services:
       # Email goes to Mailpit unless .env names another server (Gmail: infra/email/README.md)
       SMTP_HOST: ${SMTP_HOST:-mailpit}
       SMTP_PORT: ${SMTP_PORT:-1025}
+      # WhatsApp test messages always stay in Mailpit, also when email goes through Gmail (Task 4.1)
+      TEST_INBOX_HOST: mailpit
       CHOKIDAR_USEPOLLING: ${DEV_POLLING:-false}
       # Admin hot reload: a fixed websocket port that is published below (read by @medusajs/admin-bundler 2.25.1)
       HMR_PORT: "5173"

@@ -9,12 +9,15 @@ import {
   secretEnv,
 } from "./src/lib/env"
 import { assertNoLiveKeys } from "./src/lib/live-key-guard"
+import { assertMessageSettings } from "./src/lib/whatsapp/config"
 
 loadEnv(process.env.NODE_ENV || "development", process.cwd())
 
 const env = process.env
 // Refuses to start a development or staging backend that has live payment keys (Task 2A.4, rule 11).
 assertNoLiveKeys(env)
+// Refuses to start the live shop while emails or WhatsApp messages go to the test inbox (Task 4.1).
+assertMessageSettings(env)
 const redisUrl = requireEnv(env, "REDIS_URL")
 const files = fileStorage(env)
 const mode = workerMode(env)
@@ -47,6 +50,7 @@ module.exports = defineConfig({
     { resolve: "./src/modules/jewellery" },
     { resolve: "./src/modules/redirects" },
     { resolve: "./src/modules/catalogue" },
+    { resolve: "./src/modules/messages" },
     {
       resolve: "@medusajs/medusa/event-bus-redis",
       options: {

@@ -1,9 +1,16 @@
 # Progress log
 
 ## Current phase
+**Phase 4 · Customer identity and privacy.** Plan approved by the owner on 22 Dec 2026, with email login first and
+WhatsApp from Phase 10 (`docs/decisions.md` Part 0, item 8).
+- [x] 4.1 Message sender · [ ] 4.2 Login with a code · [ ] 4.3 Ownership · [ ] 4.4 Addresses · [ ] 4.5 Privacy
+
+**Must be done before launch (moved out of Phase 4):** real WhatsApp sending and Meta's delivery reports (Phase 10), and
+a working email account for the shop (the Gmail app password is on hold).
+
 **Phase 3 · Catalogue and data model.** Code, tests and records done on 22 Dec 2026 (Tasks 3.1–3.6). Checked by the
 owner on their own laptop the same day; the open gate items are settled (see "Owner's check" below). Real products
-replace the 20 dummy ones before Phase 13. Next: Phase 4 (starts with question Q15).
+replace the 20 dummy ones before Phase 13.
 
 Phase 3 milestone:
 - [x] All Appendix D fields stored, in admin and through the API
@@ -38,6 +45,19 @@ Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026
   (guide parts 6 and 7) and runs `pnpm alert:test`
 
 ## Done
+
+### Phase 4, Task 4.1 · Message sender (22 Dec 2026)
+ADR 0013. Messages to customers go through the queue: `queueMessage()` in `src/messaging/queue.ts`.
+- **Email** is real (SMTP settings). **WhatsApp** messages go to the test inbox (http://localhost:8025) until Phase 10.
+- Sent once, also when queued 10 times at the same moment. 3 tries for a temporary problem. If nobody can tell whether a
+  message went out, it is not sent again. The owner gets a Telegram alert when a message fails.
+- New table `message_log`: never the text or code, and only masked receivers (a database rule). What waits in Redis is
+  encrypted.
+- The live shop refuses to start while messages go to the test inbox (tried by hand with `APP_ENV=production`).
+- New settings: `WHATSAPP_PROVIDER` (`console` or `off`), `TEST_INBOX_HOST`, `TEST_INBOX_PORT`. No new packages.
+- Test results: backend unit 313 passed · shared 142 · coming-soon 72 · integration 3 + 72 (21 new) · scripts, pins, audit OK.
+- Found in Medusa 2.25.1 while planning: no phone-code login; `GET /store/orders/:id` answers anyone who knows the id
+  (Task 4.3); customers can sign up with email and password (closed in Task 4.2).
 
 ### Phase 3 · Tasks 3.1–3.6 (22 Dec 2026)
 Branch `claude/blissful-ride-dgmyzm`, commits `0dd7f8c` and `17368c3`, then the records. ADRs 0007–0011. The owner was
@@ -353,7 +373,7 @@ Full phase-by-phase checklist (done, paused, left, and the information needed fr
 1. Owner: follow `infra/cloudflare/README-2A.md` parts 1–7 (and part 8 for the Pages site).
 2. Owner: run `pnpm tunnel:up` and `pnpm alert:test` once on your computer (they can't run from the build sandbox).
 3. Owner: try the import and the admin pages (`pnpm dev:up`, then admin → Import catalogue).
-4. Phase 4 · Identity and privacy (starts with Q15: OTP by email too?).
+4. Phase 4, Task 4.2 · Login with a code by email or phone.
 
 ## Open questions for the owner
 Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.
@@ -362,7 +382,6 @@ None of them blocks Phase 1.
 | Ask at | Question |
 |---|---|
 | Before the coming-soon site goes live | Q6 GSTIN / legal name / entity type · Q7 grievance officer · Q11 support hours (dummy values for now, owner 21 Dec 2026) |
-| Start of Phase 4 | Q15 OTP by email as well as WhatsApp? (decision 24 says WhatsApp only) |
 | Start of Phase 5 | Q13 CA confirmation of GST (final before Phase 8) |
 | Any time (Phase 3 defaults) | Are these fine: "New" for 30 days, "Bestselling" over 90 days, popular search from 3 visitors? |
 | When Meta verifies the business (by Phase 10) | Submit the WhatsApp templates in `docs/whatsapp-templates.md` |
@@ -384,7 +403,7 @@ None of them blocks Phase 1.
 | Gmail app password for the shop's email (`infra/email/README.md`) | Now (Phase 2A) | Open |
 | CA confirmation of GSTIN, HSN 7117 at 3% (Q13), and the GST rounding rule in ADR 0003 (line level, to the paisa, halves up) | Before Phase 5 (final before Phase 8) | Deferred by owner |
 | Domain on Cloudflare (decision 4, only a nameserver change; guide part 10) | Last step before launch | Deferred by owner |
-| Submit WhatsApp templates to Meta | When Meta verifies the business (by Phase 10) | Waiting on Meta |
+| Submit WhatsApp templates to Meta | When Meta verifies the business (by Phase 10) | Waiting on Meta; owner works on this in Phase 10 |
 | Partner signature on `docs/decisions.md` (Q14) | Before Phase 15 | Open |
 
 ## Phase map (from the Prompt Book, Part B)

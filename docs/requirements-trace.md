@@ -3,7 +3,7 @@
 Every requirement ID in PRD sections 14 and 17 (GL-01 … AD-23, 137 IDs) and every test T01–T42 from PRD section 22.
 The PRD is the source of truth; the text copies are in `docs/prd/`. Update this file at the end of every task.
 
-Last updated: 22 Dec 2026 (Phase 3, Tasks 3.1–3.6). Paths without a folder are under `apps/backend/`; `*.spec.ts` files are in its `integration-tests/http/`.
+Last updated: 22 Dec 2026 (Phase 4, Task 4.1). Paths without a folder are under `apps/backend/`; `*.spec.ts` files are in its `integration-tests/http/`.
 
 ## How to read this file
 
@@ -82,7 +82,7 @@ Last updated: 22 Dec 2026 (Phase 3, Tasks 3.1–3.6). Paths without a folder are
 | CT-07 | Cart is saved across devices for logged-in customers, and on the device for 30 days for guests. (§14.6) | Should | P1 | 13 (UI) | todo | | |
 | CT-08 | Gift wrap and message card (paid add-on, never pre-ticked). (§14.6) | Should | P1 | 5, 13 (UI) | todo | | |
 | CO-01 | Single-page, mobile-first checkout in three clear steps: Contact & address → Delivery → Payment. (§14.7) | Must | P1 | 13 (UI) | todo | | |
-| CO-02 | Login with an OTP sent on WhatsApp (one-tap fill on Android) or continue as guest. (§14.7) | Must | P1 | 4, 13 (UI) | todo | | |
+| CO-02 | Login with an OTP sent on WhatsApp (one-tap fill on Android) or continue as guest. (§14.7) | Must | P1 | 4, 13 (UI) | in progress (code messages sent by email, and WhatsApp to the test inbox; login itself in Task 4.2; real WhatsApp in Phase 10) | `src/messaging/`, `src/lib/whatsapp/` | `messages.spec.ts` |
 | CO-03 | Address: pincode first, which auto-fills city and state. (§14.7) | Must | P1 | 4, 13 (UI) | todo | | |
 | CO-04 | Validation: 10-digit Indian mobile, 6-digit serviceable pincode, required fields. (§14.7) | Must | P1 | 4, 13 (UI) | todo | | |
 | CO-05 | Delivery options with dates and costs: Standard (3–7 days) and Same-day / next-day in Delhi NCR (eligible … (§14.7) | Must | P1 | 5, 13 (UI) | todo | | |
@@ -102,7 +102,7 @@ Last updated: 22 Dec 2026 (Phase 3, Tasks 3.1–3.6). Paths without a folder are
 | OP-03 | GST invoice PDF created automatically, attached to the email and downloadable from the account. (§14.8) | Must | P1 | 8 | todo | | |
 | OP-04 | Customer can cancel before dispatch from the account. (§14.8) | Must | P1 | 6 | todo | | |
 | OP-05 | COD verification: a WhatsApp message with "Confirm / Cancel" buttons. (§14.8) | Must | P1 | 6, 10 (buttons) | todo | | |
-| AC-01 | Login or sign-up with an OTP sent on WhatsApp (SMS fallback later, if needed). (§14.9) | Must | P1 | 4 | todo | | |
+| AC-01 | Login or sign-up with an OTP sent on WhatsApp (SMS fallback later, if needed). (§14.9) | Must | P1 | 4 | in progress (code messages sent by email, and WhatsApp to the test inbox; login itself in Task 4.2; real WhatsApp in Phase 10) | `src/messaging/`, `src/lib/whatsapp/` | `messages.spec.ts` |
 | AC-02 | My orders: list, status, details, invoice download, track, reorder. (§14.9) | Must | P1 | 13 | todo | | |
 | AC-03 | Saved addresses, and return / exchange requests with status (wishlist added in P2). (§14.9) | Must | P1 | 13 | todo | | |
 | AC-04 | Profile and message preferences (opt out of WhatsApp, SMS or email marketing at any time). (§14.9) | Must | P1 | 4 | todo | | |
@@ -267,3 +267,14 @@ the owner: `infra/cloudflare/README-2A.md`. Decisions: `docs/decisions.md` Part 
 | Sentry on backend and storefront, PII scrubbing (phones, emails, PIN codes, tokens, URL credentials, Telegram tokens, IPv4), release = git SHA, off in dev | 2A.5 | `apps/backend/instrumentation.ts`, `src/lib/sentry.ts`, `src/api/middlewares.ts`, `packages/shared/src/{scrub,sentry-config}.ts`, `apps/storefront/src/instrumentation*.ts` | `sentry.test.ts`, `packages/shared` scrub + sentry-config tests (62, 100% coverage) | done + tested (Sentry projects created by the owner, 22 Dec 2026; receiving an error from local dev not yet shown) |
 | Telegram owner alerts with levels, per-incident rate limit (expired incidents forgotten), hourly cap; IST times; `pnpm alert:test` | 2A.5 | `src/lib/telegram.ts`, `src/lib/time.ts`, `src/scripts/send-test-alert.ts` | `telegram.test.ts` (12), `time.test.ts` (2), 100% coverage | done + tested (bot created by the owner; test message from the owner's computer still to do) |
 | UptimeRobot monitors | 2A.5 | `infra/cloudflare/README-2A.md` part 8 | owner sets up; server monitors after Phase 2B | guide done |
+
+## Phase 4 · Customer identity and privacy
+
+Decisions: `docs/decisions.md` Part 0 item 8 (email codes first, WhatsApp from Phase 10).
+
+| Item | Task | Files | Proof | Status |
+|---|---|---|---|---|
+| Messages through the queue, sent once, 3 tries, failed list and owner alert (PRD §10 jobs, §14.14) | 4.1 | `src/messaging/`, `src/subscribers/message-send.ts`, `src/jobs/stuck-messages.ts`, ADR 0013 | `messages.spec.ts` (21, real queue, database and Mailpit) | done + tested |
+| Message log without text, code or full receiver (PRD §18, §12 logs) | 4.1 | `src/modules/messages/` | `messages.spec.ts`: "the database refuses …", "logs neither the code nor the address" | done + tested |
+| WhatsApp behind an interface; test inbox until Phase 10; live shop refuses the test inbox | 4.1 | `src/lib/whatsapp/`, `medusa-config.ts` | `whatsapp.test.ts`; by hand: `APP_ENV=production` stops the start | done + tested |
+| Real WhatsApp Cloud API sender, its error names, `POST /hooks/whatsapp` with signature check | 4.1 → 10 | — | — | deferred (owner, 22 Dec 2026): Phase 10, before the launch gate |
