@@ -101,7 +101,7 @@
   docs/github-setup.md
 - Build both apps: `pnpm build` (the storefront build needs the backend running)
 - Phase 2A tools (need `pnpm dev:up`): `pnpm email:test you@example.com` (Mailpit, or Gmail per infra/email/README.md),
-  `pnpm alert:test` (Telegram owner alert), `pnpm tunnel:up` / `tunnel:down` / `tunnel:check` (quick tunnel behind
+  `pnpm alert:test` (Telegram owner alert), `pnpm storage:test` (photo storage: local, or R2 with FILE_STORAGE=s3 in .env), `pnpm tunnel:up` / `tunnel:down` / `tunnel:check` (quick tunnel behind
   the /hooks-only gate, APP_ENV=development only). Health: backend /health and /health/ready, storefront /api/health.
 - Catalogue (Phase 3, need `pnpm dev:up`): `pnpm catalogue:import <sheet.csv> <photos.zip | folder | incoming>` checks
   only; add the words `confirm` (import) and `publish` (show in the shop). `pnpm catalogue:export <file.csv>`. Admin

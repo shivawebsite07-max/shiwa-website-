@@ -52,10 +52,26 @@ Accepted for now: replaced photos stay in the storage as unused files; an unconf
 days; the export doesn't protect against formulas typed into product texts by an admin; the search limit counts per
 server process.
 
-Test results: backend unit 250 passed · shared 138 · integration 3 + 51 · scripts 21 · storefront smoke 6 (with the
+Test results: backend unit 267 passed · shared 138 · integration 3 + 51 · scripts 21 · storefront smoke 6 (with the
 machine's own Chromium). Speed with 2,000 products (p95): listing 65–137 ms, search 51–87 ms, suggest
 49–112 ms (targets 300 / 300 / 150), depending on how busy the machine was. The admin
 screens were clicked through in a real browser.
+
+**Phase gate (22 Dec 2026, commit `a8c7f09`): FAILED on one item.** Checked on an empty database with the real server:
+- [x] `jewellery` module with all §18 fields, linked to products and variants; real-metal fields exist, 0 rows
+- [x] Categories, styles, occasions and filter values from §13 seeded idempotently
+- [x] Product code generator and validator, URL handles, 301 table
+- [x] CSV import: report, dry run, idempotent re-import, photos to S3 storage (stand-in; real R2 not yet)
+- [x] Price history on every change; `prior_price_30d` with any discount
+- [x] Store API: all §13 filters and sorts, sold out last, real stock, disclosure line
+- [x] Search API: T01, T02, suggestions, zero-result log (SR-06)
+- [ ] 20 real products imported locally, photos in R2 under the dev prefix (20 dummy products so far)
+
+To pass: (1) the owner runs `pnpm storage:test` and one import with their R2 key; (2) 20 real products, or the owner
+accepts dummies until Phase 13; (3) AD-02 and PL-06 leftovers built or given a phase.
+
+**R2 test prepared (22 Dec 2026, ADR 0012):** `.env` can now switch local Docker to R2 (it was fixed to local), no ACL
+header, `S3_PREFIX`, `pnpm storage:test`, corrected owner guide (part 2, steps 6–9).
 
 Not verified: photos from R2's `incoming/` (tested with a stand-in; there are no R2 keys here), and `pnpm catalogue:import`
 through Docker (the script behind it was run directly). GitHub CI passed on this branch (run 50924442041).

@@ -215,6 +215,12 @@ function alertTest() {
   medusa(["exec", "./src/scripts/send-test-alert.ts"])
 }
 
+/** Saves, opens and deletes one small test picture in the photo storage: `pnpm storage:test` */
+function storageTest() {
+  checkDocker()
+  medusa(["exec", "./src/scripts/test-storage.ts"])
+}
+
 // ---- Catalogue (Task 3.3): `pnpm catalogue:import <sheet> <photos> [confirm] [publish]`, `pnpm catalogue:export <file>` ----
 
 /** The backend container sees only the project folder, as /app. */
@@ -356,6 +362,7 @@ function logs() {
 
 const commands = { up, down, reset, migrate, seed, logs, "email-test": emailTest,
   "alert-test": alertTest,
+  "storage-test": storageTest,
   "catalogue-import": catalogueImport,
   "catalogue-export": catalogueExport,
   "tunnel-up": tunnelUp,

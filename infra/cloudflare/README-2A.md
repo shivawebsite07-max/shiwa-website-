@@ -62,12 +62,12 @@ R2 stores product photos, invoices and backups. Each bucket gets its own key, wh
 
 | Bucket name | What goes in | Public? | Used from |
 |---|---|---|---|
-| `shiva-jewel-dev` | Test photos from your computer | No | Your computer only |
+| `shiva-jewel-dev` | Test photos from your computer | Yes, test address only (step 6) | Your computer only |
 | `shiva-jewel-media` | Real product photos | Yes, later through `media.<domain>` (part 10) | Production server |
 | `shiva-jewel-private` | Invoices and other private order files | **Never** | Production server |
 | `shiva-jewel-backups` | Database backups (Phase 2B) | **Never** | Backup job only |
 
-3. Leave **public access off** on all four for now (**Settings** → **Public access**: "Not allowed"). The
+3. Leave **public access off** on all four for now (step 6 opens only the dev bucket) (**Settings** → **Public access**: "Not allowed"). The
    media bucket is made public in part 10, through the domain, not the `r2.dev` address (that address has
    no caching and is rate-limited; Cloudflare says it's for testing).
 4. **Backups bucket only:** **Settings** → **Object lifecycle rules** → add a rule "delete objects older than
@@ -82,21 +82,33 @@ R2 stores product photos, invoices and backups. Each bucket gets its own key, wh
      Bitwarden now.
    - Make the production keys later, in Phase 2B (one for `media` + `private`, read and write; one for
      `backups`, write only if offered, otherwise read and write). Don't create them now: unused keys are risk.
-6. On your computer only, to test R2 instead of the local folder, put these in `apps/backend/.env` (never
-   commit it):
+6. **Dev bucket only: let the shop show its photos.** Open `shiva-jewel-dev` → **Settings** → **Public Development
+   URL** → **Enable** → type `allow` → **Allow**. Copy the address (`https://pub-….r2.dev`). Anyone with a photo's
+   address can now open it, so this bucket is for test photos only: never invoices or customer files. (Menu names
+   from Cloudflare's docs, Dec 2026 ⚑.)
+7. On your computer, put these in the file `.env` in the main project folder (never commit it). If a line is already
+   there, change it instead of adding a second one:
 
    ```
    FILE_STORAGE=s3
    S3_BUCKET=shiva-jewel-dev
    S3_ENDPOINT=https://<account id>.r2.cloudflarestorage.com
+   S3_FILE_URL=<the https://pub-….r2.dev address from step 6>
    S3_ACCESS_KEY_ID=<from Bitwarden>
    S3_SECRET_ACCESS_KEY=<from Bitwarden>
-   S3_FILE_URL=https://<account id>.r2.cloudflarestorage.com/shiva-jewel-dev
    S3_REGION=auto
+   S3_PREFIX=dev
    ```
-   Leaving `FILE_STORAGE=local` (the default) is fine for all of Phase 2A and 3.
+8. Run `pnpm dev:up`, then `pnpm storage:test`. It saves, opens and deletes one tiny picture and says
+   "Photo storage works", or which line to correct.
+9. Products imported **before** the change keep their old photos on your computer, and importing them again changes
+   nothing ("unchanged"). To move the sample products to R2, start empty: `pnpm dev:reset` (deletes all local shop
+   data), `pnpm dev:up`, then import again. Photos put in the bucket by hand for an import go in the folder
+   `incoming/` at the top of the bucket, not under `dev/`.
 
-**Check:** four buckets listed, all private; one token, limited to `shiva-jewel-dev`; secrets in Bitwarden.
+To go back: `FILE_STORAGE=local`, then `pnpm dev:up`.
+
+**Check:** four buckets listed, all private except `shiva-jewel-dev`; one token, limited to `shiva-jewel-dev`; secrets in Bitwarden.
 
 ---
 

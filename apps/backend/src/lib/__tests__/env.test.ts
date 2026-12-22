@@ -79,6 +79,13 @@ describe("fileStorage", () => {
         region: "auto",
         bucket: "bucket",
         endpoint: "https://example.r2.cloudflarestorage.com",
+        prefix: "",
+        acl: false,
+        additional_client_config: {
+          forcePathStyle: true,
+          requestChecksumCalculation: "WHEN_REQUIRED",
+          responseChecksumValidation: "WHEN_REQUIRED",
+        },
       },
     })
     expect(fileStorage({ ...s3, S3_REGION: "apac" })).toMatchObject({ options: { region: "apac" } })
@@ -91,6 +98,17 @@ describe("fileStorage", () => {
     } catch (error) {
       expect(String(error)).not.toContain("fake-secret")
     }
+  })
+  it.each(["dev", "dev/", "/dev/"])("puts files in the folder of S3_PREFIX: %s", (prefix) => {
+    expect(fileStorage({ ...s3, S3_PREFIX: prefix })).toMatchObject({ options: { prefix: "dev/" } })
+  })
+  it("refuses a strange S3_PREFIX", () => {
+    expect(() => fileStorage({ ...s3, S3_PREFIX: "../x" })).toThrow(EnvError)
+  })
+  it("doesn't double the slash after S3_FILE_URL", () => {
+    expect(fileStorage({ ...s3, S3_FILE_URL: "https://files.example.com/" })).toMatchObject({
+      options: { file_url: "https://files.example.com" },
+    })
   })
   it("refuses an unknown storage kind", () => {
     expect(() => fileStorage({ FILE_STORAGE: "ftp" })).toThrow(EnvError)

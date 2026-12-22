@@ -98,11 +98,7 @@ module.exports = defineConfig({
             ? {
                 resolve: "@medusajs/medusa/file-s3",
                 id: "s3",
-                options: {
-                  ...files.options,
-                  // R2 needs path-style addressing.
-                  additional_client_config: { forcePathStyle: true },
-                },
+                options: files.options,
               }
             : {
                 resolve: "@medusajs/medusa/file-local",

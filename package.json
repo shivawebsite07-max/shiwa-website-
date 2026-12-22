@@ -24,6 +24,7 @@
     "logs": "node scripts/dev.mjs logs",
     "email:test": "node scripts/dev.mjs email-test",
     "alert:test": "node scripts/dev.mjs alert-test",
+    "storage:test": "node scripts/dev.mjs storage-test",
     "catalogue:import": "node scripts/dev.mjs catalogue-import",
     "catalogue:export": "node scripts/dev.mjs catalogue-export",
     "tunnel:up": "node scripts/dev.mjs tunnel-up",
