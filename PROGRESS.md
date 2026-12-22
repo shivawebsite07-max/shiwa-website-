@@ -3,7 +3,7 @@
 ## Current phase
 **Phase 4 · Customer identity and privacy.** Plan approved by the owner on 22 Dec 2026, with email login first and
 WhatsApp from Phase 10 (`docs/decisions.md` Part 0, item 8).
-- [x] 4.1 Message sender · [x] 4.2 Login with a code · [x] 4.3 Ownership · [x] 4.4 Addresses · [ ] 4.5 Privacy
+- [x] 4.1 Message sender · [x] 4.2 Login with a code · [x] 4.3 Ownership · [x] 4.4 Addresses · [x] 4.5 Privacy
 
 **Must be done before launch (moved out of Phase 4):** real WhatsApp sending and Meta's delivery reports (Phase 10), a
 working email account for the shop (the Gmail app password is on hold), and India Post's full pincode list loaded
@@ -46,6 +46,34 @@ Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026
   (guide parts 6 and 7) and runs `pnpm alert:test`
 
 ## Done
+
+### Phase 4, Task 4.5 · Consent, preferences and account deletion (22 Dec 2026)
+ADR 0017. AC-04, AC-05, GL-06, HM-11, CO-09 (APIs), PRD §18, §19, §20, T25 (API level).
+- **Consent:** every yes and no is kept with time, place and version of the privacy notice, and can't be changed later.
+  Nothing on record means no. Agreeing needs the notice that was shown; withdrawing needs nothing.
+- **Marketing by email and WhatsApp** is switched per customer; cookie choices belong to the browser; the box at checkout
+  also works for guests. The screens and the cookie banner come in Phase 13.
+- **Delete my account and data:** confirmed with a code, logged out everywhere, then done in the queue. An order that is
+  still open stops it, and the customer is told which one and why. A confirmation follows.
+- **What stays on an order:** number, date, items, amounts, state and GST state code. Name, phone, email and address go.
+- **Copy of my data** as a JSON file. **Nightly clean-up** with one list of keeping times: the message log works now, server
+  logs, return photos and bank details follow in Phases 7 and 8.
+- The T25 test searches **every table**. It found three places where Medusa kept the address (corrected addresses, the list
+  of order changes, parcel addresses); all are emptied now.
+- **Assumptions made while the owner was away (please confirm):**
+  1. Deletion starts at once; there is no waiting period to change one's mind.
+  2. Purchases made as a guest with the same email are deleted too, and count as open orders.
+  3. An unticked marketing box at checkout is not a withdrawal of an earlier yes.
+  4. The privacy notice has the version 2026-12-22, the day the owner approved it.
+  5. The sign-up for new arrivals uses a login code, so nobody can sign up somebody else.
+- **For later phases:** the invoice needs its own copy of name and address (8), and deletion must wait for it. Open refunds
+  and returns must also stop a deletion (7, 8). After restoring a backup, newer deletions must be repeated (14). Medusa's log
+  of finished checkouts holds the address up to 3 days, then empties itself.
+- The privacy policy says the identity code goes to the "registered phone number"; it now also goes to the email. The
+  wording is owner-approved, so it was not changed: please confirm or have the lawyer adjust it.
+- Two more WhatsApp texts to submit to Meta in Phase 10 (`docs/whatsapp-templates.md`, 17 and 18).
+- Test results: backend unit 378 passed · shared 186 · coming-soon 72 · integration 3 + 173 (26 new) ·
+  scripts, pins, audit OK · migrations rolled back and forward · both builds OK.
 
 ### Phase 4, Task 4.4 · Addresses and pincodes (22 Dec 2026)
 ADR 0016. CO-03, CO-04, PD-09 (lookup and remembered pincode), PRD §18, §19.
@@ -429,7 +457,7 @@ Full phase-by-phase checklist (done, paused, left, and the information needed fr
 2. Owner: run `pnpm tunnel:up` and `pnpm alert:test` once on your computer (they can't run from the build sandbox).
 3. Owner: try the import and the admin pages (`pnpm dev:up`, then admin → Import catalogue).
 4. Owner: download the pincode file and load it once (`docs/pincode-list.md`).
-5. Phase 4, Task 4.5 · Consent, preferences and account deletion.
+5. Phase 4 gate (C.4) and an independent review of login, ownership and privacy (C.5); then Phase 5.
 
 ## Open questions for the owner
 Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.

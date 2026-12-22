@@ -23,7 +23,10 @@ const MessageLog = model.define(
     channel: model.enum([...CHANNELS]),
     template: model.text(),
     language: model.text(),
+    /** "erased" after the customer's data was deleted */
     to_masked: model.text(),
+    /** Keyed hash of the phone number or email: finds a customer's messages when they ask for deletion or a copy */
+    receiver_hash: model.text().index().nullable(),
     /** The same key never sends a second message. */
     idempotency_key: model.text().unique(),
     status: model

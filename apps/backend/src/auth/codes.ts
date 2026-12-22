@@ -2,11 +2,12 @@
  * Login codes (Task 4.2; PRD AC-01, CO-02, §12; tests T21 and T37). Design: docs/adr/0014. Nothing here looks up a
  * customer, so no answer can tell whether an account exists.
  */
-import { randomBytes, randomInt, timingSafeEqual } from "node:crypto"
+import { randomInt, timingSafeEqual } from "node:crypto"
 import { isIPv6 } from "node:net"
 import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
+import { letterId } from "../lib/letter-id"
 import { alertOwner } from "../lib/owner-alerts"
 import { queueMessage } from "../messaging/queue"
 import type { TemplateName } from "../messaging/templates"
@@ -41,13 +42,7 @@ export function networkOf(ip: string): string {
     .join(":")
 }
 
-/** 32 letters: a message key may not hold anything that looks like a phone number. */
-const newRequestId = (): string =>
-  `code_${randomBytes(16)
-    .toString("hex")
-    .replace(/\d/g, (digit) => "ghijklmnop"[Number(digit)] as string)}`
-
-/** `about`: the customer who adds a phone or email, or the order to open. The code works for nothing else. */
+/** `about`: the customer who adds a phone or email or deletes the account, or the order to open. The code works for nothing else. */
 export type CodeUse = { purpose: CodePurpose; receiver: Receiver; about?: string }
 
 const codeHash = (requestId: string, { purpose, receiver, about = "" }: CodeUse, code: string) =>
@@ -57,6 +52,7 @@ const TEMPLATE_FOR = {
   login: "login_code",
   add_contact: "login_code",
   order_details: "order_code",
+  delete_account: "deletion_code",
 } as const satisfies Record<CodePurpose, TemplateName>
 
 export type CodeRequestResult =
@@ -69,7 +65,7 @@ export async function requestCode(
 ): Promise<CodeRequestResult> {
   const { channel, to } = use.receiver
   const settings = await getSetting(container, "login_codes")
-  const id = newRequestId()
+  const id = letterId("code")
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0")
   const added = await loginsOf(container).addCode(
     {

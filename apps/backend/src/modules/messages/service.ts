@@ -18,6 +18,7 @@ export type NewMessage = {
   template: string
   language: string
   to_masked: string
+  receiver_hash: string
   idempotency_key: string
   expires_at: Date | null
 }
@@ -34,6 +35,14 @@ export type ClaimedMessage = {
   expired: boolean
 }
 
+export type SentMessage = {
+  event: string
+  channel: Channel
+  to: string
+  status: MessageStatus
+  created_at: Date
+}
+
 /** Each step is one SQL statement, so two workers on the same message can't both send it. */
 class MessagesModuleService extends MedusaService({ MessageLog }) {
   /** Notes a message before it goes into the queue. The same key gives the first message back. */
@@ -45,8 +54,8 @@ class MessagesModuleService extends MedusaService({ MessageLog }) {
     const sql = context.transactionManager as unknown as SqlManager
     const [added] = await sql.execute<{ id: string }[]>(
       `insert into message_log
-         (id, event, channel, template, language, to_masked, idempotency_key, expires_at)
-       values (?, ?, ?, ?, ?, ?, ?, ?)
+         (id, event, channel, template, language, to_masked, receiver_hash, idempotency_key, expires_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?)
        on conflict (idempotency_key) where deleted_at is null do nothing returning id`,
       [
         generateEntityId(undefined, "msglog"),
@@ -55,6 +64,7 @@ class MessagesModuleService extends MedusaService({ MessageLog }) {
         message.template,
         message.language,
         message.to_masked,
+        message.receiver_hash,
         message.idempotency_key,
         message.expires_at,
       ],
@@ -134,6 +144,52 @@ class MessagesModuleService extends MedusaService({ MessageLog }) {
          or (status in ('queued', 'retrying') and (
            expires_at < now() - interval '10 minutes' or updated_at < now() - interval '1 day')))
        returning id`,
+    )
+    return rows.length
+  }
+
+  /** Messages to these receivers, oldest first, for a customer's copy of their data */
+  @InjectTransactionManager()
+  async messagesTo(
+    receiverHashes: string[],
+    @MedusaContext() context: Context = {},
+  ): Promise<SentMessage[]> {
+    const sql = context.transactionManager as unknown as SqlManager
+    return sql.execute<SentMessage[]>(
+      `select event, channel, to_masked as "to", status, created_at from message_log
+       where receiver_hash in (select jsonb_array_elements_text(?::jsonb)) and deleted_at is null
+       order by created_at`,
+      [JSON.stringify(receiverHashes)],
+    )
+  }
+
+  /**
+   * Removes who got these messages (AC-05). Also the provider's id: WhatsApp's contains the phone number. Messages
+   * that are still waiting are given up. Returns how many.
+   */
+  @InjectTransactionManager()
+  async forgetReceivers(
+    receiverHashes: string[],
+    @MedusaContext() context: Context = {},
+  ): Promise<number> {
+    const sql = context.transactionManager as unknown as SqlManager
+    const rows = await sql.execute<unknown[]>(
+      `update message_log set to_masked = 'erased', receiver_hash = null, updated_at = now(),
+         provider_message_id = case when provider_message_id is not null then 'erased' end,
+         error = case when status in ('queued', 'retrying') then 'erased' else error end,
+         status = case when status in ('queued', 'retrying') then 'failed' else status end
+       where receiver_hash in (select jsonb_array_elements_text(?::jsonb)) returning id`,
+      [JSON.stringify(receiverHashes)],
+    )
+    return rows.length
+  }
+
+  /** Logs are kept for one year (PRD §19). Returns how many rows went. */
+  @InjectTransactionManager()
+  async forgetOldMessages(@MedusaContext() context: Context = {}): Promise<number> {
+    const sql = context.transactionManager as unknown as SqlManager
+    const rows = await sql.execute<unknown[]>(
+      "delete from message_log where created_at < now() - interval '1 year' returning id",
     )
     return rows.length
   }

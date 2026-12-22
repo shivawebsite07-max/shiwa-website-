@@ -115,6 +115,9 @@
   `src/settings`; admin page Login codes. In tests: `integration-tests/helpers/login.ts`.
 - New `/store` route (ADR 0015): add it to `src/api/_guards/access.ts`, or it answers 404 and `ownership.spec.ts` fails.
   New kind of personal data: add its check to `ownership.ts` in the same folder.
+- Personal data (ADR 0017): `src/privacy`. A new table with personal data must be handled in `erase.ts` (T25 searches every table) and
+  `export.ts`; data that expires gets a rule in `retention.ts`. When the privacy notice changes, add its date to `notice.ts`.
+  Marketing messages: only after `currentConsents()` says "given".
 - One integration spec alone: `cd apps/backend && pnpm test:integration:http <name>`
 - Coming-soon site: `pnpm --filter @shiva/coming-soon build` (preview), `... preview` (http://localhost:8788),
   `... build:live` (refuses [DUMMY] values in content/site.json). Owner set-up guide: infra/cloudflare/README-2A.md

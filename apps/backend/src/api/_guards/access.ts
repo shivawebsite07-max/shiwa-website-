@@ -97,11 +97,20 @@ export const STORE_ACCESS: Record<string, Access> = {
   "POST /store/auth/otp/verify": CODES,
   "POST /store/auth/logout": { login: true },
 
+  "GET /store/consent": SHOP,
+  "POST /store/consent": { open: "A visitor's own cookie choice; the answer shows nothing stored" },
+
   "POST /store/customers": { closed: "Accounts are made by logging in with a code (ADR 0014)" },
   "GET /store/customers/me": { login: true },
   "POST /store/customers/me": { login: true },
   "POST /store/customers/me/contacts": { login: true },
   "POST /store/customers/me/contacts/verify": { login: true },
+  "GET /store/customers/me/preferences": { login: true },
+  "PUT /store/customers/me/preferences": { login: true },
+  "GET /store/customers/me/export": { login: true },
+  "GET /store/customers/me/delete-request": { login: true },
+  "POST /store/customers/me/delete-request": { login: true },
+  "POST /store/customers/me/delete-request/code": { login: true },
   "GET /store/customers/me/addresses": { login: true },
   "POST /store/customers/me/addresses": { login: true },
   "GET /store/customers/me/addresses/:address_id": {
@@ -129,6 +138,7 @@ export const STORE_ACCESS: Record<string, Access> = {
   "DELETE /store/carts/:id/line-items/:line_id": {
     owns: [cart, id("cart_item", "params", "line_id")],
   },
+  "POST /store/carts/:id/consent": { owns: [cart] },
   "POST /store/carts/:id/order-access": { owns: [cart] },
   "POST /store/carts/:id/promotions": { owns: [cart] },
   "DELETE /store/carts/:id/promotions": { owns: [cart] },

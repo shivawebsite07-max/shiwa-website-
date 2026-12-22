@@ -182,7 +182,7 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": ["login", "add_contact", "order_details"],
+          "enumItems": ["login", "add_contact", "order_details", "delete_account"],
           "mappedType": "enum"
         },
         "channel": {

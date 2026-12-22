@@ -6,6 +6,7 @@ import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 
+import { keyedHash } from "../auth/keyed-hash"
 import { maskEmail } from "../lib/email"
 import { requireEnv } from "../lib/env"
 import { alertOwner } from "../lib/owner-alerts"
@@ -43,6 +44,10 @@ const messagesOf = (container: MedusaContainer): MessagesModuleService =>
   container.resolve(MESSAGES_MODULE)
 const cookieSecret = () => requireEnv(process.env, "COOKIE_SECRET")
 
+/** Finds the messages to one phone number or email without keeping either. */
+export const messageReceiverHash = (to: string): string =>
+  keyedHash("message-receiver", to.trim().toLowerCase())
+
 export async function queueMessage<Name extends TemplateName>(
   container: MedusaContainer,
   message: Message<Name>,
@@ -61,6 +66,7 @@ export async function queueMessage<Name extends TemplateName>(
     template,
     language: "en",
     to_masked: channel === "email" ? maskEmail(to) : maskPhone(to),
+    receiver_hash: messageReceiverHash(to),
     idempotency_key: idempotencyKey,
     expires_at: expiresAt ?? null,
   })

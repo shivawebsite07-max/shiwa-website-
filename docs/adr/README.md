@@ -22,6 +22,7 @@ number, keep it to one page. Never rewrite an accepted ADR: write a new one that
 | [0014](0014-login-with-a-code.md) | Login with a code, sessions, shop settings | accepted (Task 4.2) |
 | [0015](0015-ownership-guard.md) | Who may open what: ownership guard, order pass | accepted (Task 4.3) |
 | [0016](0016-addresses-and-pincodes.md) | Addresses checked on the server, pincodes from India Post's list | accepted (Task 4.4) |
+| [0017](0017-privacy.md) | Consent records, "Delete my data", how long data is kept | accepted (Task 4.5) |
 
 Note: the Prompt Book names these "ADR-001 stack" and "ADR-002 money". Because 0001 was already used in Phase 0,
 the stack ADR is 0002 and the money ADR (Task 1.4) will be 0003 and the test-runner ADR 0004.

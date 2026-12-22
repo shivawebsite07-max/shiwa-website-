@@ -32,6 +32,8 @@
 | 14 | `sj_abandoned_cart` | MARKETING | URL: view cart | P2 |
 | 15 | `sj_review_request` | MARKETING | URL: write review | P2 |
 | 16 | `sj_back_in_stock` | MARKETING | URL: view product | P2 |
+| 17 | `sj_account_deleted` | UTILITY | None | P1 |
+| 18 | `sj_account_not_deleted` | UTILITY | None | P1 |
 
 "Return update" from PRD §14.14 is split into three templates (11–13). A single template whose whole message is a variable tends to be rejected.
 
@@ -271,6 +273,26 @@ Samples: `{{1}}` Priya · `{{2}}` Rajwadi Rani Haar Set · `{{3}}` Add a photo a
 | Button | URL · "View product" · `https://{DOMAIN}/p/{{1}}` |
 
 Samples: `{{1}}` Rahul · `{{2}}` the Micro-polish Bangle Set (size 2.6)
+
+## 17 · `sj_account_deleted` (UTILITY)
+
+Sent after "Delete my account and data" (AC-05, added in Task 4.5). No variables, no buttons.
+
+| Field | Value |
+|---|---|
+| Body | `Your Shiva Jewel account and your personal data are deleted, as you asked. If you bought something from us, we keep the invoice for as long as tax law requires, and use it for nothing else.` |
+| Footer | `Shiva Jewel, Najafgarh, New Delhi` |
+
+## 18 · `sj_account_not_deleted` (UTILITY)
+
+Sent when an order came in after the customer asked for the deletion (rare).
+
+| Field | Value |
+|---|---|
+| Body | `We could not delete your Shiva Jewel account, because an order is still open: {{1}}. We need your name and address until it is delivered, returned or cancelled. Nothing was deleted. After that, please log in and ask for the deletion again.` |
+| Footer | `Shiva Jewel, Najafgarh, New Delhi` |
+
+Sample: `{{1}}` 10482
 
 ---
 

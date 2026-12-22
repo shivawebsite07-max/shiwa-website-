@@ -9,6 +9,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { STORE_ACCESS, type Access, type OwnedId } from "../../src/api/_guards/access"
 import { loginsOf } from "../../src/auth/codes"
 import { ATTEMPTS_PER_HOUR } from "../../src/lib/security-log"
+import { CURRENT_NOTICE } from "../../src/privacy/notice"
 import { IP_HEADER, newIp } from "../helpers/login"
 import { buy, fullCart } from "../helpers/orders"
 import { MARKER, shopVisitors } from "../helpers/visitors"
@@ -47,6 +48,7 @@ medusaIntegrationTestRunner({
       "POST /store/customers/me/addresses/:address_id": { ...address(), city: "Delhi" },
       "POST /store/carts": {},
       "POST /store/carts/:id": { metadata: { note: "test" } },
+      "POST /store/carts/:id/consent": { marketing_email: true, notice_version: CURRENT_NOTICE },
       "POST /store/carts/:id/line-items/:line_id": { quantity: 2 },
       "POST /store/carts/:id/promotions": { promo_codes: [] },
       "DELETE /store/carts/:id/promotions": { promo_codes: [] },

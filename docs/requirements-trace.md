@@ -3,7 +3,7 @@
 Every requirement ID in PRD sections 14 and 17 (GL-01 … AD-23, 137 IDs) and every test T01–T42 from PRD section 22.
 The PRD is the source of truth; the text copies are in `docs/prd/`. Update this file at the end of every task.
 
-Last updated: 22 Dec 2026 (Phase 4, Tasks 4.1–4.4). Paths without a folder are under `apps/backend/`; `*.spec.ts` files are in its `integration-tests/http/`.
+Last updated: 22 Dec 2026 (Phase 4, Tasks 4.1–4.5). Paths without a folder are under `apps/backend/`; `*.spec.ts` files are in its `integration-tests/http/`.
 
 ## How to read this file
 
@@ -25,7 +25,7 @@ Last updated: 22 Dec 2026 (Phase 4, Tasks 4.1–4.4). Paths without a folder are
 | GL-03 | Navigation: mega menu on desktop; slide-in drawer on mobile with categories, occasions, styles, Track order … (§14.1) | Must | P1 | 13 | todo | | |
 | GL-04 | Floating WhatsApp button. (§14.1) | Must | P1 | 13 | todo | | |
 | GL-05 | Footer: about, policies, contact, store address with map link, hours, social links, payment icons, GSTIN and … (§14.1) | Must | P1 | 13 | in progress (coming-soon site footer done; storefront in Phase 13) | `apps/coming-soon/src/render.ts` (footer), `content/site.json` | `apps/coming-soon/src/__tests__/build.test.ts` |
-| GL-06 | Small, non-blocking cookie and consent notice. (§14.1) | Must | P1 | 4 (API), 13 | todo | | |
+| GL-06 | Small, non-blocking cookie and consent notice. (§14.1) | Must | P1 | 4 (API), 13 | in progress (records the choice; banner in Phase 13) | `src/api/store/consent/`, `src/privacy/consent.ts` | `privacy.spec.ts`: "cookie choices" |
 | GL-07 | Everything works on screens from 320 px wide (small Android phones) up to 1920 px desktops. (§14.1) | Must | P1 | 13 | todo | | |
 | GL-08 | "Recently viewed" products strip. (§14.1) | Should | P1 | 13 | todo | | |
 | GL-09 | English / Hindi language switch for key pages. (§14.1) | Could | P2 | 16 | todo | | |
@@ -39,7 +39,7 @@ Last updated: 22 Dec 2026 (Phase 4, Tasks 4.1–4.4). Paths without a folder are
 | HM-08 | Shop by price chips (under ₹499 … ₹5,000+). (§14.2) | Should | P1 | 13 | todo | | |
 | HM-09 | Real customer reviews with photos, pulled automatically from verified reviews (switched on once reviews … (§14.2) | Should | P2 | 13, 16 | todo | | |
 | HM-10 | "Visit our store in Najafgarh": store photo, map, hours, call and WhatsApp buttons. (§14.2) | Should | P1 | 13 | todo | | |
-| HM-11 | WhatsApp / email sign-up for new arrivals, with an unticked consent checkbox. (§14.2) | Should | P1 | 4 (consent API), 13 | todo | | |
+| HM-11 | WhatsApp / email sign-up for new arrivals, with an unticked consent checkbox. (§14.2) | Should | P1 | 4 (consent API), 13 | in progress (consent API; form in Phase 13) | `PUT /store/customers/me/preferences` with source `signup_form` | `privacy.spec.ts`: "message preferences" |
 | HM-12 | YouTube channel block ("Join 29K+ viewers") with a subscribe link. (§14.2) | Could | P1 | 13 | todo | | |
 | PL-01 | Product grid: 2 columns on mobile, 4 on desktop. (§14.3) | Must | P1 | 3 (API), 13 | in progress (API done; grid in Phase 13) | cards in `src/catalogue/listing.ts` | `listing.spec.ts`: sorts and pages; "uses the same few queries" |
 | PL-02 | Filters from section 13. (§14.3) | Must | P1 | 3 (API), 13 | in progress (API done; UI in Phase 13) | `src/catalogue/listing.ts`, `src/api/store/catalog/*` | `listing.spec.ts`: "every filter finds the right pieces", "counts what each filter value would show" |
@@ -89,7 +89,7 @@ Last updated: 22 Dec 2026 (Phase 4, Tasks 4.1–4.4). Paths without a folder are
 | CO-06 | Payment through Razorpay: UPI (app buttons on mobile, QR code on desktop), cards, netbanking, wallets, and … (§14.7) | Must | P1 | 6, 13 (UI) | todo | | |
 | CO-07 | COD rules set from admin: maximum order value (for example ₹5,000), blocked pincodes, blocked numbers with … (§14.7) | Must | P1 | 5, 13 (UI) | todo | | |
 | CO-08 | Full price breakdown before paying: items, discount, shipping, COD fee, total. (§14.7) | Must | P1 | 5, 13 (UI) | todo | | |
-| CO-09 | Terms acceptance with policy links, and a separate, unticked marketing-consent checkbox. (§14.7) | Must | P1 | 4 (consent API), 13 (UI) | todo | | |
+| CO-09 | Terms acceptance with policy links, and a separate, unticked marketing-consent checkbox. (§14.7) | Must | P1 | 4 (consent API), 13 (UI) | in progress (marketing consent API; boxes and terms in Phase 13) | `src/api/store/carts/[id]/consent/` | `privacy.spec.ts`: "marketing box at checkout" |
 | CO-10 | Payment failure: order stays "Pending payment" with Retry and Change method. (§14.7) | Must | P1 | 6, 13 (UI) | todo | | |
 | CO-11 | Orders are confirmed only after Razorpay's signed webhook. (§14.7) | Must | P1 | 6, 13 (UI) | todo | | |
 | CO-12 | Checkout page loads in under 2 seconds on 4G. (§14.7) | Must | P1 | 13 (UI) | todo | | |
@@ -105,8 +105,8 @@ Last updated: 22 Dec 2026 (Phase 4, Tasks 4.1–4.4). Paths without a folder are
 | AC-01 | Login or sign-up with an OTP sent on WhatsApp (SMS fallback later, if needed). (§14.9) | Must | P1 | 4 | in progress (login by email works; WhatsApp login built, switched off until Phase 10; designed screens in Phase 13) | `src/auth/`, `src/api/store/auth/`, `src/messaging/`, storefront `src/lib/data/login.ts` | `login.spec.ts`, `messages.spec.ts` |
 | AC-02 | My orders: list, status, details, invoice download, track, reorder. (§14.9) | Must | P1 | 13 | todo | | |
 | AC-03 | Saved addresses, and return / exchange requests with status (wishlist added in P2). (§14.9) | Must | P1 | 13 | todo | | |
-| AC-04 | Profile and message preferences (opt out of WhatsApp, SMS or email marketing at any time). (§14.9) | Must | P1 | 4 | todo | | |
-| AC-05 | "Delete my account and data" request (privacy law requirement, section 20). (§14.9) | Must | P1 | 4 | todo | | |
+| AC-04 | Profile and message preferences (opt out of WhatsApp, SMS or email marketing at any time). (§14.9) | Must | P1 | 4 | in progress (API done; screen in Phase 13) | `src/api/store/customers/me/preferences/`, `src/modules/privacy/` | `privacy.spec.ts`: "message preferences" |
+| AC-05 | "Delete my account and data" request (privacy law requirement, section 20). (§14.9) | Must | P1 | 4 | in progress (API and deletion done; screen in Phase 13, invoices in Phase 8) | `src/privacy/`, `src/api/store/customers/me/delete-request/`, ADR 0017 | `privacy.spec.ts`: "T25: …" |
 | AC-06 | Google sign-in. (§14.9) | Could | P2 | 16 | todo | | |
 | AC-07 | Loyalty points and referral code. (§14.9) | Could | P2 | 16 | todo | | |
 | TR-01 | Public "Track order" page: order number + phone number shows a visual timeline. (§14.10) | Must | P1 | 4 (token), 13 (UI) | in progress (API done: status with order number + phone, details after a code; page in Phase 13, invoice in Phase 8) | `src/api/store/orders/`, `src/orders/`, `src/auth/order-access.ts` | `order-access.spec.ts` |
@@ -186,7 +186,7 @@ Last updated: 22 Dec 2026 (Phase 4, Tasks 4.1–4.4). Paths without a folder are
 | T22 | A packer opens settings, exports customers, or calls an admin API directly → Denied, and logged in the audit log | Launch gate | P1 | Task 11.1; again in 14 | todo | | |
 | T23 | (P2) Review submitted by a non-buyer → Not allowed; buyer reviews show "Verified buyer" | P2 gate | P2 | Task 16.1; again in — | todo | | |
 | T24 | Counter sale entered on the phone screen → Online stock drops at once; entry is in the audit log | Launch gate | P1 | Task 6.8 (API), 11.3 (screen); again in 14 | todo | | |
-| T25 | "Delete my data" request → Personal data erased; invoices kept as tax law requires; confirmation sent | Launch gate | P1 | Task 4.5; again in 8.3, 14 | todo | | |
+| T25 | "Delete my data" request → Personal data erased; invoices kept as tax law requires; confirmation sent | Launch gate | P1 | Task 4.5; again in 8.3, 14 | in progress (passes at API level; again with invoices in 8.3, and in 14) | `src/privacy/erase.ts` | `privacy.spec.ts`: "T25: …" (searches every table) |
 | T26 | Old product URL after renaming → Redirects (301) to the new URL | Launch gate | P1 | Task 3.2 (API); again in 13.4, 14 | in progress (passes in the API; the 301 itself in 13.4) | `src/modules/redirects`, `GET /store/redirects/resolve` | `jewellery.spec.ts`: T26 for products and categories; `admin-catalogue.spec.ts` |
 | T27 | GA4 purchase event for a test order → Fires once with the correct value and items | Launch gate | P1 | Task 13.4; again in 14 | todo | | |
 | T28 | Restore a production backup onto a fresh VPS, timed → Store works; data within 5 minutes of the failure point; time under 4 hours … | Launch gate | P1 | Task 2B.5; again in 14, monthly × 3, then quarterly | todo | | |
@@ -286,3 +286,6 @@ Decisions: `docs/decisions.md` Part 0 item 8 (email codes first, WhatsApp from P
 | Guest's pass for one order, 30 minutes, after buying or after a tracking code | 4.3 | `src/auth/order-access.ts`, `src/api/store/carts/[id]/order-access/` | `order-access.spec.ts`, `order-access.test.ts`; by hand in a browser | done + tested |
 | India Post's pincode list in our database, reproducible import, GST state code per state, no outside service (Task 4.4) | 4.4 | `src/pincodes/`, `src/modules/pincodes/`, `src/lib/gst-states.ts`, `docs/pincode-list.md`, ADR 0016 | `read-list.test.ts`, `gst-states.test.ts`, `addresses.spec.ts`: "the import" | done + tested (with sample and made-up lists; the real file is still to be loaded) |
 | An order keeps its own copy of the address (PRD §18) | 4.4 | Medusa's order address, landmark and state code included | `addresses.spec.ts`: "an order keeps its own copy" | done + tested |
+| Copy of the customer's data as a JSON file (right of access, PRD §20) | 4.5 | `src/privacy/export.ts`, `GET /store/customers/me/export` | `privacy.spec.ts`: "copy of my data" | done + tested (button: Phase 13) |
+| Consent history that can't be changed, and an audit log of deletions and copies (PRD §18, §20, rule 5) | 4.5 | `src/modules/privacy/` (triggers in the migration), ADR 0017 | `privacy.spec.ts`: "never changes a row" | done + tested |
+| Nightly clean-up with one list of keeping times (PRD §19) | 4.5 → 8.3 | `src/privacy/retention.ts`, `src/jobs/daily-retention.ts` | `privacy.spec.ts`: "daily clean-up" | in progress (message log works; server logs, return photos and bank details in Phases 7–8) |

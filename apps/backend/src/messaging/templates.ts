@@ -14,6 +14,27 @@ type Template<Params> = {
 }
 const template = <Params>(definition: Template<Params>): Template<Params> => definition
 
+/** A short notice without a code. WhatsApp's text is the one Meta approved under `whatsappName`. */
+const notice = <Params>(
+  whatsappName: string,
+  params: z.ZodType<Params>,
+  subject: string,
+  lines: (params: Params) => string[],
+  whatsappValues: (params: Params) => string[] = () => [],
+) =>
+  template({
+    params,
+    // The values come from us and are checked by `params`, so none can hold HTML
+    email: (values) => ({
+      subject,
+      text: lines(values).join("\n\n"),
+      html: lines(values)
+        .map((line) => `<p>${line}</p>`)
+        .join("\n"),
+    }),
+    whatsapp: (values) => ({ name: whatsappName, components: { body: whatsappValues(values) } }),
+  })
+
 /** `what` is part of the text, e.g. "login code". WhatsApp has one text for all codes, set by Meta. */
 const codeTemplate = (what: string) =>
   template({
@@ -51,7 +72,32 @@ export const TEMPLATES = {
   login_code: codeTemplate("login code"),
   /** Opens the details of one order for somebody who isn't logged in (TR-01) */
   order_code: codeTemplate("order code"),
+  /** Confirms "delete my account and data" (AC-05) */
+  deletion_code: codeTemplate("account deletion code"),
+  account_deleted: notice(
+    "sj_account_deleted",
+    z.object({}).strict(),
+    "Your Shiva Jewel account is deleted",
+    () => [
+      "Your Shiva Jewel account and your personal data are deleted, as you asked.",
+      "If you bought something from us, we keep the invoice for as long as tax law requires, and use it for nothing else.",
+      "You're welcome to shop with us again at any time.",
+    ],
+  ),
+  account_not_deleted: notice(
+    "sj_account_not_deleted",
+    z.object({ orders: z.string().regex(/^\d+(, \d+)*$/) }).strict(),
+    "Your Shiva Jewel account is not deleted yet",
+    ({ orders }) => [
+      `We couldn't delete your account, because an order is still open: ${orders}.`,
+      "We need your name and address until it is delivered, returned or cancelled. Nothing was deleted.",
+      "After that, please log in and ask for the deletion again.",
+    ],
+    ({ orders }) => [orders],
+  ),
 }
 
 export type TemplateName = keyof typeof TEMPLATES
+/** For content that comes back from the queue: check it with `params` before use. */
+export const templateOf = (name: TemplateName) => TEMPLATES[name] as unknown as Template<unknown>
 export type TemplateParams<Name extends TemplateName> = z.output<(typeof TEMPLATES)[Name]["params"]>

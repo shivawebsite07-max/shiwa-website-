@@ -122,7 +122,7 @@ Gate
 - [x] 4.2 Login with a code by email or phone, as a Medusa auth provider
 - [x] 4.3 Ownership guard and the route sweep test
 - [x] 4.4 Addresses and pincode lookup
-- [ ] 4.5 Consent records, preferences and account deletion
+- [x] 4.5 Consent records, preferences and account deletion
 
 Gate
 - [ ] OTP: hashed codes, 5-minute validity, 5 attempts, Indian numbers only

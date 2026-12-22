@@ -100,6 +100,22 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "receiver_hash": {
+          "name": "receiver_hash",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "idempotency_key": {
           "name": "idempotency_key",
           "type": "text",
@@ -280,6 +296,15 @@
       "name": "message_log",
       "schema": "public",
       "indexes": [
+        {
+          "keyName": "IDX_message_log_receiver_hash",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_message_log_receiver_hash\" ON \"message_log\" (\"receiver_hash\") WHERE deleted_at IS NULL"
+        },
         {
           "keyName": "IDX_message_log_idempotency_key_unique",
           "columnNames": [],

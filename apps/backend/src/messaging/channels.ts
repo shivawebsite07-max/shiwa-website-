@@ -4,7 +4,7 @@ import { SendError } from "../lib/send-error"
 import { smtpSendError } from "../lib/smtp-errors"
 import { whatsAppSender, type WhatsAppSender } from "../lib/whatsapp"
 import type { Channel } from "../modules/messages/service"
-import { TEMPLATES, type TemplateName } from "./templates"
+import { templateOf, type TemplateName } from "./templates"
 
 export type Outgoing = {
   to: string
@@ -21,7 +21,7 @@ export type Channels = Record<Channel, SendOn>
 
 export function emailChannel(sender: Pick<EmailSender, "send">, provider: string): SendOn {
   return async ({ to, template, params }) => {
-    const definition = TEMPLATES[template]
+    const definition = templateOf(template)
     const message = { to, ...definition.email(definition.params.parse(params)) }
     const result = await sender.send(message).catch((error: unknown) => {
       throw smtpSendError(error)
@@ -34,7 +34,7 @@ export function emailChannel(sender: Pick<EmailSender, "send">, provider: string
 export function whatsAppChannel(sender: WhatsAppSender | null): SendOn {
   return async ({ to, template, language, params, idempotencyKey }) => {
     if (!sender) throw new SendError("not_set_up")
-    const definition = TEMPLATES[template]
+    const definition = templateOf(template)
     const { name, components } = definition.whatsapp(definition.params.parse(params))
     return sender.sendTemplate(to, name, language, components, idempotencyKey)
   }
