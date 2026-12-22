@@ -12,6 +12,7 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 import { z } from "@medusajs/framework/zod"
 
 import { pendingMigrationScripts, readiness, redisPing } from "../../../lib/health"
+import { scrubText } from "../../../lib/scrub"
 
 const querySchema = z.object({}).strict()
 
@@ -40,7 +41,10 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
   })
 
   for (const [name, error] of Object.entries(errors)) {
-    logger.warn(`Readiness check "${name}" failed: ${(error as Error)?.message ?? "unknown error"}`)
+    // Driver errors can name hosts, users or addresses: scrub before logging (rule 10)
+    const message =
+      error instanceof Error ? scrubText(error.message).slice(0, 300) : "unknown error"
+    logger.warn(`Readiness check "${name}" failed: ${message}`)
   }
   res.setHeader("Cache-Control", "no-store")
   res.status(result.status === "ok" ? 200 : 503).json(result)

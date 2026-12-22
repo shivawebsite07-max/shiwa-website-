@@ -57,7 +57,8 @@ GL-05, CP-04 (content), AD-12 (owner alerts, part)
 - The quick-tunnel URL must be re-pasted into test dashboards each time; part 10 of
   `infra/cloudflare/README-2A.md` switches to a fixed `dev-api.<domain>` tunnel.
 - Gmail limits sending (about 500 a day) and shows a gmail.com sender; move to a domain sender before launch.
-- Alert rate limits live in process memory until the BullMQ queue exists (TODO in `telegram.ts`, Phase 5).
+- Alert rate limits live in process memory until the BullMQ queue exists (TODO in `telegram.ts`, Phase 5);
+  expired incidents are forgotten so memory stays small. The gate also caps webhook bodies at 1 MB.
 - Browser errors in Sentry have minified stack traces until source maps are uploaded (Phase 12).
 - Proof: `live-key-guard.test.ts`, `email.test.ts`, `email.int.test.ts`, `health.test.ts`,
   `integration-tests/http/health-and-hooks.spec.ts`, `scripts/tunnel-lib.test.mjs`, `sentry.test.ts`,

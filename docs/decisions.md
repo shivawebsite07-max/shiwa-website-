@@ -64,11 +64,24 @@ Things that need care while everything runs on your computer:
   Before launch, move to a sending address on the domain (SPF, DKIM, DMARC). Gmail sends about 500 emails a day.
 - **OTP:** the owner also mentioned email for OTP. Decision 24 (WhatsApp OTP only) stays until the owner
   decides otherwise; **to settle at the start of Phase 4** (see Part 4, Q15).
-- **Uptime monitor: UptimeRobot free plan** (50 monitors, 5-minute checks). The owner reads its terms once
-  for business use; Better Stack free is the fallback.
+- **Uptime monitor: UptimeRobot free plan** (5-minute checks). Terms checked by the owner on 22 Dec 2026:
+  section 3 allows "any use, including commercial and business use" (since 26 May 2026; Fair Use Policy applies;
+  one account per person). Better Stack free stays the fallback.
+- **Phase 2A gate (22 Dec 2026): the owner keeps the original Prompt Book milestone**, including the domain,
+  Resend email domain and `dev-api` tunnel. Phase 2A therefore stays open until the domain is connected; this
+  overrides "domain last" for the purpose of closing Phase 2A.
 - **Q6, Q7, Q11: dummy values for now.** `content/site.json` marks them `[DUMMY]`; the coming-soon site's live
-  build refuses to publish them.
+  build refuses to publish them. *(Answered on 22 Dec 2026: see Part 4.)*
 - **Policy drafts reached the lawyer**; publish them with the LAWYER/owner notes removed (the build does this).
+- **Policy wording approved by the owner (22 Dec 2026).** Claude drafted terms section 10 "Limitation of liability"
+  and answers to the 18 open policy points; the owner approved all of them and asked to go ahead without waiting for
+  the lawyer. Claude is not a lawyer; a lawyer's check is still recommended, above all for the five points left as
+  hidden `LAWYER:` notes in `content/policies/` (product disclosure and Legal Metrology list, the 30-day lowest price
+  rule, the contact-page declarations, National Consumer Helpline details, the Data Protection Board's complaint
+  channel). Changes made: section 10 written; courts at New Delhi plus consumer commissions and e-Daakhil; working days
+  defined (Mon–Sat, not public holidays); undelivered prepaid parcels refunded in full including shipping; privacy
+  notice available in English or any Eighth Schedule language; cross-border wording; GST invoices kept 72 months from
+  the annual return's due date (CA to confirm); data requests answered within 30 days; children's data deleted if found.
 
 ### 7 · Owner answers at the start of Phase 3 (21 Dec 2026)
 - **Q9 real 925 silver: "No"** (first "not sure yet", then confirmed by the owner). The import and admin refuse `real_metal = Y`. The fields for it
@@ -205,12 +218,12 @@ The draft answers were agreed on 21 Dec 2026. The blanks (Q6, Q7, Q10) still nee
 | Q3 | Does store credit expire? | No expiry | Phase 7 |
 | Q4 | How is shipping, the COD fee and gift wrap taxed (HSN/SAC and rate)? | Same rate as the jewellery (3%) until the CA says otherwise | Phase 5 (CA) |
 | Q5 | Invoice number format | `SJ/26-27/000001` (16 characters max) | Phase 8 (CA) |
-| Q6 | GSTIN, legal business name and entity type | ________ (dummy for now, owner 21 Dec 2026) | Phase 2A (policy pages, payment KYC) |
-| Q7 | Grievance officer: name, email, phone | ________ (dummy for now) | Phase 2A (policy pages) |
+| Q6 | GSTIN, legal business name and entity type | GSTIN 07AHFPM2872A1ZM (check digit verified; PAN type P = individual), name "Shiva Jewel's", Proprietorship; address 324, Ground Floor, Nawada Bazar, Najafgarh, New Delhi 110043 (owner, 22 Dec 2026). Owner confirmed the GST certificate's "Legal Name" is the same | Phase 2A (policy pages, payment KYC) |
+| Q7 | Grievance officer: name, email, phone | Shubham, Manager, +91 79821 23506, email shivawebsite07@gmail.com (owner, 22 Dec 2026) | Phase 2A (policy pages) |
 | Q8 | How long to keep abandoned guest carts and their phone numbers | 90 days, then anonymise | Phase 8 |
 | Q9 | Are any current pieces real 925 silver? (decision 23) | No (confirmed by the owner): real metal stays refused | Answered |
 | Q10 | Which staff need admin logins at launch, and with which role (owner / staff)? | Owner (me) as owner; backup person as staff: ________ | Phase 11 |
-| Q11 | Support hours (shown on policy pages, contact page and messages) | ________ (dummy for now) | Phase 2A (policy pages) |
+| Q11 | Support hours (shown on policy pages, contact page and messages) | 11:00 am – 7:00 pm, every day, support and shop (owner, 22 Dec 2026). Support email shivawebsite07@gmail.com | Phase 2A (policy pages) |
 | Q12 | Date for the independent security review (conflict C2) | ________ | Book during Phase 12; review in Phase 14 |
 | Q13 | CA confirms GSTIN, HSN 7117 at 3%, and the tax on shipping / COD fee / gift wrap (Q4) | ________ | Phase 5 (tax code), final before Phase 8 |
 | Q14 | Partner signature on this file | ________ | Before launch (Phase 15) |

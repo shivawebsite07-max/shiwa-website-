@@ -1,7 +1,7 @@
 ---
 title: Terms and conditions
 slug: /policies/terms
-status: DRAFT for lawyer review
+status: Owner-approved draft (22 Dec 2026); lawyer review recommended
 last_updated: "{LAST_UPDATED}"
 ---
 
@@ -29,13 +29,13 @@ We sell our own products. We are not a marketplace for other sellers.
 - We photograph and film every product in true colours, but screens differ, and handmade pieces can vary slightly in shade, stone placement and weight. Weight is given to within **[±0.5 g]**.
 - Plating can wear with time and contact with water, perfume and sweat. Please follow the care guide that comes with each piece.
 
-**LAWYER:** confirm the disclosure wording under the Consumer Protection Act 2019 and the Legal Metrology declarations.
+**LAWYER:** owner approved this wording on 22 Dec 2026 (Claude's draft); a lawyer's check is still recommended: the disclosure wording under the Consumer Protection Act 2019 and the full list of Legal Metrology declarations.
 
 ## 3. Prices
 
 - All prices are in Indian rupees and **include GST**.
 - The **MRP** shown is the maximum retail price including all taxes.
-- When a product is on discount, we show the discounted price, the MRP, the percentage off, and **the lowest price at which we sold the product in the previous 30 days**. **LAWYER:** confirm against the E-Commerce Amendment Rules 2026 (applies from 1 January 2027).
+- When a product is on discount, we show the discounted price, the MRP, the percentage off, and **the lowest price at which we sold the product in the previous 30 days**. **LAWYER:** owner approved this wording on 22 Dec 2026 (Claude's draft); a lawyer's check is still recommended: the E-Commerce Amendment Rules 2026 (from 1 January 2027).
 - Shipping, the COD fee, gift wrap and any other charge are shown at checkout **before** you pay. Nothing is added after you confirm.
 - If a price on the site is clearly wrong because of a technical or typing error, we may cancel the order and refund you in full, and we'll tell you before dispatch.
 
@@ -73,11 +73,23 @@ Please don't misuse the site: no automated scraping or bot orders, no attempts t
 
 ## 10. Limitation of liability
 
-**LAWYER:** draft a limitation of liability clause consistent with the Consumer Protection Act 2019. It must not exclude liability that the law doesn't allow us to exclude.
+**10.1** Nothing in these terms takes away or limits your rights under the Consumer Protection Act 2019, the Consumer Protection (E-Commerce) Rules 2020 or any other law. In particular, we remain responsible for products that are defective, damaged in transit, not as described, or not delivered, and you remain entitled to a replacement, repair or refund as described in our policies and as the law provides.
+
+**10.2** Nothing in these terms limits our liability for death or personal injury caused by our negligence, for fraud, or for anything else that the law does not allow us to limit.
+
+**10.3** Subject to 10.1 and 10.2, our total liability to you for any order is limited to the amount you paid for that order, including shipping and any cash-on-delivery fee.
+
+**10.4** Subject to 10.1 and 10.2, we are not liable for indirect or consequential losses that were not reasonably foreseeable when you placed your order, such as loss of income or a missed event.
+
+**10.5** We are not responsible for delays or failures caused by events beyond our reasonable control, such as natural disasters, floods, epidemics, strikes, government orders or a breakdown of courier networks. If this happens, we will tell you as soon as we can and, if you wish, cancel the order and refund you in full.
+
+**10.6** Our products are imitation (fashion) jewellery. The plating and finish can wear with normal use, contact with water, perfume or chemicals, or if the care instructions are not followed. This normal wear is not a defect. A product that is defective on arrival, or that does not match its description, is always covered by our [Returns policy](/policies/returns).
+
+**LAWYER:** owner approved this wording on 22 Dec 2026 (Claude's draft); a lawyer's check is still recommended: the whole of section 10.
 
 ## 11. Governing law and disputes
 
-These terms are governed by the laws of India. **LAWYER:** confirm jurisdiction (courts at New Delhi) and the reference to consumer commissions, which customers may approach under the Consumer Protection Act 2019.
+These terms are governed by the laws of India. Subject to your rights as a consumer, the courts at New Delhi have jurisdiction over disputes about these terms. Nothing here stops you from filing a complaint before a consumer commission, including the one where you live or work, as the Consumer Protection Act 2019 allows. You can also file it online at **edaakhil.nic.in**.
 
 ## 12. Complaints
 

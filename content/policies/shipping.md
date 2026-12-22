@@ -1,7 +1,7 @@
 ---
 title: Shipping & delivery policy
 slug: /policies/shipping
-status: DRAFT for lawyer review
+status: Owner-approved draft (22 Dec 2026); lawyer review recommended
 last_updated: "{LAST_UPDATED}"
 ---
 
@@ -37,7 +37,7 @@ We don't take international orders on the website yet. If you live outside India
 - Same-day delivery is offered only for eligible Delhi NCR pincodes and only when every item in the order is ready stock. Checkout shows whether your pincode qualifies.
 - Every charge is shown at checkout before you pay. Nothing is added afterwards.
 
-**LAWYER:** confirm "working day" wording and whether Sundays and public holidays need to be stated.
+**Working days** are Monday to Saturday, excluding public holidays.
 
 ## Tracking your order
 
@@ -55,7 +55,7 @@ If the courier can't deliver your parcel, we'll message you on WhatsApp with opt
 
 The courier usually makes up to **[3]** attempts. If the parcel still can't be delivered, it comes back to us.
 
-- **Prepaid orders returned to us undelivered:** we'll contact you and refund the order amount to your original payment method after the parcel reaches us. **LAWYER:** confirm whether forward and return shipping charges may be deducted. This draft refunds in full.
+- **Prepaid orders returned to us undelivered:** we'll contact you and refund the **full** order amount, including any shipping charge, to your original payment method after the parcel reaches us.
 - **Cash-on-delivery orders refused at the door:** see our [Cash on delivery policy](/policies/cod).
 
 ## Packaging and receiving your parcel

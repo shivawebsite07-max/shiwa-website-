@@ -1,7 +1,7 @@
 ---
 title: Contact us
 slug: /contact
-status: DRAFT for lawyer review
+status: Owner-approved draft (22 Dec 2026); lawyer review recommended
 last_updated: "{LAST_UPDATED}"
 ---
 
@@ -45,7 +45,7 @@ As required under the Consumer Protection (E-Commerce) Rules 2020 and the Legal 
 
 The **manufacturer, packer or importer** name and address, the **country of origin**, the net quantity and the MRP for each product are shown in the specification table on that product's page.
 
-**LAWYER:** confirm that this table and the product-page declarations meet Legal Metrology requirements for e-commerce listings, including the country-of-origin filter for imported products.
+**LAWYER:** owner approved this wording on 22 Dec 2026 (Claude's draft); a lawyer's check is still recommended: this table and the product-page declarations against the Legal Metrology rules for e-commerce listings, including the country-of-origin filter for imported products (planned in Phase 3).
 
 ## Order help
 

@@ -13,6 +13,18 @@ Phase 3 milestone:
 
 **Phase 2A** still needs owner set-up on websites (`infra/cloudflare/README-2A.md`).
 
+**Phase 2A gate run on 22 Dec 2026: GATE FAILED** against the Prompt Book milestone. The owner chose to **keep the
+original gate** (not the adapted one), so Phase 2A stays open until every item below passes:
+1. Domain on Cloudflare (nameservers), DNS for apex, www and `dev-api`, SSL settings ready (guide part 10).
+2. Coming-soon site live on the real domain: real Q6/Q7/Q11 details and the lawyer's terms §10, `SITE_MODE`
+   removed, URLs sent to Razorpay, Cashfree and Meta.
+3. Email domain verified at Resend with SPF, DKIM, DMARC (`p=none` a week, then quarantine); staff mailboxes.
+   (Gmail SMTP stays the local stand-in until then.)
+4. R2: scoped tokens for media, private and backups in Bitwarden; a local upload to the dev bucket proven.
+5. Fixed tunnel `dev-api.<domain>` reaching `/hooks/*` only, started and stopped with one command.
+6. On the owner's computer: a Sentry test error received, `pnpm alert:test` delivered on Telegram.
+Gate evidence and debt list: the gate report in the conversation of 22 Dec 2026 (summarised in "Done" below).
+
 Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026):
 - [~] ~~Domain on Cloudflare~~ → moved to the last step before launch (guide part 10)
 - [~] Coming-soon site with policy pages on Cloudflare Pages: built and tested; goes live once Q6, Q7 and Q11
@@ -83,6 +95,17 @@ Left for later phases, on purpose:
 - Phase 13: storefront uses these routes, answers old addresses with the 301, and listens to `catalogue.revalidate`.
 - Phase 2B: set `CATALOGUE_IMPORT_DIR` and `TRUSTED_IP_HEADER` on the server.
 - Phase 11: only the owner role may import, export and change prices.
+
+### Phase 2A · Task closer and self-review (22 Dec 2026)
+Fixes from the strict review (each with tests or a hand check):
+- `/health/ready` failure logs now go through the scrubber (driver errors can name hosts, users or addresses).
+- Scrubber also removes user:password inside URLs, Telegram bot tokens and IPv4 addresses (62 tests, 100%).
+- Owner-facing times (test alert, test email) shown in IST, "23 Dec 2026, 14:05 IST" (`src/lib/time.ts`, rule 12).
+- Alert rate limiter forgets expired incidents (memory can't grow with order-number keys).
+- Webhook gate refuses bodies over 1 MB (413), checked by hand; gate probe still passes.
+- Tunnel output lists Cashfree too, matching the guide.
+Checks: `pnpm check` 8/8; unit backend 194, shared 62, coming-soon 72; integration Vitest 3 + Jest 7; E2E 6/6;
+scripts 21; format, pins, trace, audit OK; gitleaks: no leaks in the Phase 2A commits.
 
 ### Phase 2A · Tasks 2A.1–2A.5 (21 Dec 2026)
 Commits `604c985` (live-key guard, coming-soon site), `6f6fa80` (Gmail SMTP, tunnel gate, readiness),
@@ -284,6 +307,32 @@ then move to `p=quarantine` (`infra/email/README.md`).
 - Open questions are asked **only when the phase that needs them starts**.
 
 ## Next
+Policy pages (22 Dec 2026): Claude drafted terms §10 "Limitation of liability" and answers to the 18 open policy points;
+the owner approved them all. Applied to `content/policies/` (terms, cancellation, COD, contact, grievance, returns,
+shipping, privacy; details in `docs/decisions.md` Part 0). Five points stay as hidden `LAWYER:` notes for a lawyer's
+check. The coming-soon build has no empty sections now; its test checks section 10 is on the terms page (72 pass).
+The live build now waits only for the domain.
+
+Shop details filled in `content/site.json` (22 Dec 2026, owner's answers to Q6, Q7, Q11): legal name, Proprietorship,
+GSTIN (check digit verified), full address, phone and WhatsApp, hours, map, Instagram and YouTube (tracking parts of the
+shared links removed), consumer-care contact and grievance officer. Then support and grievance email (shivawebsite07@gmail.com),
+open every day, and the GST legal name confirmed. Only `siteUrl` is still `[DUMMY]` (the domain is not chosen or bought
+yet); the live build stops naming just that field. Coming-soon tests updated to the real details (72 pass). Terms §10
+and the 18 open policy points: Claude's drafts approved by the owner (see below).
+
+Dev-tool security updates (22 Dec 2026, after Dependabot alerts were turned on and listed 43 alerts; none in code the
+running shop uses): pnpm overrides in the root `package.json` move cross-spawn 7.0.6→7.1.1 (1 critical, 2 high, Windows
+only, via ESLint), js-yaml 3.15.1/4.3.1→3.15.2/4.3.2 (2 high), semver, ajv, terser, protobufjs, postcss-selector-parser
+and brace-expansion to their patched versions; storefront `qs` 6.15.3→6.16.1. Only those packages changed in the
+lockfile (checked); Medusa, Next.js and Sentry unchanged. Not done: minimatch 10.x (2 moderate) needs a major jump to 11,
+left until its users move. The 22 `tar` alerts stay accepted in `audit-allowlist.json` (build tooling only).
+`pnpm check`, unit tests (72/62/194), scripts 21, audit, pins and format pass locally; integration tests and builds
+run in CI (Docker was not running in the session).
+
+Dependabot pull request #6 (Node 22.24 in `docker/dev` only, which would fail `pnpm pins:check`) closed unmerged on 22 Dec 2026 at the owner's request. Node moves to a newer 22.x later in one change across `.nvmrc`, CI and every Dockerfile.
+
+Full phase-by-phase checklist (done, paused, left, and the information needed from the owner): `docs/build-checklist.md`.
+
 1. Owner: follow `infra/cloudflare/README-2A.md` parts 1–7 (and part 8 for the Pages site).
 2. Owner: run `pnpm tunnel:up` and `pnpm alert:test` once on your computer (they can't run from the build sandbox).
 3. Owner: try the import and the admin pages (`pnpm dev:up`, then admin → Import catalogue).
@@ -309,12 +358,12 @@ None of them blocks Phase 1.
 | Action | When | Status |
 |---|---|---|
 | Install Git, Node 22, pnpm, Docker (≥ 6 GB memory), GitHub CLI and Claude Code on your computer (Prompt Book Task 1.0) | Before Task 1.3 runs locally | Not confirmed |
-| Branch protection on `main`, Dependabot alerts, `e2e` label: `docs/github-setup.md` | Owner chose "not now" (21 Dec 2026); before Phase 2B (first deploy) at the latest | Deferred by owner |
+| Branch protection on `main`, Dependabot alerts, `e2e` label: `docs/github-setup.md` | Owner chose "not now" (21 Dec 2026); before Phase 2B (first deploy) at the latest | Done 22 Dec 2026: ruleset `main` (active, default branch, no bypass): no deletion, no force push, pull request with 0 approvals, the 3 CI checks required and branch up to date. Dependabot security updates on (so alerts on). Actions settings (workflow permissions, fork approval) set by the owner; Claude can't read them from the session to confirm |
 | Approve the accepted `tar` audit exception (build tooling only, `audit-allowlist.json`) | Before 21 Mar 2027 review date | Open |
 | Lawyer: wording next to the prior price ("lowest price in the 30 days before the sale") | Before launch | Open |
 | Confirm the policy drafts reached the lawyer | Start of Phase 2A | Done (21 Dec 2026) |
-| Lawyer: text for terms §10 "Limitation of liability" | Before the coming-soon site goes live | Open |
-| Phase 2A set-up on websites: Cloudflare, R2, Turnstile, Pages, Sentry, Telegram bot, UptimeRobot (`infra/cloudflare/README-2A.md`) | Now (Phase 2A) | In progress: Bitwarden + 2FA, Cloudflare + 2FA, R2 done (22 Dec 2026). Backups bucket: lifecycle delete after **36** days, bucket lock **9** days (lock shorter than delete, OK). Dev bucket key saved in Bitwarden. Telegram bot created, token rotated (the first one was shown in a chat), chat id found, both in Bitwarden. Next: Pages (after this branch merges to `main`), Turnstile, Sentry, UptimeRobot |
+| Lawyer: text for terms §10 "Limitation of liability" | Before the coming-soon site goes live | Owner approved Claude's draft (22 Dec 2026); lawyer's check of 5 points recommended before launch |
+| Phase 2A set-up on websites: Cloudflare, R2, Turnstile, Pages, Sentry, Telegram bot, UptimeRobot (`infra/cloudflare/README-2A.md`) | Now (Phase 2A) | In progress: Bitwarden + 2FA, Cloudflare + 2FA, R2 done (22 Dec 2026). Backups bucket: lifecycle delete after **36** days, bucket lock **9** days (lock shorter than delete, OK). Dev bucket key saved in Bitwarden. Telegram bot created, token rotated (the first one was shown in a chat), chat id found, both in Bitwarden. Sentry: org `shiva-website`, projects `shiva-backend` (Express) and `shiwa-website` (Next.js storefront), 2FA, data scrubber and no IP storage, both DSNs in Bitwarden. Pages: project `shivajewel`, **https://shivajewel.pages.dev** live as a preview (`SITE_MODE=preview` until Q6/Q7/Q11 are real). Turnstile widget for `shivajewel.pages.dev` + `localhost`, keys in Bitwarden. UptimeRobot terms read: business use allowed (section 3, since 26 May 2026). Gmail app password **on hold** until the owner can pass Google's verification (22 Dec 2026). UptimeRobot: account (Google sign-in), free plan shows 50 monitors, monitor `Coming-soon site` on https://shivajewel.pages.dev/ every 5 min, email alerts: **Up**. Left: Gmail app password (on hold), Pages build watch paths (not confirmed), `pnpm alert:test` and `pnpm tunnel:up` on the owner's computer |
 | Gmail app password for the shop's email (`infra/email/README.md`) | Now (Phase 2A) | Open |
 | CA confirmation of GSTIN, HSN 7117 at 3% (Q13), and the GST rounding rule in ADR 0003 (line level, to the paisa, halves up) | Before Phase 5 (final before Phase 8) | Deferred by owner |
 | Domain on Cloudflare (decision 4, only a nameserver change; guide part 10) | Last step before launch | Deferred by owner |

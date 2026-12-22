@@ -43,7 +43,7 @@ describe("chooseMode", () => {
   })
 })
 
-describe("preview build of the repository's real content (dummy details)", () => {
+describe("preview build of the repository's real content (some details still dummy)", () => {
   let out: string
   let result: ReturnType<typeof buildSite>
   beforeAll(() => {
@@ -71,7 +71,7 @@ describe("preview build of the repository's real content (dummy details)", () =>
       const html = read(out, page)
       for (const path of ["/", ...PAGE_ORDER]) expect(html).toContain(`href="${path}"`)
       expect(html).toMatch(
-        /<footer[\s\S]*Shiva Jewel \(legal name[\s\S]*324 Nawada Bazar[\s\S]*GSTIN: /,
+        /<footer[\s\S]*Shiva Jewel&#39;s<\/strong> \(trading as Shiva Jewel\)[\s\S]*324, Ground Floor, Nawada Bazar, Najafgarh, New Delhi 110043[\s\S]*GSTIN: 07AHFPM2872A1ZM/,
       )
       expect(html).toContain('<meta name="robots" content="noindex">')
       expect(html).toContain("Preview: details highlighted")
@@ -119,10 +119,13 @@ describe("preview build of the repository's real content (dummy details)", () =>
     expect(read(out, "_headers")).toContain("X-Robots-Tag: noindex")
   })
 
-  it("reports the empty limitation-of-liability section so it is not forgotten", () => {
-    expect(result.warnings).toEqual([
-      '/policies/terms: section "10. Limitation of liability" has no text yet (left out).',
-    ])
+  it("has no empty sections, and the terms show section 10 (limitation of liability)", () => {
+    expect(result.warnings).toEqual([])
+    const terms = read(out, "policies/terms.html")
+    expect(terms).toMatch(
+      /10\. Limitation of liability<\/h2>[\s\S]*10\.1<\/strong> Nothing in these terms/,
+    )
+    expect(terms).toContain("courts at New Delhi")
   })
 })
 
@@ -130,9 +133,7 @@ describe("live build", () => {
   it("stops while any [DUMMY] value is left, and names the fields", () => {
     expect(() =>
       buildSite({ contentDir: REPO_CONTENT, outDir: join(work, "live-fail"), mode: "live" }),
-    ).toThrow(
-      /Live build stopped: content\/site.json still has \[DUMMY\] values in: siteUrl, legalName/,
-    )
+    ).toThrow(/Live build stopped: content\/site.json still has \[DUMMY\] values in: siteUrl\./)
     expect(existsSync(join(work, "live-fail"))).toBe(false)
   })
 

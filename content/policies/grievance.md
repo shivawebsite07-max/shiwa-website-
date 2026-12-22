@@ -1,7 +1,7 @@
 ---
 title: Grievance redressal
 slug: /grievance
-status: DRAFT for lawyer review
+status: Owner-approved draft (22 Dec 2026); lawyer review recommended
 last_updated: "{LAST_UPDATED}"
 ---
 
@@ -38,5 +38,5 @@ We keep a record of every complaint and how it was resolved.
 
 ## If you're not satisfied
 
-- **Consumer complaints:** you can contact the **National Consumer Helpline**: toll-free **1915**, or online at **consumerhelpline.gov.in**. You may also approach the consumer commission with jurisdiction under the Consumer Protection Act 2019. **LAWYER:** confirm current helpline details and our National Consumer Helpline registration (E-Commerce Amendment Rules 2026).
-- **Personal data complaints:** after using our grievance process, you can complain to the **Data Protection Board of India**. **LAWYER:** add the Board's current complaint channel.
+- **Consumer complaints:** you can contact the **National Consumer Helpline**: toll-free **1915**, or online at **consumerhelpline.gov.in**. You may also file a complaint before a consumer commission under the Consumer Protection Act 2019, including online at **edaakhil.nic.in**. **LAWYER:** owner approved this wording on 22 Dec 2026 (Claude's draft); a lawyer's check is still recommended: the current helpline details (joining the helpline's convergence programme is voluntary).
+- **Personal data complaints:** after using our grievance process, you can complain to the **Data Protection Board of India** through the complaint channel on its official website. **LAWYER:** owner approved this wording on 22 Dec 2026 (Claude's draft); a lawyer's check is still recommended: the Board's exact complaint channel.
