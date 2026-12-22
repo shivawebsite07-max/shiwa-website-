@@ -3,7 +3,7 @@
 Every requirement ID in PRD sections 14 and 17 (GL-01 … AD-23, 137 IDs) and every test T01–T42 from PRD section 22.
 The PRD is the source of truth; the text copies are in `docs/prd/`. Update this file at the end of every task.
 
-Last updated: 22 Dec 2026 (Phase 4, Tasks 4.1–4.2). Paths without a folder are under `apps/backend/`; `*.spec.ts` files are in its `integration-tests/http/`.
+Last updated: 22 Dec 2026 (Phase 4, Tasks 4.1–4.3). Paths without a folder are under `apps/backend/`; `*.spec.ts` files are in its `integration-tests/http/`.
 
 ## How to read this file
 
@@ -109,7 +109,7 @@ Last updated: 22 Dec 2026 (Phase 4, Tasks 4.1–4.2). Paths without a folder are
 | AC-05 | "Delete my account and data" request (privacy law requirement, section 20). (§14.9) | Must | P1 | 4 | todo | | |
 | AC-06 | Google sign-in. (§14.9) | Could | P2 | 16 | todo | | |
 | AC-07 | Loyalty points and referral code. (§14.9) | Could | P2 | 16 | todo | | |
-| TR-01 | Public "Track order" page: order number + phone number shows a visual timeline. (§14.10) | Must | P1 | 4 (token), 13 (UI) | todo | | |
+| TR-01 | Public "Track order" page: order number + phone number shows a visual timeline. (§14.10) | Must | P1 | 4 (token), 13 (UI) | in progress (API done: status with order number + phone, details after a code; page in Phase 13, invoice in Phase 8) | `src/api/store/orders/`, `src/orders/`, `src/auth/order-access.ts` | `order-access.spec.ts` |
 | TR-02 | Live courier events from Shiprocket: courier name, tracking (AWB) number, each scan, expected delivery date. (§14.10) | Must | P1 | 9, 13 (UI) | todo | | |
 | TR-03 | Failed-delivery (NDR) handling: customer gets a WhatsApp message with options to reattempt tomorrow, change … (§14.10) | Must | P1 | 9, 13 (UI) | todo | | |
 | RX-01 | Request from My account or the Track page within the policy window (7 days from delivery). (§14.11) | Must | P1 | 7 | todo | | |
@@ -195,7 +195,7 @@ Last updated: 22 Dec 2026 (Phase 4, Tasks 4.1–4.2). Paths without a folder are
 | T31 | Server stopped after payment, before the order is created → After restart, the webhook retry or the 15-minute check creates the order; … | Launch gate | P1 | Task 6.5, 6.7; again in 14 (chaos) | todo | | |
 | T32 | Payment arrives after the reservation expired and the piece sold → Automatic full refund and an apology message; no second order | Launch gate | P1 | Task 6.6; again in 14 | todo | | |
 | T33 | Browser sends a lowered price or total → Ignored; the Razorpay order has the correct amount; attempt logged | Launch gate | P1 | Task 5.6, 6.5; again in 14 | todo | | |
-| T34 | Customer A changes the ID in the URL to open customer B's order, invoice or … → "Not found"; attempt logged | Launch gate | P1 | Task 4.3; again in 12.1, 14 | todo | | |
+| T34 | Customer A changes the ID in the URL to open customer B's order, invoice or … → "Not found"; attempt logged | Launch gate | P1 | Task 4.3; again in 12.1, 14 | in progress (passes at API level for orders, carts, payments and addresses; invoices and reviews when they exist) | `src/api/_guards/` | `ownership.spec.ts`: \"T34: …\" |
 | T35 | A single-use coupon used from two tabs at once → Exactly one succeeds | Launch gate | P1 | Task 5.5; again in 14 | todo | | |
 | T36 | Refund double-clicked, retried after a timeout, and an over-refund attempted → Exactly one refund; the over-refund is rejected by the database | Launch gate | P1 | Task 7.2; again in 14 (chaos) | todo | | |
 | T37 | OTP requested 50 times from one IP for different numbers → Blocked; Turnstile challenge; alert sent | Launch gate | P1 | Task 4.2; again in 14 | in progress (passes at API level; again later) | `src/auth/codes.ts`, `src/lib/turnstile.ts` | `login.spec.ts`: \"T37: …\" (2) |
@@ -282,3 +282,5 @@ Decisions: `docs/decisions.md` Part 0 item 8 (email codes first, WhatsApp from P
 | Sessions of 30 days, log out on one or all devices at once; Medusa's `/auth` closed for customers | 4.2 | `src/auth/session.ts`, `medusa-config.ts` | `login.spec.ts`: "staying logged in", "Medusa's own ways in" | done + tested ("all devices" button: Phase 13) |
 | Second way to log in after a code; guest cart comes along | 4.2 | `src/auth/account.ts`, `src/auth/cart.ts` | `login.spec.ts`: "a second way to log in", "the cart" | done + tested (screen: Phase 13) |
 | Shop settings with a record of every change; admin page "Login codes" with today's count (rule 13) | 4.2 | `src/settings/`, `src/modules/shop-settings/`, `src/admin/routes/login-codes/` | `login.spec.ts`: "the owner's page" | done + tested |
+| Ownership guard on every `/store` route: closed unless listed, same 404 for "not yours" and "unknown", attempts logged, owner alert at 20 an hour (PRD §12, rule 7) | 4.3 | `src/api/_guards/`, `src/lib/security-log.ts`, ADR 0015 | `ownership.spec.ts` (sweep over Medusa's real route list) | done + tested |
+| Guest's pass for one order, 30 minutes, after buying or after a tracking code | 4.3 | `src/auth/order-access.ts`, `src/api/store/carts/[id]/order-access/` | `order-access.spec.ts`, `order-access.test.ts`; by hand in a browser | done + tested |

@@ -1,5 +1,5 @@
 import { sdk } from "@lib/config"
-import { getCartId } from "@lib/data/cookies"
+import { getAuthHeaders, getCartId } from "@lib/data/cookies"
 import { getRegion } from "@lib/data/regions"
 import { HttpTypes } from "@medusajs/types"
 import { activateCart, MAX_LINE_ITEM_QUANTITY } from "@lib/util/server-cart"
@@ -40,8 +40,10 @@ const addLineItem = async (
   variantId: string,
   quantity: number,
 ) => {
-  const id = cartId ?? (await sdk.store.cart.create({ region_id: regionId })).cart.id
-  await sdk.store.cart.createLineItem(id, { variant_id: variantId, quantity })
+  // A logged-in customer's cart opens only with their login
+  const headers = { ...(await getAuthHeaders()) }
+  const id = cartId ?? (await sdk.store.cart.create({ region_id: regionId }, {}, headers)).cart.id
+  await sdk.store.cart.createLineItem(id, { variant_id: variantId, quantity }, {}, headers)
   return id
 }
 

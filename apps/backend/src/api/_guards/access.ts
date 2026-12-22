@@ -1,0 +1,193 @@
+/**
+ * Who may use which /store route (Task 4.3; PRD §12 Ownership, T34; docs/adr/0015).
+ *
+ * A route that is missing here answers 404 to everybody, and the sweep test (ownership.spec.ts) fails until it is
+ * added. `open` is the only way to skip the ownership check: it needs a reason, and a person must review it.
+ */
+
+/** What an id can point to. Each kind has its check in ownership.ts. */
+export type Kind =
+  | "cart"
+  | "cart_item"
+  | "cart_address"
+  | "payment_collection"
+  | "payment_session"
+  | "order"
+  | "address"
+
+export type OwnedId = {
+  from: "params" | "query" | "body"
+  name: string
+  kind: Kind
+  /** May be left out. Any other id that is missing answers 404. */
+  optional?: true
+}
+
+export type Access =
+  /** For everybody; shows nothing that belongs to one person */
+  | { open: string }
+  /** For logged-in customers. The route itself uses only the id of the login, and `owns` checks the other ids. */
+  | { login: true; owns?: OwnedId[] }
+  /** Every id named here must belong to whoever asks */
+  | { owns: OwnedId[] }
+  /** For nobody: Medusa has the route, the shop doesn't use it */
+  | { closed: string }
+
+const id = (kind: Kind, from: OwnedId["from"] = "params", name = "id"): OwnedId => ({
+  from,
+  name,
+  kind,
+})
+const cart = id("cart")
+const cartInBody = id("cart", "body", "cart_id")
+const cartAddresses: OwnedId[] = ["shipping_address", "billing_address"].map((name) => ({
+  from: "body",
+  name,
+  kind: "cart_address",
+  optional: true,
+}))
+
+const CATALOGUE = { open: "The catalogue is the same for every visitor" }
+const SHOP = { open: "Facts about the shop, the same for every visitor" }
+const CODES = { open: "Logging in; protected by the code itself (ADR 0014)" }
+const TRACKING = { open: "Needs the order number and its phone number; details only after a code" }
+const NO_TRANSFER = {
+  closed:
+    "Order transfer isn't in the PRD, and Medusa shows the whole order to whoever asks for it",
+}
+
+export const STORE_ACCESS: Record<string, Access> = {
+  "GET /store/products": CATALOGUE,
+  "GET /store/products/:id": CATALOGUE,
+  "GET /store/product-variants": CATALOGUE,
+  "GET /store/product-variants/:id": CATALOGUE,
+  "GET /store/product-categories": CATALOGUE,
+  "GET /store/product-categories/:id": CATALOGUE,
+  "GET /store/product-options": CATALOGUE,
+  "GET /store/product-options/:id": CATALOGUE,
+  "GET /store/product-tags": CATALOGUE,
+  "GET /store/product-tags/:id": CATALOGUE,
+  "GET /store/product-types": CATALOGUE,
+  "GET /store/product-types/:id": CATALOGUE,
+  "GET /store/collections": CATALOGUE,
+  "GET /store/collections/:id": CATALOGUE,
+  "GET /store/catalog/products": CATALOGUE,
+  "GET /store/catalog/products/:handle": CATALOGUE,
+  "GET /store/catalog/categories": CATALOGUE,
+  "GET /store/catalog/collections": CATALOGUE,
+  "GET /store/search": CATALOGUE,
+  "POST /store/search": CATALOGUE,
+  "GET /store/search/suggest": CATALOGUE,
+  "GET /store/search/popular": CATALOGUE,
+  "POST /store/search/clicks": CATALOGUE,
+
+  "GET /store/currencies": SHOP,
+  "GET /store/currencies/:code": SHOP,
+  "GET /store/locales": SHOP,
+  "GET /store/regions": SHOP,
+  "GET /store/regions/:id": SHOP,
+  "GET /store/payment-providers": SHOP,
+  "GET /store/return-reasons": SHOP,
+  "GET /store/return-reasons/:id": SHOP,
+  "GET /store/redirects/resolve": SHOP,
+
+  "GET /store/auth/methods": CODES,
+  "POST /store/auth/otp/request": CODES,
+  "POST /store/auth/otp/verify": CODES,
+  "POST /store/auth/logout": { login: true },
+
+  "POST /store/customers": { closed: "Accounts are made by logging in with a code (ADR 0014)" },
+  "GET /store/customers/me": { login: true },
+  "POST /store/customers/me": { login: true },
+  "POST /store/customers/me/contacts": { login: true },
+  "POST /store/customers/me/contacts/verify": { login: true },
+  "GET /store/customers/me/addresses": { login: true },
+  "POST /store/customers/me/addresses": { login: true },
+  "GET /store/customers/me/addresses/:address_id": {
+    login: true,
+    owns: [id("address", "params", "address_id")],
+  },
+  "POST /store/customers/me/addresses/:address_id": {
+    login: true,
+    owns: [id("address", "params", "address_id")],
+  },
+  "DELETE /store/customers/me/addresses/:address_id": {
+    login: true,
+    owns: [id("address", "params", "address_id")],
+  },
+
+  "POST /store/carts": { owns: cartAddresses },
+  "GET /store/carts/:id": { owns: [cart] },
+  "POST /store/carts/:id": { owns: [cart, ...cartAddresses] },
+  "POST /store/carts/:id/complete": { owns: [cart] },
+  "POST /store/carts/:id/customer": { login: true, owns: [cart] },
+  "POST /store/carts/:id/line-items": { owns: [cart] },
+  "POST /store/carts/:id/line-items/:line_id": {
+    owns: [cart, id("cart_item", "params", "line_id")],
+  },
+  "DELETE /store/carts/:id/line-items/:line_id": {
+    owns: [cart, id("cart_item", "params", "line_id")],
+  },
+  "POST /store/carts/:id/order-access": { owns: [cart] },
+  "POST /store/carts/:id/promotions": { owns: [cart] },
+  "DELETE /store/carts/:id/promotions": { owns: [cart] },
+  "POST /store/carts/:id/shipping-methods": { owns: [cart] },
+  "POST /store/carts/:id/taxes": { owns: [cart] },
+  "GET /store/shipping-options": { owns: [id("cart", "query", "cart_id")] },
+  "POST /store/shipping-options/:id/calculate": { owns: [cartInBody] },
+  "POST /store/payment-collections": { owns: [cartInBody] },
+  "POST /store/payment-collections/:id/payment-sessions": { owns: [id("payment_collection")] },
+  "POST /store/payment-collections/:id/payment-sessions/:session_id": {
+    owns: [id("payment_collection"), id("payment_session", "params", "session_id")],
+  },
+
+  "GET /store/orders": { login: true },
+  "GET /store/orders/:id": { owns: [id("order")] },
+  "POST /store/orders/track": TRACKING,
+  "POST /store/orders/track/code": TRACKING,
+  "POST /store/orders/track/verify": TRACKING,
+  "POST /store/orders/:id/transfer/request": NO_TRANSFER,
+  "POST /store/orders/:id/transfer/accept": NO_TRANSFER,
+  "POST /store/orders/:id/transfer/decline": NO_TRANSFER,
+  "POST /store/orders/:id/transfer/cancel": NO_TRANSFER,
+  "POST /store/returns": {
+    closed: "In Medusa's route the browser chooses the price. Our own returns come in Phase 8.",
+  },
+}
+
+export type FoundAccess = { route: string; access: Access; params: Record<string, string> }
+
+const ROUTES = Object.entries(STORE_ACCESS)
+  .map(([route, access]) => {
+    const [method = "", path = ""] = route.split(" ")
+    return { route, access, method, segments: path.split("/") }
+  })
+  // A fixed word goes before a parameter in the same place, as in Medusa's router
+  .sort((a, b) => {
+    const at = a.segments.findIndex(
+      (segment, i) => segment.startsWith(":") !== (b.segments[i] ?? "").startsWith(":"),
+    )
+    return at < 0 ? 0 : a.segments[at]?.startsWith(":") ? 1 : -1
+  })
+
+/** Reads an address the way Express does: capitals and one slash at the end make no difference. */
+export function findAccess(method: string, path: string): FoundAccess | null {
+  const wanted = method.toUpperCase() === "HEAD" ? "GET" : method.toUpperCase()
+  const parts = path.replace(/\/$/, "").split("/")
+  for (const { route, access, method, segments } of ROUTES) {
+    if (method !== wanted || segments.length !== parts.length) continue
+    const params: Record<string, string> = {}
+    const fits = segments.every((segment, i) => {
+      const part = parts[i] as string
+      if (!segment.startsWith(":")) return segment === part.toLowerCase()
+      try {
+        params[segment.slice(1)] = decodeURIComponent(part)
+      } catch {
+        return false
+      }
+      return part !== ""
+    })
+    if (fits) return { route, access, params }
+  }
+  return null
+}

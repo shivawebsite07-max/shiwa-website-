@@ -2,18 +2,19 @@
  * Login codes (Task 4.2; PRD AC-01, CO-02, §12; tests T21 and T37). Design: docs/adr/0014. Nothing here looks up a
  * customer, so no answer can tell whether an account exists.
  */
-import { createHmac, hkdfSync, randomBytes, randomInt, timingSafeEqual } from "node:crypto"
+import { randomBytes, randomInt, timingSafeEqual } from "node:crypto"
 import { isIPv6 } from "node:net"
 import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
-import { requireEnv } from "../lib/env"
 import { alertOwner } from "../lib/owner-alerts"
 import { queueMessage } from "../messaging/queue"
+import type { TemplateName } from "../messaging/templates"
 import { LOGINS_MODULE } from "../modules/logins"
 import type LoginsModuleService from "../modules/logins/service"
 import type { AddCodeResult, CodePurpose, LimitName } from "../modules/logins/service"
 import { getSetting } from "../settings"
+import { keyedHash } from "./keyed-hash"
 import type { Receiver } from "./receiver"
 
 export const CODE_MINUTES = 5
@@ -21,12 +22,7 @@ export const CODE_MINUTES = 5
 export const loginsOf = (container: MedusaContainer): LoginsModuleService =>
   container.resolve(LOGINS_MODULE)
 
-/** A keyed hash: without the shop's secret nobody can try all codes or phone numbers against it. */
-function hash(...parts: string[]): string {
-  const secret = requireEnv(process.env, "COOKIE_SECRET")
-  const key = Buffer.from(hkdfSync("sha256", secret, "", "shiva-jewel/login-codes/v1", 32))
-  return createHmac("sha256", key).update(JSON.stringify(parts)).digest("hex")
-}
+const hash = (...parts: string[]): string => keyedHash("login-codes", ...parts)
 
 export const receiverHash = ({ channel, to }: Receiver): string => hash("receiver", channel, to)
 
@@ -51,18 +47,24 @@ const newRequestId = (): string =>
     .toString("hex")
     .replace(/\d/g, (digit) => "ghijklmnop"[Number(digit)] as string)}`
 
-/** Which customer the code is for, when somebody who is logged in adds a phone or email. */
-type Use = { purpose: CodePurpose; receiver: Receiver; customerId?: string }
+/** `about`: the customer who adds a phone or email, or the order to open. The code works for nothing else. */
+export type CodeUse = { purpose: CodePurpose; receiver: Receiver; about?: string }
 
-const codeHash = (requestId: string, { purpose, receiver, customerId = "" }: Use, code: string) =>
-  hash("code", requestId, purpose, receiver.channel, receiver.to, customerId, code)
+const codeHash = (requestId: string, { purpose, receiver, about = "" }: CodeUse, code: string) =>
+  hash("code", requestId, purpose, receiver.channel, receiver.to, about, code)
+
+const TEMPLATE_FOR = {
+  login: "login_code",
+  add_contact: "login_code",
+  order_details: "order_code",
+} as const satisfies Record<CodePurpose, TemplateName>
 
 export type CodeRequestResult =
   { ok: true; request_id: string } | Extract<AddCodeResult, { ok: false }>
 
 export async function requestCode(
   container: MedusaContainer,
-  use: Use,
+  use: CodeUse,
   ip: string,
 ): Promise<CodeRequestResult> {
   const { channel, to } = use.receiver
@@ -89,10 +91,10 @@ export async function requestCode(
   if (!added.ok) return added
   for (const limit of added.reached) void tellOwner(container, limit, channel)
   await queueMessage(container, {
-    event: "auth.login_code",
+    event: `auth.${TEMPLATE_FOR[use.purpose]}`,
     channel,
     to,
-    template: "login_code",
+    template: TEMPLATE_FOR[use.purpose],
     params: { code, minutes: CODE_MINUTES },
     idempotencyKey: `login-code:${id}`,
     expiresAt: new Date(Date.now() + CODE_MINUTES * 60_000),
@@ -128,7 +130,7 @@ export type CodeCheck =
 /** "gone": unknown, too old, already used or tried too often. The visitor gets the same answer for all of them. */
 export async function checkCode(
   container: MedusaContainer,
-  use: Use,
+  use: CodeUse,
   requestId: string,
   code: string,
 ): Promise<CodeCheck> {

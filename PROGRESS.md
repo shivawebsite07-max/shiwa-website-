@@ -3,7 +3,7 @@
 ## Current phase
 **Phase 4 · Customer identity and privacy.** Plan approved by the owner on 22 Dec 2026, with email login first and
 WhatsApp from Phase 10 (`docs/decisions.md` Part 0, item 8).
-- [x] 4.1 Message sender · [x] 4.2 Login with a code · [ ] 4.3 Ownership · [ ] 4.4 Addresses · [ ] 4.5 Privacy
+- [x] 4.1 Message sender · [x] 4.2 Login with a code · [x] 4.3 Ownership · [ ] 4.4 Addresses · [ ] 4.5 Privacy
 
 **Must be done before launch (moved out of Phase 4):** real WhatsApp sending and Meta's delivery reports (Phase 10), and
 a working email account for the shop (the Gmail app password is on hold).
@@ -45,6 +45,22 @@ Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026
   (guide parts 6 and 7) and runs `pnpm alert:test`
 
 ## Done
+
+### Phase 4, Task 4.3 · Ownership checks (22 Dec 2026)
+ADR 0015. PRD §12, §10 promise 4, TR-01 (API), T34.
+- **Every shop route is closed unless it is in one table** (`src/api/_guards/access.ts`), also Medusa's own. Ids are
+  checked before the route runs; "not yours" and "doesn't exist" get the same 404.
+- **Holes found in Medusa and closed** (each tried first): orders and carts opened by id alone; a stranger's address
+  could be read and changed by its id; order transfer showed the whole order; the returns route let the browser set the
+  price. Order transfer (also its storefront pages) and Medusa's returns are off; our own returns come in Phase 8.
+- **Guests** open their order for 30 minutes after buying, or after a tracking code. "Track order" shows only the status
+  with order number and phone. The code goes to the order's email until WhatsApp login is on.
+- **Attempts are logged** without ids or personal data; 20 in an hour from one network alert the owner.
+- **Sweep test** reads the route list from the running shop, so new routes are covered by themselves.
+- Tried in a real browser: guest checkout, thank-you page, and the same link in a second browser (nothing personal).
+- Until Phase 5 the order number is Medusa's own (1, 2, 3 …) and the status is placed, shipped, delivered or cancelled.
+- Test results: backend unit 371 passed · shared 142 · coming-soon 72 · integration 3 + 135 (21 new) · scripts, pins,
+  audit OK. The sweep test was also proven by breaking the guard on purpose: it failed at once.
 
 ### Phase 4, Task 4.2 · Login with a code (22 Dec 2026)
 ADR 0014. AC-01, CO-02, T21, T37. Customers log in with a 6-digit code instead of a password.
@@ -392,7 +408,7 @@ Full phase-by-phase checklist (done, paused, left, and the information needed fr
 1. Owner: follow `infra/cloudflare/README-2A.md` parts 1–7 (and part 8 for the Pages site).
 2. Owner: run `pnpm tunnel:up` and `pnpm alert:test` once on your computer (they can't run from the build sandbox).
 3. Owner: try the import and the admin pages (`pnpm dev:up`, then admin → Import catalogue).
-4. Phase 4, Task 4.3 · Ownership checks on every route.
+4. Phase 4, Task 4.4 · Addresses and pincode lookup.
 
 ## Open questions for the owner
 Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.

@@ -96,3 +96,23 @@ export const removeCartId = async () => {
     maxAge: -1,
   })
 }
+
+// Lets a guest open the order they just made. The backend's signature in it ends after 30 minutes
+// (ORDER_ACCESS_MINUTES in the backend's src/auth/order-access.ts).
+export const setOrderPass = async (token: string) => {
+  const cookies = await nextCookies()
+  cookies.set("_shiva_order_pass", token, {
+    maxAge: 60 * 30,
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+  })
+}
+
+export const getOrderPass = async (): Promise<
+  { "x-order-token": string } | Record<string, never>
+> => {
+  const cookies = await nextCookies()
+  const token = cookies.get("_shiva_order_pass")?.value
+  return token ? { "x-order-token": token } : {}
+}

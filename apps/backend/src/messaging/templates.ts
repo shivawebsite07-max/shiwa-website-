@@ -14,8 +14,9 @@ type Template<Params> = {
 }
 const template = <Params>(definition: Template<Params>): Template<Params> => definition
 
-export const TEMPLATES = {
-  login_code: template({
+/** `what` is part of the text, e.g. "login code". WhatsApp has one text for all codes, set by Meta. */
+const codeTemplate = (what: string) =>
+  template({
     params: z
       .object({
         code: z.string().regex(/^\d{6}$/),
@@ -24,16 +25,16 @@ export const TEMPLATES = {
       .strict(),
     email: ({ code, minutes }) => ({
       // Without the code: subjects show on locked phones
-      subject: "Your Shiva Jewel login code",
+      subject: `Your Shiva Jewel ${what}`,
       text: [
-        `${code} is your Shiva Jewel login code.`,
+        `${code} is your Shiva Jewel ${what}.`,
         `It works for ${minutes} minutes.`,
         "",
         "For your security, do not share this code. We never ask for it by phone or WhatsApp.",
         "If you didn't ask for a code, you can ignore this email.",
       ].join("\n"),
       html: [
-        `<p>Your Shiva Jewel login code:</p>`,
+        `<p>Your Shiva Jewel ${what}:</p>`,
         `<p style="font-size:28px;font-weight:bold;letter-spacing:4px">${code}</p>`,
         `<p>It works for ${minutes} minutes.</p>`,
         `<p>For your security, do not share this code. We never ask for it by phone or WhatsApp.</p>`,
@@ -44,7 +45,12 @@ export const TEMPLATES = {
       name: "sj_login_otp",
       components: { body: [code], copyCode: code },
     }),
-  }),
+  })
+
+export const TEMPLATES = {
+  login_code: codeTemplate("login code"),
+  /** Opens the details of one order for somebody who isn't logged in (TR-01) */
+  order_code: codeTemplate("order code"),
 }
 
 export type TemplateName = keyof typeof TEMPLATES

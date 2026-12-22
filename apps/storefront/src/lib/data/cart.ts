@@ -11,6 +11,7 @@ import {
   getCacheTag,
   getCartId,
   removeCartId,
+  setOrderPass,
   setCartId,
 } from "./cookies"
 import { getRegion } from "./regions"
@@ -351,10 +352,18 @@ export async function placeOrder(cartId?: string) {
   if (cartRes?.type === "order") {
     const countryCode = cartRes.order.shipping_address?.country_code?.toLowerCase()
 
-    const orderCacheTag = await getCacheTag("orders")
-    revalidateTag(orderCacheTag, { expire: 0 })
+    // The account page shows the customer together with their orders
+    revalidateTag(await getCacheTag("customers"), { expire: 0 })
 
-    removeCartId()
+    // A guest has no login, so the thank-you page needs a pass for this one order
+    if (!("authorization" in headers)) {
+      await sdk.client
+        .fetch<{ token: string }>(`/store/carts/${id}/order-access`, { method: "POST", body: {} })
+        .then(({ token }) => setOrderPass(token))
+        .catch(() => null)
+    }
+
+    await removeCartId()
     redirect(`/${countryCode}/order/${cartRes?.order.id}/confirmed`)
   }
 

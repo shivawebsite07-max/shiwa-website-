@@ -13,7 +13,7 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
   const use = {
     purpose: "add_contact" as const,
     receiver: readReceiver(input),
-    customerId: req.auth_context.actor_id,
+    about: req.auth_context.actor_id,
   }
   await answerCodeRequest(req, res, use, turnstile_token)
 }

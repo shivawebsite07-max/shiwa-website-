@@ -1,7 +1,7 @@
 import { model } from "@medusajs/framework/utils"
 
 /** What a code may be used for. A code for one purpose never works for another. */
-export const CODE_PURPOSES = ["login", "add_contact"] as const
+export const CODE_PURPOSES = ["login", "add_contact", "order_details"] as const
 
 /**
  * One row per code that was asked for: the limits count these rows (PRD §12). Holds only keyed hashes, never the

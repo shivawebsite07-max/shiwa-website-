@@ -4,12 +4,10 @@ import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 
-import { checkCode, requestCode, type CodeCheck } from "../../../auth/codes"
-import type { Receiver } from "../../../auth/receiver"
+import { checkCode, requestCode, type CodeCheck, type CodeUse } from "../../../auth/codes"
 import { alertOwner } from "../../../lib/owner-alerts"
 import { checkHuman } from "../../../lib/turnstile"
 import { whatsAppProvider } from "../../../lib/whatsapp/config"
-import type { CodePurpose } from "../../../modules/logins/service"
 import { getSetting } from "../../../settings"
 import { clientIp } from "../../_lib"
 
@@ -51,8 +49,9 @@ function waitText(seconds: number): string {
 export async function answerCodeRequest(
   req: MedusaRequest,
   res: MedusaResponse,
-  use: { purpose: CodePurpose; receiver: Receiver; customerId?: string },
+  use: CodeUse,
   token: string,
+  more: object = {},
 ): Promise<void> {
   res.setHeader("Cache-Control", "no-store")
   const { channel } = use.receiver
@@ -96,14 +95,14 @@ export async function answerCodeRequest(
     })
     return
   }
-  res.status(200).json({ request_id: result.request_id })
+  res.status(200).json({ request_id: result.request_id, ...more })
 }
 
 /** True when the code is right. Otherwise the answer has been sent. */
 export async function acceptCode(
   req: MedusaRequest,
   res: MedusaResponse,
-  use: { purpose: CodePurpose; receiver: Receiver; customerId?: string },
+  use: CodeUse,
   { request_id, code }: { request_id: string; code: string },
 ): Promise<boolean> {
   res.setHeader("Cache-Control", "no-store")

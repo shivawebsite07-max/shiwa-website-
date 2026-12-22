@@ -13,7 +13,7 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
   const { request_id, code, ...input } = parse(bodySchema, req.body)
   const receiver = readReceiver(input)
   const { actor_id: customerId, auth_identity_id } = req.auth_context
-  const use = { purpose: "add_contact" as const, receiver, customerId }
+  const use = { purpose: "add_contact" as const, receiver, about: customerId }
   if (!(await acceptCode(req, res, use, { request_id, code }))) return
   await addContact(req.scope, customerId, auth_identity_id, receiver)
   res.status(200).json({ ok: true })

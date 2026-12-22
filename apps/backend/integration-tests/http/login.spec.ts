@@ -404,8 +404,9 @@ medusaIntegrationTestRunner({
           headers(bearer(token)),
         )
         expect(second.status).toBeGreaterThanOrEqual(400)
+        // Closed for everybody (Task 4.3, ADR 0015)
         expect((await api.post("/store/customers", { email: newEmail() }, headers())).status).toBe(
-          401,
+          404,
         )
       })
 
