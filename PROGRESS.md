@@ -40,14 +40,28 @@ away, so plans and choices are in the ADRs instead of waiting for approval.
 Import of `catalogue/sample/products-dummy.csv`: check "Create 20, errors 0" with no product written, then
 "created 20", then a second run "unchanged 20". All 20 warnings are "no video link".
 
-Test results: backend unit 249 passed · shared 138 · integration 3 + 48 · scripts 21 · storefront smoke 6 (with the
-machine's own Chromium). Speed with 2,000 products (p95): listing 65 ms, search 51 ms, suggest 49 ms. The admin
+**Self-review (22 Dec 2026, commit `1edd5ef`)**, faults 1–3 and 5 proven by a failing test before the fix:
+1. An import could put back stock sold between the check and the confirmation. Now the live count stays; a real
+   conflict refuses the row.
+2. Two workers on one import reported saved pieces as "failed". Now one worker at a time.
+3. Two imports could be confirmed at the same moment. Now one.
+4. An ended sale could be opened again above a lowered MRP. Now refused, and a nightly alert reports such prices.
+5. A sheet over 5 MB was read into memory before it was refused.
+
+Accepted for now: replaced photos stay in the storage as unused files; an unconfirmed import can't be started after 7
+days; the export doesn't protect against formulas typed into product texts by an admin; the search limit counts per
+server process.
+
+Test results: backend unit 250 passed · shared 138 · integration 3 + 51 · scripts 21 · storefront smoke 6 (with the
+machine's own Chromium). Speed with 2,000 products (p95): listing 65–137 ms, search 51–87 ms, suggest
+49–112 ms (targets 300 / 300 / 150), depending on how busy the machine was. The admin
 screens were clicked through in a real browser.
 
 Not verified: photos from R2's `incoming/` (tested with a stand-in; there are no R2 keys here), and `pnpm catalogue:import`
 through Docker (the script behind it was run directly). GitHub CI passed on this branch (run 50924442041).
 
 Left for later phases, on purpose:
+- No date yet: AD-02 low-stock alert and stock change history; PL-06 category banner and texts.
 - Phase 5 and 6: cart and reservations must apply the bestseller stock buffer; `src/catalogue/settings.ts` moves to
   the settings module.
 - Phase 13: storefront uses these routes, answers old addresses with the 301, and listens to `catalogue.revalidate`.
@@ -268,6 +282,7 @@ None of them blocks Phase 1.
 | Before the coming-soon site goes live | Q6 GSTIN / legal name / entity type · Q7 grievance officer · Q11 support hours (dummy values for now, owner 21 Dec 2026) |
 | Start of Phase 4 | Q15 OTP by email as well as WhatsApp? (decision 24 says WhatsApp only) |
 | Start of Phase 5 | Q13 CA confirmation of GST (final before Phase 8) |
+| Any time (Phase 3 defaults) | Are these fine: "New" for 30 days, "Bestselling" over 90 days, popular search from 3 visitors? |
 | When Meta verifies the business (by Phase 10) | Submit the WhatsApp templates in `docs/whatsapp-templates.md` |
 | Start of Phase 11 | Q10 backup person and role |
 | Phase 12 | Q12 book the independent security review date |
