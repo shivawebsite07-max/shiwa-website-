@@ -1,8 +1,9 @@
 # Progress log
 
 ## Current phase
-**Phase 3 · Catalogue and data model.** Code, tests and records done on 22 Dec 2026 (Tasks 3.1–3.6). Waiting for the
-owner's check. Real products replace the 20 dummy ones before Phase 13.
+**Phase 3 · Catalogue and data model.** Code, tests and records done on 22 Dec 2026 (Tasks 3.1–3.6). Checked by the
+owner on their own laptop the same day; the open gate items are settled (see "Owner's check" below). Real products
+replace the 20 dummy ones before Phase 13. Next: Phase 4 (starts with question Q15).
 
 Phase 3 milestone:
 - [x] All Appendix D fields stored, in admin and through the API
@@ -82,14 +83,30 @@ screens were clicked through in a real browser.
 To pass: (1) the owner runs `pnpm storage:test` and one import with their R2 key; (2) 20 real products, or the owner
 accepts dummies until Phase 13; (3) AD-02 and PL-06 leftovers built or given a phase.
 
+**Owner's check (22 Dec 2026, on the owner's Windows laptop, reported by the owner):** all three points are settled.
+1. `pnpm storage:test` passed on the real R2 dev bucket. After `pnpm dev:reset`, the 20 dummy products were imported
+   again and the shop shows their photos from R2.
+2. The owner accepts the dummy products until Phase 13.
+3. Low-stock alert and stock change history (AD-02) go to Phase 11; category banner and texts (PL-06) to Phase 13.
+
+The owner also confirmed the admin checks: Jewellery details, price change, price above MRP refused, import check,
+Search words and Redirects.
+
+**Local setup, learned on that laptop and on a clean copy:**
+- Update in this order: `pnpm dev:down`, `git pull`, `pnpm install`, `pnpm dev:up`. With the shop still running,
+  `dev:up` failed after an update (new migrations had not run), and `pnpm install` broke the shop and admin pages.
+- Windows (WSL2, about 8 GB of memory): `.wslconfig` has `memory=5GB`, `swap=8GB` and `networkingMode=mirrored`.
+  Without the last one Ubuntu had no internet.
+- The shop's container came close to its 1.5 GB limit in normal browsing (1.31 GB). Raise it if the shop restarts.
+
 **R2 test prepared (22 Dec 2026, ADR 0012):** `.env` can now switch local Docker to R2 (it was fixed to local), no ACL
 header, `S3_PREFIX`, `pnpm storage:test`, corrected owner guide (part 2, steps 6–9).
 
-Not verified: photos from R2's `incoming/` (tested with a stand-in; there are no R2 keys here), and `pnpm catalogue:import`
-through Docker (the script behind it was run directly). GitHub CI passed on this branch (run 50924442041).
+Not verified: photos from R2's `incoming/` (tested with a stand-in). `pnpm catalogue:import` through Docker works
+(clean copy and the owner's laptop, 22 Dec 2026). GitHub CI passed on this branch (run 50924442041).
 
 Left for later phases, on purpose:
-- No date yet: AD-02 low-stock alert and stock change history; PL-06 category banner and texts.
+- Phase 11: AD-02 low-stock alert and stock change history. Phase 13: PL-06 category banner and texts.
 - Phase 5 and 6: cart and reservations must apply the bestseller stock buffer; `src/catalogue/settings.ts` moves to
   the settings module.
 - Phase 13: storefront uses these routes, answers old addresses with the 301, and listens to `catalogue.revalidate`.
@@ -357,7 +374,7 @@ None of them blocks Phase 1.
 ## Owner actions outside code
 | Action | When | Status |
 |---|---|---|
-| Install Git, Node 22, pnpm, Docker (≥ 6 GB memory), GitHub CLI and Claude Code on your computer (Prompt Book Task 1.0) | Before Task 1.3 runs locally | Not confirmed |
+| Install Git, Node 22, pnpm, Docker (≥ 6 GB memory), GitHub CLI and Claude Code on your computer (Prompt Book Task 1.0) | Before Task 1.3 runs locally | Git, Node 22.23.5, pnpm and Docker done 22 Dec 2026 (Ubuntu in WSL2, 5 GB memory); GitHub CLI and Claude Code not confirmed |
 | Branch protection on `main`, Dependabot alerts, `e2e` label: `docs/github-setup.md` | Owner chose "not now" (21 Dec 2026); before Phase 2B (first deploy) at the latest | Done 22 Dec 2026: ruleset `main` (active, default branch, no bypass): no deletion, no force push, pull request with 0 approvals, the 3 CI checks required and branch up to date. Dependabot security updates on (so alerts on). Actions settings (workflow permissions, fork approval) set by the owner; Claude can't read them from the session to confirm |
 | Approve the accepted `tar` audit exception (build tooling only, `audit-allowlist.json`) | Before 21 Mar 2027 review date | Open |
 | Lawyer: wording next to the prior price ("lowest price in the 30 days before the sale") | Before launch | Open |
