@@ -13,7 +13,8 @@ then 16 and 17 after launch.
 | 0 | Groundwork | Done (gate passed 21 Dec 2026) |
 | 1 | Repository and local foundation | Done (gate passed 21 Dec 2026; branch protection on 22 Dec 2026) |
 | 2A | Cloudflare, coming-soon site, email, tunnel | Code done; **gate failed 22 Dec 2026**, stays open (needs the domain) |
-| 3–17 | Everything else | Not started |
+| 3 | Catalogue and data model | Code done; **gate failed on one item 22 Dec 2026** (real products and photos in real R2) |
+| 4–17 | Everything else | Not started |
 
 ---
 
@@ -97,22 +98,23 @@ Gate (original milestone, kept by owner choice on 22 Dec 2026)
 
 ## Phase 3 · Catalogue and data model
 
-- [ ] 3.1 Jewellery product attributes module
-- [ ] 3.2 Taxonomy, codes, URLs and redirects
-- [ ] 3.3 Bulk CSV import (Appendix D)
-- [ ] 3.4 Price history and the 30-day prior price
-- [ ] 3.5 Listing API with filters, sorts and real stock
-- [ ] 3.6 Search: product codes, typos and Hinglish
+- [x] 3.1 Jewellery product attributes module
+- [x] 3.2 Taxonomy, codes, URLs and redirects
+- [x] 3.3 Bulk CSV import (Appendix D)
+- [x] 3.4 Price history and the 30-day prior price
+- [x] 3.5 Listing API with filters, sorts and real stock
+- [x] 3.6 Search: product codes, typos and Hinglish
 
 Gate
-- [ ] `jewellery` module stores all §18 fields; real-metal fields exist but stay empty
-- [ ] Categories, styles, occasions and filter values seeded idempotently
-- [ ] Product code generator and validator; URL handles; 301 redirect table
-- [ ] CSV import: validation report, dry run, images to R2, idempotent re-import
-- [ ] Price history on every change; API returns `prior_price_30d`
-- [ ] Store API: filters, sorts, out-of-stock last, real stock; product detail with disclosure line
-- [ ] Search API: code lookup (T01), typos and Hinglish (T02), suggestions, zero-result logging
-- [ ] 20 real products imported locally (images in R2 under the dev prefix)
+- [x] `jewellery` module stores all §18 fields; real-metal fields exist but stay empty
+- [x] Categories, styles, occasions and filter values seeded idempotently
+- [x] Product code generator and validator; URL handles; 301 redirect table
+- [x] CSV import: validation report, dry run, images to R2 (proven with a stand-in; real R2 not yet), idempotent re-import
+- [x] Price history on every change; API returns `prior_price_30d`
+- [x] Store API: filters, sorts, out-of-stock last, real stock; product detail with disclosure line
+- [x] Search API: code lookup (T01), typos and Hinglish (T02), suggestions, zero-result logging
+- [ ] 20 real products imported locally (images in R2 under the dev prefix): 20 dummy products so far
+- Left over: AD-02 low-stock alert and stock change history; PL-06 category banner and texts
 
 ## Phase 4 · Customer identity and privacy
 

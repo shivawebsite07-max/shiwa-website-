@@ -36,7 +36,7 @@ Things that need care while everything runs on your computer:
 | Item | Status |
 |---|---|
 | 0-a Decisions 1–24 | Done. Recorded in this file. |
-| 0-b "What we still need" list (PRD §2) | Done by the owner. Q6, Q7, Q9 and Q10 below still need to be written into this file. |
+| 0-b "What we still need" list (PRD §2) | Done by the owner. Q6, Q7 and Q10 below still need to be written into this file. |
 | 0-c Accounts in the business's name, Bitwarden, 2FA | Done |
 | 0-d Domain | Bought. **The owner will connect it (nameservers to Cloudflare) only after the store is built and tested locally.** See the note below. |
 | 0-e CA confirmation (GSTIN, HSN 7117 at 3%, tax on shipping, COD fee, gift wrap) | **Moved to a later phase.** Until then the code uses 3% everywhere, marked "CA to confirm", and the rate stays a setting. Must be done before Phase 8 invoices go live, and before launch at the latest. |
@@ -82,6 +82,18 @@ Things that need care while everything runs on your computer:
   defined (Mon–Sat, not public holidays); undelivered prepaid parcels refunded in full including shipping; privacy
   notice available in English or any Eighth Schedule language; cross-border wording; GST invoices kept 72 months from
   the annual return's due date (CA to confirm); data requests answered within 30 days; children's data deleted if found.
+
+### 7 · Owner answers at the start of Phase 3 (21 Dec 2026)
+- **Q9 real 925 silver: "No"** (first "not sure yet", then confirmed by the owner). The import and admin refuse `real_metal = Y`. The fields for it
+  exist but stay empty until this changes.
+- **Prior price next to a discount: the lowest price in the 30 days before the sale began.** Example: ₹2,499 normally,
+  ₹1,999 in a sale since 5 January shows ₹2,499 for the whole sale; an earlier sale inside those 30 days counts.
+  The lawyer confirms the wording before launch.
+- **Product numbers count per category** (SJ-NS-0142 and SJ-KD-0142 may both exist). A search for "0142" opens the
+  product if only one has that number; if several do, the customer sees those few.
+- **New packages allowed:** BullMQ, a CSV reader, a ZIP reader, `sharp` if needed; exact versions, nothing paid. Used:
+  `csv-parse` and `yauzl`, plus `multer` (upload form; already inside Medusa). BullMQ and `sharp` weren't needed (ADR 0009).
+- **Until the real sheet is ready, the 20 dummy products are used.**
 
 ---
 
@@ -170,6 +182,9 @@ All defaults below, including the "Suggested" ones, were agreed on 21 Dec 2026. 
 | Pay-now reminder after | 15 minutes (only if still in stock) | CO-10 |
 | Bestseller stock buffer | 1 unit (bestsellers with more than 1 unit only) | Decision 18 / C4 |
 | Low-stock alert threshold | 2 units | Suggested |
+| “New” badge and New arrivals | 30 days after the product was added | Suggested (Phase 3, to confirm) |
+| “Bestselling” order counts | Units sold in the last 90 days | Suggested (Phase 3, to confirm) |
+| Popular searches | Last 30 days, searched by at least 3 visitors | Suggested (Phase 3, to confirm) |
 | Return window | 7 days from delivery | Decision 12 |
 | Damage / wrong-item report window | 48 hours from delivery | §21 |
 | Change-of-mind reverse-pickup fee | ₹99 | §21 / C9 |
@@ -194,7 +209,7 @@ All defaults below, including the "Suggested" ones, were agreed on 21 Dec 2026. 
 
 ## Part 4 · Other questions the build will need answered (not in the 24)
 
-The draft answers were agreed on 21 Dec 2026. The blanks (Q6, Q7, Q9, Q10) still need the owner's information.
+The draft answers were agreed on 21 Dec 2026. The blanks (Q6, Q7, Q10) still need the owner's information.
 
 | # | Question | Answer | Needed by |
 |---|---|---|---|
@@ -206,7 +221,7 @@ The draft answers were agreed on 21 Dec 2026. The blanks (Q6, Q7, Q9, Q10) still
 | Q6 | GSTIN, legal business name and entity type | GSTIN 07AHFPM2872A1ZM (check digit verified; PAN type P = individual), name "Shiva Jewel's", Proprietorship; address 324, Ground Floor, Nawada Bazar, Najafgarh, New Delhi 110043 (owner, 22 Dec 2026). Owner confirmed the GST certificate's "Legal Name" is the same | Phase 2A (policy pages, payment KYC) |
 | Q7 | Grievance officer: name, email, phone | Shubham, Manager, +91 79821 23506, email shivawebsite07@gmail.com (owner, 22 Dec 2026) | Phase 2A (policy pages) |
 | Q8 | How long to keep abandoned guest carts and their phone numbers | 90 days, then anonymise | Phase 8 |
-| Q9 | Are any current pieces real 925 silver? (decision 23) | ________ | Phase 3 |
+| Q9 | Are any current pieces real 925 silver? (decision 23) | No (confirmed by the owner): real metal stays refused | Answered |
 | Q10 | Which staff need admin logins at launch, and with which role (owner / staff)? | Owner (me) as owner; backup person as staff: ________ | Phase 11 |
 | Q11 | Support hours (shown on policy pages, contact page and messages) | 11:00 am – 7:00 pm, every day, support and shop (owner, 22 Dec 2026). Support email shivawebsite07@gmail.com | Phase 2A (policy pages) |
 | Q12 | Date for the independent security review (conflict C2) | ________ | Book during Phase 12; review in Phase 14 |

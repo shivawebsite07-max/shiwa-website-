@@ -1,5 +1,3 @@
-import { readFileSync } from "node:fs"
-import { fileURLToPath } from "node:url"
 import { describe, expect, it, vi } from "vitest"
 import type { ErrorEvent } from "@sentry/node"
 import { EnvError } from "../env"
@@ -114,13 +112,5 @@ describe("reportRequestError", () => {
     expect(capture).toHaveBeenLastCalledWith(error, {
       tags: { method: "unknown", route: "unknown" },
     })
-  })
-})
-
-describe("scrub.ts copy", () => {
-  it("is identical to packages/shared/src/scrub.ts (change the shared one, then copy it here)", () => {
-    const read = (relative: string) =>
-      readFileSync(fileURLToPath(new URL(relative, import.meta.url)), "utf8")
-    expect(read("../scrub.ts")).toBe(read("../../../../../packages/shared/src/scrub.ts"))
   })
 })

@@ -1,9 +1,17 @@
 # Progress log
 
 ## Current phase
-**Phase 2A · Cloudflare, coming-soon site, email, tunnel, monitoring.** Code and guides done on 21 Dec 2026
-(Tasks 2A.1–2A.5). What's left is owner set-up on the Cloudflare, Sentry, Telegram and UptimeRobot websites,
-following `infra/cloudflare/README-2A.md`.
+**Phase 3 · Catalogue and data model.** Code, tests and records done on 22 Dec 2026 (Tasks 3.1–3.6). Waiting for the
+owner's check. Real products replace the 20 dummy ones before Phase 13.
+
+Phase 3 milestone:
+- [x] All Appendix D fields stored, in admin and through the API
+- [~] 20 products imported by CSV: done with the **dummy** products (owner, 21 Dec 2026); the real ones follow
+- [x] Product codes, addresses and 301s work (T26, API level)
+- [x] Price history records changes from admin, import and scheduled sales
+- [x] Code and Hinglish search work through the API (T01, T02)
+
+**Phase 2A** still needs owner set-up on websites (`infra/cloudflare/README-2A.md`).
 
 **Phase 2A gate run on 22 Dec 2026: GATE FAILED** against the Prompt Book milestone. The owner chose to **keep the
 original gate** (not the adapted one), so Phase 2A stays open until every item below passes:
@@ -29,6 +37,64 @@ Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026
   (guide parts 6 and 7) and runs `pnpm alert:test`
 
 ## Done
+
+### Phase 3 · Tasks 3.1–3.6 (22 Dec 2026)
+Branch `claude/blissful-ride-dgmyzm`, commits `0dd7f8c` and `17368c3`, then the records. ADRs 0007–0011. The owner was
+away, so plans and choices are in the ADRs instead of waiting for approval.
+- **3.1** Module `jewellery` with database checks; selling price ≤ MRP on every way in; admin box "Jewellery details".
+- **3.2** 8 categories with 33 sub-categories, 19 rule-based collections, code counter, automatic 301s, admin page Redirects.
+- **3.3** Import (CSV + ZIP, storage folder or local folder) with dry run, one undoable workflow per product, progress,
+  export, "Duplicate product", admin page Import catalogue, `pnpm catalogue:import` / `catalogue:export`.
+- **3.4** Price history that compares instead of listening, prior price, warning for an MRP raised before a sale.
+- **3.5** `GET /store/catalog/products` (filters, counts, sorting, badges), product page data, menu, collections.
+- **3.6** `GET /store/search`, `/suggest`, `/popular`, `/clicks`, admin page Search words.
+
+Import of `catalogue/sample/products-dummy.csv`: check "Create 20, errors 0" with no product written, then
+"created 20", then a second run "unchanged 20". All 20 warnings are "no video link".
+
+**Self-review (22 Dec 2026, commit `1edd5ef`)**, faults 1–3 and 5 proven by a failing test before the fix:
+1. An import could put back stock sold between the check and the confirmation. Now the live count stays; a real
+   conflict refuses the row.
+2. Two workers on one import reported saved pieces as "failed". Now one worker at a time.
+3. Two imports could be confirmed at the same moment. Now one.
+4. An ended sale could be opened again above a lowered MRP. Now refused, and a nightly alert reports such prices.
+5. A sheet over 5 MB was read into memory before it was refused.
+
+Accepted for now: replaced photos stay in the storage as unused files; an unconfirmed import can't be started after 7
+days; the export doesn't protect against formulas typed into product texts by an admin; the search limit counts per
+server process.
+
+Test results: backend unit 267 passed · shared 138 · integration 3 + 51 · scripts 21 · storefront smoke 6 (with the
+machine's own Chromium). Speed with 2,000 products (p95): listing 65–137 ms, search 51–87 ms, suggest
+49–112 ms (targets 300 / 300 / 150), depending on how busy the machine was. The admin
+screens were clicked through in a real browser.
+
+**Phase gate (22 Dec 2026, commit `a8c7f09`): FAILED on one item.** Checked on an empty database with the real server:
+- [x] `jewellery` module with all §18 fields, linked to products and variants; real-metal fields exist, 0 rows
+- [x] Categories, styles, occasions and filter values from §13 seeded idempotently
+- [x] Product code generator and validator, URL handles, 301 table
+- [x] CSV import: report, dry run, idempotent re-import, photos to S3 storage (stand-in; real R2 not yet)
+- [x] Price history on every change; `prior_price_30d` with any discount
+- [x] Store API: all §13 filters and sorts, sold out last, real stock, disclosure line
+- [x] Search API: T01, T02, suggestions, zero-result log (SR-06)
+- [ ] 20 real products imported locally, photos in R2 under the dev prefix (20 dummy products so far)
+
+To pass: (1) the owner runs `pnpm storage:test` and one import with their R2 key; (2) 20 real products, or the owner
+accepts dummies until Phase 13; (3) AD-02 and PL-06 leftovers built or given a phase.
+
+**R2 test prepared (22 Dec 2026, ADR 0012):** `.env` can now switch local Docker to R2 (it was fixed to local), no ACL
+header, `S3_PREFIX`, `pnpm storage:test`, corrected owner guide (part 2, steps 6–9).
+
+Not verified: photos from R2's `incoming/` (tested with a stand-in; there are no R2 keys here), and `pnpm catalogue:import`
+through Docker (the script behind it was run directly). GitHub CI passed on this branch (run 50924442041).
+
+Left for later phases, on purpose:
+- No date yet: AD-02 low-stock alert and stock change history; PL-06 category banner and texts.
+- Phase 5 and 6: cart and reservations must apply the bestseller stock buffer; `src/catalogue/settings.ts` moves to
+  the settings module.
+- Phase 13: storefront uses these routes, answers old addresses with the 301, and listens to `catalogue.revalidate`.
+- Phase 2B: set `CATALOGUE_IMPORT_DIR` and `TRUSTED_IP_HEADER` on the server.
+- Phase 11: only the owner role may import, export and change prices.
 
 ### Phase 2A · Task closer and self-review (22 Dec 2026)
 Fixes from the strict review (each with tests or a hand check):
@@ -269,7 +335,8 @@ Full phase-by-phase checklist (done, paused, left, and the information needed fr
 
 1. Owner: follow `infra/cloudflare/README-2A.md` parts 1–7 (and part 8 for the Pages site).
 2. Owner: run `pnpm tunnel:up` and `pnpm alert:test` once on your computer (they can't run from the build sandbox).
-3. Phase 3 · Catalogue and data model.
+3. Owner: try the import and the admin pages (`pnpm dev:up`, then admin → Import catalogue).
+4. Phase 4 · Identity and privacy (starts with Q15: OTP by email too?).
 
 ## Open questions for the owner
 Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.
@@ -278,9 +345,9 @@ None of them blocks Phase 1.
 | Ask at | Question |
 |---|---|
 | Before the coming-soon site goes live | Q6 GSTIN / legal name / entity type · Q7 grievance officer · Q11 support hours (dummy values for now, owner 21 Dec 2026) |
-| Start of Phase 3 | Q9 any real 925 silver pieces? |
 | Start of Phase 4 | Q15 OTP by email as well as WhatsApp? (decision 24 says WhatsApp only) |
 | Start of Phase 5 | Q13 CA confirmation of GST (final before Phase 8) |
+| Any time (Phase 3 defaults) | Are these fine: "New" for 30 days, "Bestselling" over 90 days, popular search from 3 visitors? |
 | When Meta verifies the business (by Phase 10) | Submit the WhatsApp templates in `docs/whatsapp-templates.md` |
 | Start of Phase 11 | Q10 backup person and role |
 | Phase 12 | Q12 book the independent security review date |
@@ -293,6 +360,7 @@ None of them blocks Phase 1.
 | Install Git, Node 22, pnpm, Docker (≥ 6 GB memory), GitHub CLI and Claude Code on your computer (Prompt Book Task 1.0) | Before Task 1.3 runs locally | Not confirmed |
 | Branch protection on `main`, Dependabot alerts, `e2e` label: `docs/github-setup.md` | Owner chose "not now" (21 Dec 2026); before Phase 2B (first deploy) at the latest | Done 22 Dec 2026: ruleset `main` (active, default branch, no bypass): no deletion, no force push, pull request with 0 approvals, the 3 CI checks required and branch up to date. Dependabot security updates on (so alerts on). Actions settings (workflow permissions, fork approval) set by the owner; Claude can't read them from the session to confirm |
 | Approve the accepted `tar` audit exception (build tooling only, `audit-allowlist.json`) | Before 21 Mar 2027 review date | Open |
+| Lawyer: wording next to the prior price ("lowest price in the 30 days before the sale") | Before launch | Open |
 | Confirm the policy drafts reached the lawyer | Start of Phase 2A | Done (21 Dec 2026) |
 | Lawyer: text for terms §10 "Limitation of liability" | Before the coming-soon site goes live | Owner approved Claude's draft (22 Dec 2026); lawyer's check of 5 points recommended before launch |
 | Phase 2A set-up on websites: Cloudflare, R2, Turnstile, Pages, Sentry, Telegram bot, UptimeRobot (`infra/cloudflare/README-2A.md`) | Now (Phase 2A) | In progress: Bitwarden + 2FA, Cloudflare + 2FA, R2 done (22 Dec 2026). Backups bucket: lifecycle delete after **36** days, bucket lock **9** days (lock shorter than delete, OK). Dev bucket key saved in Bitwarden. Telegram bot created, token rotated (the first one was shown in a chat), chat id found, both in Bitwarden. Sentry: org `shiva-website`, projects `shiva-backend` (Express) and `shiwa-website` (Next.js storefront), 2FA, data scrubber and no IP storage, both DSNs in Bitwarden. Pages: project `shivajewel`, **https://shivajewel.pages.dev** live as a preview (`SITE_MODE=preview` until Q6/Q7/Q11 are real). Turnstile widget for `shivajewel.pages.dev` + `localhost`, keys in Bitwarden. UptimeRobot terms read: business use allowed (section 3, since 26 May 2026). Gmail app password **on hold** until the owner can pass Google's verification (22 Dec 2026). UptimeRobot: account (Google sign-in), free plan shows 50 monitors, monitor `Coming-soon site` on https://shivajewel.pages.dev/ every 5 min, email alerts: **Up**. Left: Gmail app password (on hold), Pages build watch paths (not confirmed), `pnpm alert:test` and `pnpm tunnel:up` on the owner's computer |

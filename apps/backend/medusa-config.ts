@@ -44,12 +44,18 @@ module.exports = defineConfig({
     { resolve: "@medusajs/cloud", options: { disabled: true } },
   ],
   modules: [
+    { resolve: "./src/modules/jewellery" },
+    { resolve: "./src/modules/redirects" },
+    { resolve: "./src/modules/catalogue" },
     {
       resolve: "@medusajs/medusa/event-bus-redis",
       options: {
         redisUrl,
         // Failed subscribers retry with exponential backoff instead of being dropped (CLAUDE.md rule 9).
         jobOptions: { attempts: 3, backoff: { type: "exponential", delay: 2000 } },
+        // Five events side by side, so checking a big photo ZIP doesn't hold up the others (ADR 0009). Every
+        // subscriber must therefore be safe to run at the same moment as another one.
+        workerOptions: { concurrency: 5 },
       },
     },
     {
@@ -92,11 +98,7 @@ module.exports = defineConfig({
             ? {
                 resolve: "@medusajs/medusa/file-s3",
                 id: "s3",
-                options: {
-                  ...files.options,
-                  // R2 needs path-style addressing.
-                  additional_client_config: { forcePathStyle: true },
-                },
+                options: files.options,
               }
             : {
                 resolve: "@medusajs/medusa/file-local",

@@ -72,6 +72,14 @@ export type S3FileOptions = {
   region: string
   bucket: string
   endpoint: string
+  /** Folder inside the bucket, ending in "/", or "" for none. */
+  prefix: string
+  acl: false
+  additional_client_config: {
+    forcePathStyle: true
+    requestChecksumCalculation: "WHEN_REQUIRED"
+    responseChecksumValidation: "WHEN_REQUIRED"
+  }
 }
 
 export type FileStorage =
@@ -93,15 +101,35 @@ export function fileStorage(env: Env): FileStorage {
     return {
       kind: "s3",
       options: {
-        file_url: requireEnv(env, "S3_FILE_URL"),
+        file_url: requireEnv(env, "S3_FILE_URL").replace(/\/+$/, ""),
         access_key_id: requireEnv(env, "S3_ACCESS_KEY_ID"),
         secret_access_key: requireEnv(env, "S3_SECRET_ACCESS_KEY"),
         // Cloudflare R2 uses the region name "auto".
         region: optionalEnv(env, "S3_REGION", "auto"),
         bucket: requireEnv(env, "S3_BUCKET"),
         endpoint: requireEnv(env, "S3_ENDPOINT"),
+        prefix: folderPrefix(optionalEnv(env, "S3_PREFIX", "")),
+        // R2 has no per-file permissions (ACLs): a whole bucket is public or private. See ADR 0012.
+        acl: false,
+        additional_client_config: {
+          // R2 needs path-style addressing.
+          forcePathStyle: true,
+          // The AWS client adds its own checksums by default, which R2 has refused in the past.
+          requestChecksumCalculation: "WHEN_REQUIRED",
+          responseChecksumValidation: "WHEN_REQUIRED",
+        },
       },
     }
   }
   throw new EnvError(`FILE_STORAGE must be "local" or "s3" (got "${kind}").`)
+}
+
+/** "dev", "/dev/" and "dev/" all become "dev/". */
+function folderPrefix(value: string): string {
+  const folder = value.replace(/^\/+|\/+$/g, "")
+  if (!folder) return ""
+  if (!/^[a-z0-9-]+(\/[a-z0-9-]+)*$/.test(folder)) {
+    throw new EnvError("S3_PREFIX may only have small letters, digits, - and / (for example dev).")
+  }
+  return `${folder}/`
 }

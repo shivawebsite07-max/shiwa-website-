@@ -35,8 +35,7 @@ import Post from "./models/post"
 
 class BlogModuleService extends MedusaService({
   Post,
-}){
-}
+}) {}
 
 export default BlogModuleService
 ```
@@ -100,18 +99,13 @@ import { MedusaRequest, MedusaResponse } from "@medusajs/framework"
 import BlogModuleService from "../../../modules/blog/service"
 import { BLOG_MODULE } from "../../../modules/blog"
 
-export async function GET(
-  req: MedusaRequest,
-  res: MedusaResponse
-): Promise<void> {
-  const blogModuleService: BlogModuleService = req.scope.resolve(
-    BLOG_MODULE
-  )
+export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void> {
+  const blogModuleService: BlogModuleService = req.scope.resolve(BLOG_MODULE)
 
   const posts = await blogModuleService.listPosts()
 
   res.json({
-    posts
+    posts,
   })
 }
 ```

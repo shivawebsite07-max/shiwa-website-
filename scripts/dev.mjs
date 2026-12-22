@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Local development commands (Task 1.3). Run through pnpm: `pnpm dev:up`, `pnpm dev:down`, `pnpm dev:reset`,
-// `pnpm db:migrate`, `pnpm db:seed`, `pnpm logs [service]`, `pnpm email:test <address>`. Node only, so it works the same on Windows, macOS
+// `pnpm db:migrate`, `pnpm db:seed`, `pnpm logs [service]`, `pnpm email:test <address>`, `pnpm catalogue:import`, `pnpm catalogue:export`. Node only, so it works the same on Windows, macOS
 // and Linux. Talks to Docker through `docker compose -f docker-compose.dev.yml`.
 import { spawnSync } from "node:child_process"
 import { request as httpRequest } from "node:http"
 import { request as httpsRequest } from "node:https"
 import { copyFileSync, existsSync, readFileSync, writeFileSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path"
 import { createInterface } from "node:readline/promises"
 import { fileURLToPath } from "node:url"
 
@@ -157,6 +157,7 @@ async function seed() {
   const env = ensureEnvFile()
   console.log("Seeding base data (safe to repeat)…")
   medusa(["exec", "./src/scripts/seed-base.ts"])
+  medusa(["exec", "./src/scripts/seed-catalogue.ts"])
 
   const email = env.DEV_ADMIN_EMAIL ?? "admin@example.com"
   const password = env.DEV_ADMIN_PASSWORD ?? "devpassword123"
@@ -212,6 +213,44 @@ function emailTest() {
 function alertTest() {
   checkDocker()
   medusa(["exec", "./src/scripts/send-test-alert.ts"])
+}
+
+/** Saves, opens and deletes one small test picture in the photo storage: `pnpm storage:test` */
+function storageTest() {
+  checkDocker()
+  medusa(["exec", "./src/scripts/test-storage.ts"])
+}
+
+// ---- Catalogue (Task 3.3): `pnpm catalogue:import <sheet> <photos> [confirm] [publish]`, `pnpm catalogue:export <file>` ----
+
+/** The backend container sees only the project folder, as /app. */
+function containerPath(file) {
+  const inside = relative(ROOT, resolve(process.env.INIT_CWD ?? process.cwd(), file))
+  if (inside.startsWith("..") || isAbsolute(inside))
+    fail(`Put ${file} inside the project folder first; the backend can't see other folders.`)
+  return `/app/${inside.split(sep).join("/")}`
+}
+
+function catalogueImport() {
+  const [sheet, photos, ...words] = process.argv.slice(3)
+  if (!sheet || !photos)
+    fail(
+      "Usage: pnpm catalogue:import <sheet.csv> <photos.zip | photo folder | incoming> [confirm] [publish]\n" +
+        "Without the word confirm it only checks and changes nothing.",
+    )
+  for (const file of [sheet, ...(photos === "incoming" ? [] : [photos])])
+    if (!existsSync(resolve(process.env.INIT_CWD ?? process.cwd(), file)))
+      fail(`${file} was not found.`)
+  checkDocker()
+  const source = photos === "incoming" ? photos : containerPath(photos)
+  medusa(["exec", "./src/scripts/import-catalogue.ts", containerPath(sheet), source, ...words])
+}
+
+function catalogueExport() {
+  const file = process.argv[3]
+  if (!file) fail("Usage: pnpm catalogue:export <file.csv>")
+  checkDocker()
+  medusa(["exec", "./src/scripts/export-catalogue.ts", containerPath(file)])
 }
 
 // ---- Webhook tunnel (Task 2A.4): `pnpm tunnel:up`, `pnpm tunnel:down`, `pnpm tunnel:check` ----
@@ -323,6 +362,9 @@ function logs() {
 
 const commands = { up, down, reset, migrate, seed, logs, "email-test": emailTest,
   "alert-test": alertTest,
+  "storage-test": storageTest,
+  "catalogue-import": catalogueImport,
+  "catalogue-export": catalogueExport,
   "tunnel-up": tunnelUp,
   "tunnel-down": tunnelDown,
   "tunnel-check": tunnelCheck,
