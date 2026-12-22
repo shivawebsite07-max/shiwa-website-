@@ -19,6 +19,9 @@ export class StorageCheckError extends Error {
 
 const HINTS: Record<string, string> = {
   InvalidAccessKeyId: "S3_ACCESS_KEY_ID is wrong.",
+  // R2 says this when a key has the wrong length
+  InvalidArgument:
+    "The storage refused a value. Check that the two keys aren't swapped: S3_ACCESS_KEY_ID has 32 characters, S3_SECRET_ACCESS_KEY has 64.",
   SignatureDoesNotMatch: "S3_SECRET_ACCESS_KEY is wrong.",
   Unauthorized: "The key was not accepted: check S3_ACCESS_KEY_ID and S3_SECRET_ACCESS_KEY.",
   AccessDenied: "The key may not write to this bucket: it needs Object Read & Write on S3_BUCKET.",

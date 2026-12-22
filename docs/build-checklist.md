@@ -13,7 +13,7 @@ then 16 and 17 after launch.
 | 0 | Groundwork | Done (gate passed 21 Dec 2026) |
 | 1 | Repository and local foundation | Done (gate passed 21 Dec 2026; branch protection on 22 Dec 2026) |
 | 2A | Cloudflare, coming-soon site, email, tunnel | Code done; **gate failed 22 Dec 2026**, stays open (needs the domain) |
-| 3 | Catalogue and data model | Code done; **gate failed on one item 22 Dec 2026** (real products and photos in real R2) |
+| 3 | Catalogue and data model | Done (gate passed 23 Dec 2026; dummy products accepted until Phase 13) |
 | 4–17 | Everything else | Not started |
 
 ---
@@ -84,14 +84,14 @@ Owner set-up on websites
 - [~] Gmail app password: **paused** (Google verification)
 - [ ] On your computer: `pnpm alert:test` (Telegram message arrives)
 - [ ] On your computer: a Sentry test error arrives
-- [ ] On your computer: a test upload to the dev R2 bucket
+- [x] On your computer: a test upload to the dev R2 bucket (23 Dec 2026)
 - [ ] On your computer: `pnpm tunnel:up` once
 
 Gate (original milestone, kept by owner choice on 22 Dec 2026)
 - [ ] Domain nameservers on Cloudflare; DNS for apex, www and `dev-api`; SSL settings
 - [ ] Coming-soon site live on the real domain with real details; URLs sent to Razorpay, Cashfree and Meta
 - [ ] Email domain verified at Resend; SPF, DKIM, DMARC; staff mailboxes
-- [~] R2 buckets with scoped tokens; local upload to `dev/` (buckets and dev token done; upload and other tokens left)
+- [~] R2 buckets with scoped tokens; local upload to `dev/` (buckets, dev token and upload done; other tokens left)
 - [x] Turnstile widget with test keys for local use
 - [~] Tunnel: `/hooks/*` only, one command, live keys refused (done); fixed `dev-api.<domain>` (needs domain)
 - [~] Sentry from local dev and Telegram test message (code done, not yet proven on your computer); UptimeRobot done
@@ -109,12 +109,12 @@ Gate
 - [x] `jewellery` module stores all §18 fields; real-metal fields exist but stay empty
 - [x] Categories, styles, occasions and filter values seeded idempotently
 - [x] Product code generator and validator; URL handles; 301 redirect table
-- [x] CSV import: validation report, dry run, images to R2 (proven with a stand-in; real R2 not yet), idempotent re-import
+- [x] CSV import: validation report, dry run, images to R2, idempotent re-import
 - [x] Price history on every change; API returns `prior_price_30d`
 - [x] Store API: filters, sorts, out-of-stock last, real stock; product detail with disclosure line
 - [x] Search API: code lookup (T01), typos and Hinglish (T02), suggestions, zero-result logging
-- [ ] 20 real products imported locally (images in R2 under the dev prefix): 20 dummy products so far
-- Left over: AD-02 low-stock alert and stock change history; PL-06 category banner and texts
+- [x] 20 products imported locally, images in R2 under the dev prefix (dummy products, accepted until Phase 13)
+- Later, as planned: AD-02 low-stock alert (11.4) and stock change history (11.2); PL-06 banner and texts (11.4, 13)
 
 ## Phase 4 · Customer identity and privacy
 
@@ -357,7 +357,7 @@ Gate
 | Domain, DNS, SSL, Resend email domain, `dev-api` tunnel, real-domain coming-soon site | Owner decision: domain last (Phase 2A gate stays open) |
 | Gmail app password | Owner passing Google's verification |
 | Coming-soon site going live (not preview) | The domain (not chosen or bought yet). Policy wording approved by the owner 22 Dec 2026; a lawyer's check is still recommended |
-| Tests on the owner's computer (Telegram, Sentry, R2 upload, tunnel) | Owner's computer set up (Task 1.0) |
+| Tests on the owner's computer (Telegram, Sentry, tunnel) | Owner's computer set up (Task 1.0) |
 | R2 tokens for media, private, backups | Phase 2B |
 | WhatsApp templates submission | Meta business verification |
 | CA confirmation (Q13) | Owner, before Phase 5 |

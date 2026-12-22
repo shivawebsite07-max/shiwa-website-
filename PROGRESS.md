@@ -70,7 +70,7 @@ machine's own Chromium). Speed with 2,000 products (p95): listing 65–137 ms, s
 49–112 ms (targets 300 / 300 / 150), depending on how busy the machine was. The admin
 screens were clicked through in a real browser.
 
-**Phase gate (22 Dec 2026, commit `a8c7f09`): FAILED on one item.** Checked on an empty database with the real server:
+**Phase gate, first run (22 Dec 2026, commit `a8c7f09`): failed on one item.** Checked on an empty database with the real server:
 - [x] `jewellery` module with all §18 fields, linked to products and variants; real-metal fields exist, 0 rows
 - [x] Categories, styles, occasions and filter values from §13 seeded idempotently
 - [x] Product code generator and validator, URL handles, 301 table
@@ -78,14 +78,22 @@ screens were clicked through in a real browser.
 - [x] Price history on every change; `prior_price_30d` with any discount
 - [x] Store API: all §13 filters and sorts, sold out last, real stock, disclosure line
 - [x] Search API: T01, T02, suggestions, zero-result log (SR-06)
-- [ ] 20 real products imported locally, photos in R2 under the dev prefix (20 dummy products so far)
+- [x] 20 products (dummy ones, accepted by the owner) imported locally, photos in R2 under the dev prefix (23 Dec 2026)
 
-To pass: (1) the owner runs `pnpm storage:test` and one import with their R2 key; (2) 20 real products, or the owner
-accepts dummies until Phase 13; (3) AD-02 and PL-06 leftovers built or given a phase.
+**GATE PASSED on 23 Dec 2026 (IST)**, once the last item was proven on the owner's laptop (see below). Dummy products count
+until Phase 13 (decision 0-g).
+
+**Owner's steps rehearsed (22 Dec 2026):** fresh download of `main`, `.env`, `pnpm dev:up` (under 2 minutes in the cloud),
+`pnpm storage:test` (local and S3 stand-in), `pnpm catalogue:import` twice through Docker (created 20, unchanged 20,
+100 photos under `dev/products/`).
+
+To look at: Dependabot reports `cron-parser` 4.9.0 (moderate, through Medusa's `node-schedule`; older than Phase 3).
 
 **Owner's check (22 Dec 2026, on the owner's Windows laptop, reported by the owner):** all three points are settled.
-1. `pnpm storage:test` passed on the real R2 dev bucket. After `pnpm dev:reset`, the 20 dummy products were imported
-   again and the shop shows their photos from R2.
+1. Real R2, **corrected on 23 Dec 2026**: the first note said this had passed, but `.env` still had `FILE_STORAGE=local`
+   and all 100 photos were on the laptop. The owner then added the R2 keys and pasted the output: `pnpm storage:test` said
+   "Photo storage works … the bucket shiva-jewel-dev, folder /dev/" (save, open, delete); after `pnpm dev:reset` and a
+   new import, the database has 100 photos, all at the bucket's `r2.dev` address.
 2. The owner accepts the dummy products until Phase 13.
 3. Low-stock alert and stock change history (AD-02) go to Phase 11; category banner and texts (PL-06) to Phase 13.
 
@@ -106,7 +114,7 @@ Not verified: photos from R2's `incoming/` (tested with a stand-in). `pnpm catal
 (clean copy and the owner's laptop, 22 Dec 2026). GitHub CI passed on this branch (run 50924442041).
 
 Left for later phases, on purpose:
-- Phase 11: AD-02 low-stock alert and stock change history. Phase 13: PL-06 category banner and texts.
+- Phase 11: AD-02 low-stock alert (11.4) and stock change history (11.2). Phases 11.4 and 13: PL-06 banner and texts.
 - Phase 5 and 6: cart and reservations must apply the bestseller stock buffer; `src/catalogue/settings.ts` moves to
   the settings module.
 - Phase 13: storefront uses these routes, answers old addresses with the 301, and listens to `catalogue.revalidate`.

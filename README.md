@@ -33,6 +33,8 @@ from the Prompt Book. The requirements are in the PRD (v2.1).
 What you need on your computer is in the Prompt Book, Task 1.0: Git, Node.js 22 (see `.nvmrc`), pnpm, Docker
 Desktop (give it at least 6 GB of memory) and Claude Code. On Windows, keep this folder inside WSL2.
 
+Owner: follow `docs/owner-setup.md` step by step.
+
 Start the whole shop on your computer (the first time takes a few minutes):
 ```bash
 pnpm install
