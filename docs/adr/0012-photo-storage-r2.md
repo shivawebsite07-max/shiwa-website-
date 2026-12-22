@@ -21,6 +21,9 @@ Photos use Medusa's S3 provider (`@medusajs/medusa/file-s3` 2.25.1). R2 speaks m
   only. Deleting several files at once always sends a CRC32 checksum; old reports say R2 refused that.
   `pnpm storage:test` uses the same call, so the first run on the owner's computer settles it.
 
+- **Update, 23 Dec 2026:** `pnpm storage:test` passed on the real dev bucket from the owner's computer, including the
+  delete, and a catalogue import put 100 photos there. (A note of 22 Dec said so too early: that run was local.)
+
 ## Alternatives
 - A community R2 plugin: another dependency for what the official provider does.
 - Photos through the backend from a private bucket: slower, and nothing is secret in a product photo.

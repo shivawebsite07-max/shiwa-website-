@@ -39,7 +39,7 @@ cp .env.example .env
 2. Open the settings file: Windows `notepad.exe .env`, Mac `open -e .env`.
 3. Find the part "Product photos: Cloudflare R2". The lines are already there: change `FILE_STORAGE` to `s3` and fill in
    `S3_ENDPOINT`, `S3_FILE_URL` (the address from 1), `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` (from Bitwarden).
-   Save. Never paste the keys in a chat.
+   The Access Key ID has 32 characters, the Secret Access Key 64. Save. Never paste the keys in a chat.
 
 ## Step 4 · Start and test
 ```bash
@@ -59,5 +59,7 @@ http://localhost:9000/app, login `admin@example.com` / `devpassword123` (a test 
 Look at Products, one product's "Jewellery details", and Import catalogue.
 
 ## Later
-- Stop: `pnpm dev:down` (your data stays). Start: `pnpm dev:up`. New version: `git pull`, then `pnpm dev:up`.
+- Stop: `pnpm dev:down` (your data stays). Start: `pnpm dev:up`.
+- New version: `pnpm dev:down`, `git pull`, `pnpm install`, `pnpm dev:up`, in this order.
+- Products imported before R2 was on keep their photos on the computer: `pnpm dev:reset`, start, import again.
 - `pnpm dev:reset` deletes all shop data on your computer.
