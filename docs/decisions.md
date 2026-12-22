@@ -194,12 +194,12 @@ The draft answers were agreed on 21 Dec 2026. The blanks (Q6, Q7, Q9, Q10) still
 | Q3 | Does store credit expire? | No expiry | Phase 7 |
 | Q4 | How is shipping, the COD fee and gift wrap taxed (HSN/SAC and rate)? | Same rate as the jewellery (3%) until the CA says otherwise | Phase 5 (CA) |
 | Q5 | Invoice number format | `SJ/26-27/000001` (16 characters max) | Phase 8 (CA) |
-| Q6 | GSTIN, legal business name and entity type | ________ (dummy for now, owner 21 Dec 2026) | Phase 2A (policy pages, payment KYC) |
-| Q7 | Grievance officer: name, email, phone | ________ (dummy for now) | Phase 2A (policy pages) |
+| Q6 | GSTIN, legal business name and entity type | GSTIN 07AHFPM2872A1ZM (check digit verified; PAN type P = individual), name "Shiva Jewel's", Proprietorship; address 324, Ground Floor, Nawada Bazar, Najafgarh, New Delhi 110043 (owner, 22 Dec 2026). To confirm: the "Legal Name" line of the GST certificate (for a proprietorship it is often the proprietor's own name, with "Shiva Jewel's" as the trade name) | Phase 2A (policy pages, payment KYC) |
+| Q7 | Grievance officer: name, email, phone | Shubham, Manager, +91 79821 23506 (owner, 22 Dec 2026). Email still needed | Phase 2A (policy pages) |
 | Q8 | How long to keep abandoned guest carts and their phone numbers | 90 days, then anonymise | Phase 8 |
 | Q9 | Are any current pieces real 925 silver? (decision 23) | ________ | Phase 3 |
 | Q10 | Which staff need admin logins at launch, and with which role (owner / staff)? | Owner (me) as owner; backup person as staff: ________ | Phase 11 |
-| Q11 | Support hours (shown on policy pages, contact page and messages) | ________ (dummy for now) | Phase 2A (policy pages) |
+| Q11 | Support hours (shown on policy pages, contact page and messages) | 11:00 am – 7:00 pm, support and shop (owner, 22 Dec 2026). Days open still to confirm | Phase 2A (policy pages) |
 | Q12 | Date for the independent security review (conflict C2) | ________ | Book during Phase 12; review in Phase 14 |
 | Q13 | CA confirms GSTIN, HSN 7117 at 3%, and the tax on shipping / COD fee / gift wrap (Q4) | ________ | Phase 5 (tax code), final before Phase 8 |
 | Q14 | Partner signature on this file | ________ | Before launch (Phase 15) |
