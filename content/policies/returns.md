@@ -1,7 +1,7 @@
 ---
 title: Returns, exchange & refund policy
 slug: /policies/returns
-status: DRAFT for lawyer review
+status: Owner-approved draft (22 Dec 2026); lawyer review recommended
 last_updated: "{LAST_UPDATED}"
 ---
 
@@ -42,8 +42,6 @@ A reverse-pickup charge of **[₹99]** applies. It's deducted from the store cre
 
 These items are still covered if they arrive damaged, defective or wrong (see above).
 
-**LAWYER:** confirm the hygiene exclusion wording and the reverse-pickup charge disclosure (it is also shown next to the Pay button before payment).
-
 ## Our quality check on returned items
 
 Every returned piece is checked against the record we made when packing your order:
@@ -71,8 +69,6 @@ If a returned item fails this check, we can't accept the return. We'll send the 
 - Store credit has **no expiry** and can be used on any future order.
 - We tell you on WhatsApp (and by email if available) when your refund is processed.
 - Refunds for cancelled orders are covered in our [Cancellation policy](/policies/cancellation).
-
-**LAWYER:** confirm refund timelines and the wording "your bank may take a few more days".
 
 ## How to request a return or exchange
 

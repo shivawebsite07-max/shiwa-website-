@@ -1,7 +1,7 @@
 ---
 title: Privacy policy and privacy notice
 slug: /policies/privacy
-status: DRAFT for lawyer review
+status: Owner-approved draft (22 Dec 2026); lawyer review recommended
 last_updated: "{LAST_UPDATED}"
 ---
 
@@ -9,7 +9,7 @@ last_updated: "{LAST_UPDATED}"
 
 This notice explains what personal data Shiva Jewel collects, why, who we share it with, how long we keep it, and the rights you have. It's written for the Digital Personal Data Protection Act, 2023 ("DPDP Act") and the Digital Personal Data Protection Rules, 2025.
 
-**LAWYER:** Most DPDP Rules duties apply from 13 May 2027. We follow them from launch. Please confirm the notice meets the content and language requirements of the Rules (including availability in English and any Eighth Schedule language the customer asks for).
+You can ask for this notice in English or in any language listed in the Eighth Schedule of the Constitution of India: email {GRIEVANCE_EMAIL}.
 
 ## Who we are
 
@@ -39,8 +39,6 @@ This notice explains what personal data Shiva Jewel collects, why, who we share 
 - **You can withdraw consent at any time, as easily as you gave it:** in **My account → Message preferences**, from the cookie settings link in the website footer, by replying "STOP" to a marketing WhatsApp message, or by emailing {GRIEVANCE_EMAIL}.
 - We keep a record of when consent was given or withdrawn.
 
-**LAWYER:** confirm whether a registered Consent Manager needs to be mentioned.
-
 ## Who we share your data with
 
 We share only what each service needs to do its job for us:
@@ -58,14 +56,14 @@ We share only what each service needs to do its job for us:
 
 We may also share data when the law requires it (for example with tax authorities or law enforcement under a valid order). We **do not sell** your personal data.
 
-**LAWYER:** some of these providers may process data outside India. Confirm the cross-border transfer wording under the DPDP Act and Rules.
+Some of our service providers may store or process data outside India. We transfer data only as allowed under the DPDP Act, and never to a country the Government of India has restricted.
 
 ## How long we keep your data
 
 | Data | How long |
 |---|---|
 | Account and saved addresses | Until you delete your account |
-| Orders and GST invoices | **[72 months]** after the end of the financial year, as tax law requires (**LAWYER/CA:** confirm the period) |
+| Orders and GST invoices | **72 months** from the due date of the annual GST return for that financial year (about 7 years in total), as GST law requires (**LAWYER/CA:** CA to confirm; income-tax rules may add to this) |
 | UPI ID / bank details for COD refunds | Deleted as soon as the refund is complete |
 | Return photos and videos | **[6 months]** after the return is closed |
 | Abandoned carts of guest visitors | **[90 days]**, then anonymised |
@@ -84,7 +82,7 @@ Under the DPDP Act you can:
 - **Nominate** another person to exercise your rights if you die or become unable to, and
 - **Get your grievance resolved** by our Grievance Officer.
 
-To use these rights, use your account settings or email {GRIEVANCE_EMAIL}. We may need to confirm your identity with a one-time code to your registered phone number. **LAWYER:** add response timelines required by the DPDP Rules.
+To use these rights, use your account settings or email {GRIEVANCE_EMAIL}. We may need to confirm your identity with a one-time code to your registered phone number. **We reply within 30 days.**
 
 ## How we protect your data
 
@@ -94,7 +92,7 @@ Our server is accessible only through Cloudflare's protection. Staff access is l
 
 ## Children
 
-Our website is intended for people aged 18 and above. We don't knowingly collect personal data from children. **LAWYER:** confirm whether verifiable parental-consent wording is needed.
+Our website is intended for people aged 18 and above. We don't knowingly collect personal data from children. If we learn that we have collected a child's data, we will delete it.
 
 ## Cookies
 
@@ -109,7 +107,7 @@ Please contact our Grievance Officer first:
 {ADDRESS}
 Email: {GRIEVANCE_EMAIL} · Phone: {GRIEVANCE_PHONE} · {HOURS}
 
-If you're not satisfied with our response, you may complain to the **Data Protection Board of India**. **LAWYER:** add the Board's current complaint channel.
+If you're not satisfied with our response, you may complain to the **Data Protection Board of India** through the complaint channel on its official website. **LAWYER:** owner approved this wording on 22 Dec 2026 (Claude's draft); a lawyer's check is still recommended: the Board's exact complaint channel.
 
 ## Changes to this notice
 

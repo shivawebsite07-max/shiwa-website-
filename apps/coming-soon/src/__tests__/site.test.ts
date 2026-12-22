@@ -19,10 +19,14 @@ describe("parseSite", () => {
   it("reads the repository's content/site.json", () => {
     const site = parseSite(repoSite)
     expect(site.address).toEqual({
-      text: "324 Nawada Bazar, Najafgarh, New Delhi 110043",
+      text: "324, Ground Floor, Nawada Bazar, Najafgarh, New Delhi 110043",
       dummy: false,
     })
-    expect(site.gstin.dummy).toBe(true)
+    expect(site.gstin).toEqual({ text: "07AHFPM2872A1ZM", dummy: false })
+    // Still waiting on the owner: only the domain
+    expect(site.siteUrl.dummy).toBe(true)
+    expect(site.emailSupport.dummy).toBe(false)
+    expect(site.grievanceEmail.dummy).toBe(false)
   })
 
   it("strips [DUMMY] and remembers the flag", () => {

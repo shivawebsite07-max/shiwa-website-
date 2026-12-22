@@ -241,6 +241,19 @@ then move to `p=quarantine` (`infra/email/README.md`).
 - Open questions are asked **only when the phase that needs them starts**.
 
 ## Next
+Policy pages (22 Dec 2026): Claude drafted terms §10 "Limitation of liability" and answers to the 18 open policy points;
+the owner approved them all. Applied to `content/policies/` (terms, cancellation, COD, contact, grievance, returns,
+shipping, privacy; details in `docs/decisions.md` Part 0). Five points stay as hidden `LAWYER:` notes for a lawyer's
+check. The coming-soon build has no empty sections now; its test checks section 10 is on the terms page (72 pass).
+The live build now waits only for the domain.
+
+Shop details filled in `content/site.json` (22 Dec 2026, owner's answers to Q6, Q7, Q11): legal name, Proprietorship,
+GSTIN (check digit verified), full address, phone and WhatsApp, hours, map, Instagram and YouTube (tracking parts of the
+shared links removed), consumer-care contact and grievance officer. Then support and grievance email (shivawebsite07@gmail.com),
+open every day, and the GST legal name confirmed. Only `siteUrl` is still `[DUMMY]` (the domain is not chosen or bought
+yet); the live build stops naming just that field. Coming-soon tests updated to the real details (72 pass). Terms §10
+and the 18 open policy points: Claude's drafts approved by the owner (see below).
+
 Dev-tool security updates (22 Dec 2026, after Dependabot alerts were turned on and listed 43 alerts; none in code the
 running shop uses): pnpm overrides in the root `package.json` move cross-spawn 7.0.6→7.1.1 (1 critical, 2 high, Windows
 only, via ESLint), js-yaml 3.15.1/4.3.1→3.15.2/4.3.2 (2 high), semver, ajv, terser, protobufjs, postcss-selector-parser
@@ -281,7 +294,7 @@ None of them blocks Phase 1.
 | Branch protection on `main`, Dependabot alerts, `e2e` label: `docs/github-setup.md` | Owner chose "not now" (21 Dec 2026); before Phase 2B (first deploy) at the latest | Done 22 Dec 2026: ruleset `main` (active, default branch, no bypass): no deletion, no force push, pull request with 0 approvals, the 3 CI checks required and branch up to date. Dependabot security updates on (so alerts on). Actions settings (workflow permissions, fork approval) set by the owner; Claude can't read them from the session to confirm |
 | Approve the accepted `tar` audit exception (build tooling only, `audit-allowlist.json`) | Before 21 Mar 2027 review date | Open |
 | Confirm the policy drafts reached the lawyer | Start of Phase 2A | Done (21 Dec 2026) |
-| Lawyer: text for terms §10 "Limitation of liability" | Before the coming-soon site goes live | Open |
+| Lawyer: text for terms §10 "Limitation of liability" | Before the coming-soon site goes live | Owner approved Claude's draft (22 Dec 2026); lawyer's check of 5 points recommended before launch |
 | Phase 2A set-up on websites: Cloudflare, R2, Turnstile, Pages, Sentry, Telegram bot, UptimeRobot (`infra/cloudflare/README-2A.md`) | Now (Phase 2A) | In progress: Bitwarden + 2FA, Cloudflare + 2FA, R2 done (22 Dec 2026). Backups bucket: lifecycle delete after **36** days, bucket lock **9** days (lock shorter than delete, OK). Dev bucket key saved in Bitwarden. Telegram bot created, token rotated (the first one was shown in a chat), chat id found, both in Bitwarden. Sentry: org `shiva-website`, projects `shiva-backend` (Express) and `shiwa-website` (Next.js storefront), 2FA, data scrubber and no IP storage, both DSNs in Bitwarden. Pages: project `shivajewel`, **https://shivajewel.pages.dev** live as a preview (`SITE_MODE=preview` until Q6/Q7/Q11 are real). Turnstile widget for `shivajewel.pages.dev` + `localhost`, keys in Bitwarden. UptimeRobot terms read: business use allowed (section 3, since 26 May 2026). Gmail app password **on hold** until the owner can pass Google's verification (22 Dec 2026). UptimeRobot: account (Google sign-in), free plan shows 50 monitors, monitor `Coming-soon site` on https://shivajewel.pages.dev/ every 5 min, email alerts: **Up**. Left: Gmail app password (on hold), Pages build watch paths (not confirmed), `pnpm alert:test` and `pnpm tunnel:up` on the owner's computer |
 | Gmail app password for the shop's email (`infra/email/README.md`) | Now (Phase 2A) | Open |
 | CA confirmation of GSTIN, HSN 7117 at 3% (Q13), and the GST rounding rule in ADR 0003 (line level, to the paisa, halves up) | Before Phase 5 (final before Phase 8) | Deferred by owner |
