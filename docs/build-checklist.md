@@ -13,7 +13,7 @@ then 16 and 17 after launch.
 | 0 | Groundwork | Done (gate passed 21 Dec 2026) |
 | 1 | Repository and local foundation | Done (gate passed 21 Dec 2026; branch protection on 22 Dec 2026) |
 | 2A | Cloudflare, coming-soon site, email, tunnel | Code done; **gate failed 22 Dec 2026**, stays open (needs the domain) |
-| 3 | Catalogue and data model | Code done; **gate failed on one item 22 Dec 2026** (real products and photos in real R2) |
+| 3 | Catalogue and data model | Code done; **gate failed on one item 22 Dec 2026** (photos in the real R2: owner's test, `docs/owner-setup.md`; dummy products accepted until Phase 13) |
 | 4–17 | Everything else | Not started |
 
 ---
@@ -114,7 +114,7 @@ Gate
 - [x] Store API: filters, sorts, out-of-stock last, real stock; product detail with disclosure line
 - [x] Search API: code lookup (T01), typos and Hinglish (T02), suggestions, zero-result logging
 - [ ] 20 real products imported locally (images in R2 under the dev prefix): 20 dummy products so far
-- Left over: AD-02 low-stock alert and stock change history; PL-06 category banner and texts
+- Later, as planned: AD-02 low-stock alert (11.4) and stock change history (11.2); PL-06 banner and texts (11.4, 13)
 
 ## Phase 4 · Customer identity and privacy
 

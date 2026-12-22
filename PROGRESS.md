@@ -79,17 +79,24 @@ screens were clicked through in a real browser.
 - [x] Search API: T01, T02, suggestions, zero-result log (SR-06)
 - [ ] 20 real products imported locally, photos in R2 under the dev prefix (20 dummy products so far)
 
-To pass: (1) the owner runs `pnpm storage:test` and one import with their R2 key; (2) 20 real products, or the owner
-accepts dummies until Phase 13; (3) AD-02 and PL-06 leftovers built or given a phase.
+To pass, one thing is left: the owner runs `pnpm storage:test` and one import with their R2 key (`docs/owner-setup.md`).
+Settled on 22 Dec 2026 from existing decisions: dummy products count until Phase 13 (decision 0-g); the low-stock alert is
+Task 11.4 and stock change history is Task 11.2 (Prompt Book); the category banner and texts come with the content work
+in 11.4 and the category page in Phase 13.
+
+**Owner's steps rehearsed (22 Dec 2026):** fresh download of `main`, `.env`, `pnpm dev:up` (under 2 minutes in the cloud),
+`pnpm storage:test` (local and S3 stand-in), `pnpm catalogue:import` twice through Docker (created 20, unchanged 20,
+100 photos under `dev/products/`). `pnpm install` on the computer itself isn't needed for this.
+
+To look at: Dependabot reports `cron-parser` 4.9.0 (moderate, through Medusa's `node-schedule`; older than Phase 3).
 
 **R2 test prepared (22 Dec 2026, ADR 0012):** `.env` can now switch local Docker to R2 (it was fixed to local), no ACL
 header, `S3_PREFIX`, `pnpm storage:test`, corrected owner guide (part 2, steps 6–9).
 
-Not verified: photos from R2's `incoming/` (tested with a stand-in; there are no R2 keys here), and `pnpm catalogue:import`
-through Docker (the script behind it was run directly). GitHub CI passed on this branch (run 50924442041).
+Not verified: photos from R2's `incoming/` (tested with a stand-in; there are no R2 keys here). GitHub CI passed on this branch (run 50924442041).
 
 Left for later phases, on purpose:
-- No date yet: AD-02 low-stock alert and stock change history; PL-06 category banner and texts.
+- Phase 11: AD-02 low-stock alert (11.4) and stock change history (11.2). Phases 11.4 and 13: PL-06 banner and texts.
 - Phase 5 and 6: cart and reservations must apply the bestseller stock buffer; `src/catalogue/settings.ts` moves to
   the settings module.
 - Phase 13: storefront uses these routes, answers old addresses with the 301, and listens to `catalogue.revalidate`.
