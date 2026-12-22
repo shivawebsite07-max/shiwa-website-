@@ -1,5 +1,6 @@
 import {
   allowFields,
+  authenticate,
   configureStoreSearch,
   defineMiddlewares,
   errorHandler,
@@ -7,12 +8,14 @@ import {
   type MedusaErrorHandlerFunction,
 } from "@medusajs/framework/http"
 import * as Sentry from "@sentry/node"
+import { guardCustomerSession, staffLoginOnly } from "../auth/session"
 import { reportRequestError } from "../lib/sentry"
 import {
   checkPriceListPrices,
   checkReopenedPriceList,
   limitPerMinute,
   noteWhoChangedPrices,
+  refuseUnprovenContact,
   receiveImportFiles,
 } from "./_middlewares"
 
@@ -35,6 +38,17 @@ const reportingErrorHandler: MedusaErrorHandlerFunction = (error, req, res, next
 export default defineMiddlewares({
   errorHandler: reportingErrorHandler,
   routes: [
+    // Logins (Task 4.2, ADR 0014). The first two run before everything else on these paths.
+    { matcher: "/store/{*splat}", middlewares: [guardCustomerSession] },
+    { matcher: "/auth/{*splat}", middlewares: [staffLoginOnly] },
+    // Against floods only; the real limits on codes are in src/auth/codes.ts
+    { method: ["POST"], matcher: "/store/auth/otp/{*splat}", middlewares: [limitPerMinute(60)] },
+    {
+      method: ["POST"],
+      matcher: "/store/auth/logout",
+      middlewares: [authenticate("customer", ["bearer"])],
+    },
+    { method: ["POST"], matcher: "/store/customers/me", middlewares: [refuseUnprovenContact] },
     {
       method: ["POST"],
       matcher: "/store/search",

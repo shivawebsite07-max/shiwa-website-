@@ -3,7 +3,7 @@
 Every requirement ID in PRD sections 14 and 17 (GL-01 … AD-23, 137 IDs) and every test T01–T42 from PRD section 22.
 The PRD is the source of truth; the text copies are in `docs/prd/`. Update this file at the end of every task.
 
-Last updated: 22 Dec 2026 (Phase 4, Task 4.1). Paths without a folder are under `apps/backend/`; `*.spec.ts` files are in its `integration-tests/http/`.
+Last updated: 22 Dec 2026 (Phase 4, Tasks 4.1–4.2). Paths without a folder are under `apps/backend/`; `*.spec.ts` files are in its `integration-tests/http/`.
 
 ## How to read this file
 
@@ -82,7 +82,7 @@ Last updated: 22 Dec 2026 (Phase 4, Task 4.1). Paths without a folder are under 
 | CT-07 | Cart is saved across devices for logged-in customers, and on the device for 30 days for guests. (§14.6) | Should | P1 | 13 (UI) | todo | | |
 | CT-08 | Gift wrap and message card (paid add-on, never pre-ticked). (§14.6) | Should | P1 | 5, 13 (UI) | todo | | |
 | CO-01 | Single-page, mobile-first checkout in three clear steps: Contact & address → Delivery → Payment. (§14.7) | Must | P1 | 13 (UI) | todo | | |
-| CO-02 | Login with an OTP sent on WhatsApp (one-tap fill on Android) or continue as guest. (§14.7) | Must | P1 | 4, 13 (UI) | in progress (code messages sent by email, and WhatsApp to the test inbox; login itself in Task 4.2; real WhatsApp in Phase 10) | `src/messaging/`, `src/lib/whatsapp/` | `messages.spec.ts` |
+| CO-02 | Login with an OTP sent on WhatsApp (one-tap fill on Android) or continue as guest. (§14.7) | Must | P1 | 4, 13 (UI) | in progress (login by email works; WhatsApp login built, switched off until Phase 10; designed screens in Phase 13) | `src/auth/`, `src/api/store/auth/`, `src/messaging/`, storefront `src/lib/data/login.ts` | `login.spec.ts`, `messages.spec.ts` |
 | CO-03 | Address: pincode first, which auto-fills city and state. (§14.7) | Must | P1 | 4, 13 (UI) | todo | | |
 | CO-04 | Validation: 10-digit Indian mobile, 6-digit serviceable pincode, required fields. (§14.7) | Must | P1 | 4, 13 (UI) | todo | | |
 | CO-05 | Delivery options with dates and costs: Standard (3–7 days) and Same-day / next-day in Delhi NCR (eligible … (§14.7) | Must | P1 | 5, 13 (UI) | todo | | |
@@ -102,7 +102,7 @@ Last updated: 22 Dec 2026 (Phase 4, Task 4.1). Paths without a folder are under 
 | OP-03 | GST invoice PDF created automatically, attached to the email and downloadable from the account. (§14.8) | Must | P1 | 8 | todo | | |
 | OP-04 | Customer can cancel before dispatch from the account. (§14.8) | Must | P1 | 6 | todo | | |
 | OP-05 | COD verification: a WhatsApp message with "Confirm / Cancel" buttons. (§14.8) | Must | P1 | 6, 10 (buttons) | todo | | |
-| AC-01 | Login or sign-up with an OTP sent on WhatsApp (SMS fallback later, if needed). (§14.9) | Must | P1 | 4 | in progress (code messages sent by email, and WhatsApp to the test inbox; login itself in Task 4.2; real WhatsApp in Phase 10) | `src/messaging/`, `src/lib/whatsapp/` | `messages.spec.ts` |
+| AC-01 | Login or sign-up with an OTP sent on WhatsApp (SMS fallback later, if needed). (§14.9) | Must | P1 | 4 | in progress (login by email works; WhatsApp login built, switched off until Phase 10; designed screens in Phase 13) | `src/auth/`, `src/api/store/auth/`, `src/messaging/`, storefront `src/lib/data/login.ts` | `login.spec.ts`, `messages.spec.ts` |
 | AC-02 | My orders: list, status, details, invoice download, track, reorder. (§14.9) | Must | P1 | 13 | todo | | |
 | AC-03 | Saved addresses, and return / exchange requests with status (wishlist added in P2). (§14.9) | Must | P1 | 13 | todo | | |
 | AC-04 | Profile and message preferences (opt out of WhatsApp, SMS or email marketing at any time). (§14.9) | Must | P1 | 4 | todo | | |
@@ -182,7 +182,7 @@ Last updated: 22 Dec 2026 (Phase 4, Task 4.1). Paths without a folder are under 
 | T18 | Return request on day 6 and on day 8 → Allowed on day 6; not offered on day 8 | Launch gate | P1 | Task 7.4; again in 13.3, 14 | todo | | |
 | T19 | Return with a wrong tag number or a weight outside tolerance → QC fails; no refund; the piece is sent back with photos | Launch gate | P1 | Task 7.4; again in 11.3, 14 | todo | | |
 | T20 | Customer cancels a prepaid order before dispatch → Automatic full refund; stock restored; ledger and credit note correct | Launch gate | P1 | Task 6.8, 7.2; again in 14 | todo | | |
-| T21 | Request an OTP 4 times in 5 minutes → The fourth request is blocked with a wait message | Launch gate | P1 | Task 4.2; again in 13.3, 14 | todo | | |
+| T21 | Request an OTP 4 times in 5 minutes → The fourth request is blocked with a wait message | Launch gate | P1 | Task 4.2; again in 13.3, 14 | in progress (passes at API level; again later) | `src/auth/codes.ts`, `src/modules/logins/` | `login.spec.ts`: \"T21: …\" |
 | T22 | A packer opens settings, exports customers, or calls an admin API directly → Denied, and logged in the audit log | Launch gate | P1 | Task 11.1; again in 14 | todo | | |
 | T23 | (P2) Review submitted by a non-buyer → Not allowed; buyer reviews show "Verified buyer" | P2 gate | P2 | Task 16.1; again in — | todo | | |
 | T24 | Counter sale entered on the phone screen → Online stock drops at once; entry is in the audit log | Launch gate | P1 | Task 6.8 (API), 11.3 (screen); again in 14 | todo | | |
@@ -198,7 +198,7 @@ Last updated: 22 Dec 2026 (Phase 4, Task 4.1). Paths without a folder are under 
 | T34 | Customer A changes the ID in the URL to open customer B's order, invoice or … → "Not found"; attempt logged | Launch gate | P1 | Task 4.3; again in 12.1, 14 | todo | | |
 | T35 | A single-use coupon used from two tabs at once → Exactly one succeeds | Launch gate | P1 | Task 5.5; again in 14 | todo | | |
 | T36 | Refund double-clicked, retried after a timeout, and an over-refund attempted → Exactly one refund; the over-refund is rejected by the database | Launch gate | P1 | Task 7.2; again in 14 (chaos) | todo | | |
-| T37 | OTP requested 50 times from one IP for different numbers → Blocked; Turnstile challenge; alert sent | Launch gate | P1 | Task 4.2; again in 14 | todo | | |
+| T37 | OTP requested 50 times from one IP for different numbers → Blocked; Turnstile challenge; alert sent | Launch gate | P1 | Task 4.2; again in 14 | in progress (passes at API level; again later) | `src/auth/codes.ts`, `src/lib/turnstile.ts` | `login.spec.ts`: \"T37: …\" (2) |
 | T38 | Admin or staging opened without a Cloudflare Access login → Blocked before reaching the server | Launch gate | P1 | Task 2B.3; again in 14 | todo | | |
 | T39 | Refund and shipping webhooks arrive out of order → Final status correct; no invalid status move | Launch gate | P1 | Task 6.3, 7.2, 9.3; again in 14 | todo | | |
 | T40 | k6 load test: 100 shoppers at once with 10 orders a minute, then raised to 3–5× → At 100: errors under 1%, checkout p95 under 1.5 s. | Launch gate | P1 | Task 14.2; again in Before every festive sale | todo | | |
@@ -278,3 +278,7 @@ Decisions: `docs/decisions.md` Part 0 item 8 (email codes first, WhatsApp from P
 | Message log without text, code or full receiver (PRD §18, §12 logs) | 4.1 | `src/modules/messages/` | `messages.spec.ts`: "the database refuses …", "logs neither the code nor the address" | done + tested |
 | WhatsApp behind an interface; test inbox until Phase 10; live shop refuses the test inbox | 4.1 | `src/lib/whatsapp/`, `medusa-config.ts` | `whatsapp.test.ts`; by hand: `APP_ENV=production` stops the start | done + tested |
 | Real WhatsApp Cloud API sender, its error names, `POST /hooks/whatsapp` with signature check | 4.1 → 10 | — | — | deferred (owner, 22 Dec 2026): Phase 10, before the launch gate |
+| Login codes: limits per receiver, internet address and day, 5 minutes, 5 tries, one use, only hashes saved, Turnstile, one alert per full limit (PRD §12) | 4.2 | `src/auth/codes.ts`, `src/modules/logins/`, `src/lib/turnstile.ts`, ADR 0014 | `login.spec.ts` (42), `auth.test.ts`, `turnstile.test.ts`, `indian-mobile.test.ts`; by hand in a browser with Cloudflare's real test service | done + tested |
+| Sessions of 30 days, log out on one or all devices at once; Medusa's `/auth` closed for customers | 4.2 | `src/auth/session.ts`, `medusa-config.ts` | `login.spec.ts`: "staying logged in", "Medusa's own ways in" | done + tested ("all devices" button: Phase 13) |
+| Second way to log in after a code; guest cart comes along | 4.2 | `src/auth/account.ts`, `src/auth/cart.ts` | `login.spec.ts`: "a second way to log in", "the cart" | done + tested (screen: Phase 13) |
+| Shop settings with a record of every change; admin page "Login codes" with today's count (rule 13) | 4.2 | `src/settings/`, `src/modules/shop-settings/`, `src/admin/routes/login-codes/` | `login.spec.ts`: "the owner's page" | done + tested |

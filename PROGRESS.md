@@ -3,7 +3,7 @@
 ## Current phase
 **Phase 4 · Customer identity and privacy.** Plan approved by the owner on 22 Dec 2026, with email login first and
 WhatsApp from Phase 10 (`docs/decisions.md` Part 0, item 8).
-- [x] 4.1 Message sender · [ ] 4.2 Login with a code · [ ] 4.3 Ownership · [ ] 4.4 Addresses · [ ] 4.5 Privacy
+- [x] 4.1 Message sender · [x] 4.2 Login with a code · [ ] 4.3 Ownership · [ ] 4.4 Addresses · [ ] 4.5 Privacy
 
 **Must be done before launch (moved out of Phase 4):** real WhatsApp sending and Meta's delivery reports (Phase 10), and
 a working email account for the shop (the Gmail app password is on hold).
@@ -45,6 +45,24 @@ Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026
   (guide parts 6 and 7) and runs `pnpm alert:test`
 
 ## Done
+
+### Phase 4, Task 4.2 · Login with a code (22 Dec 2026)
+ADR 0014. AC-01, CO-02, T21, T37. Customers log in with a 6-digit code instead of a password.
+- **Email login works.** WhatsApp login is built and tested, but switched off until Phase 10 (admin, Login codes).
+- **Limits** as decided: 3 codes in 10 minutes and 10 a day per person, 20 an hour per internet address, 300 emails and
+  500 WhatsApp codes a day. The owner gets one alert when an address or a day's limit is used up.
+- **Logged in for 30 days.** Logging out, on one device or all, works at once. Password sign-up is closed for customers;
+  staff log in as before.
+- The guest cart comes along. A phone or email is added to an account only after a code.
+- New admin page **Login codes**; new settings module that keeps every change. No new packages.
+- The storefront has a plain working login page. "Log out of all devices", adding a phone and the design: Phase 13.
+- Limits are counted in PostgreSQL, not Redis as the task said: a Redis client would have been a new package.
+- Tried in a real browser with Cloudflare's real test service. Test results: backend unit 365 passed · shared 142 · coming-soon 72 ·
+  integration 3 + 114 (42 new) · scripts, pins, audit OK.
+- Accepted one new audit warning (axios, published today, only in Medusa's statistics and test tools), re-check by
+  31 Jan 2027: `audit-allowlist.json`.
+- Cloud sessions for this repository now use the environment "shiwa-website", which also allows Cloudflare's Turnstile
+  and documentation and data.gov.in.
 
 ### Phase 4, Task 4.1 · Message sender (22 Dec 2026)
 ADR 0013. Messages to customers go through the queue: `queueMessage()` in `src/messaging/queue.ts`.
@@ -130,7 +148,8 @@ Left for later phases, on purpose:
 - Phase 5 and 6: cart and reservations must apply the bestseller stock buffer; `src/catalogue/settings.ts` moves to
   the settings module.
 - Phase 13: storefront uses these routes, answers old addresses with the 301, and listens to `catalogue.revalidate`.
-- Phase 2B: set `CATALOGUE_IMPORT_DIR` and `TRUSTED_IP_HEADER` on the server.
+- Phase 2B: set `CATALOGUE_IMPORT_DIR` and `TRUSTED_IP_HEADER` on the server (also for the storefront, same name; our
+  proxy must overwrite it on both), and the real Turnstile keys. The live shop refuses to start without them.
 - Phase 11: only the owner role may import, export and change prices.
 
 ### Phase 2A · Task closer and self-review (22 Dec 2026)
@@ -373,7 +392,7 @@ Full phase-by-phase checklist (done, paused, left, and the information needed fr
 1. Owner: follow `infra/cloudflare/README-2A.md` parts 1–7 (and part 8 for the Pages site).
 2. Owner: run `pnpm tunnel:up` and `pnpm alert:test` once on your computer (they can't run from the build sandbox).
 3. Owner: try the import and the admin pages (`pnpm dev:up`, then admin → Import catalogue).
-4. Phase 4, Task 4.2 · Login with a code by email or phone.
+4. Phase 4, Task 4.3 · Ownership checks on every route.
 
 ## Open questions for the owner
 Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.

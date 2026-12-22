@@ -19,6 +19,7 @@ number, keep it to one page. Never rewrite an accepted ADR: write a new one that
 | [0011](0011-search-on-postgres.md) | Search on PostgreSQL behind a SearchProvider | accepted (Task 3.6) |
 | [0012](0012-photo-storage-r2.md) | Photo storage on Cloudflare R2 | accepted (Tasks 1.2, 3.3) |
 | [0013](0013-messages.md) | Messages to customers: queue, log, channels | accepted (Task 4.1) |
+| [0014](0014-login-with-a-code.md) | Login with a code, sessions, shop settings | accepted (Task 4.2) |
 
 Note: the Prompt Book names these "ADR-001 stack" and "ADR-002 money". Because 0001 was already used in Phase 0,
 the stack ADR is 0002 and the money ADR (Task 1.4) will be 0003 and the test-runner ADR 0004.

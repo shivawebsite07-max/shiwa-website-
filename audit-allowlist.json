@@ -126,6 +126,12 @@
       "package": "tar",
       "reason": "tar 7.x is only reached through Medusa's build tooling (@medusajs/medusa > @medusajs/bundler > @vercel/nft > @mapbox/node-pre-gyp > tar), which unpacks native-module downloads while building. The running shop never unpacks archives from users. The fix is tar 8 (a new major version), which node-pre-gyp does not support; forcing it could break builds. Re-check when Medusa is upgraded.",
       "reviewBy": "2027-03-21"
+    },
+    {
+      "id": "GHSA-6746-99mh-37fc",
+      "package": "axios",
+      "reason": "Published 22 Dec 2026. Only harmful together with another flaw that already changed Object.prototype. axios 1.20 is only used by Medusa's usage statistics (@medusajs/telemetry), the SendGrid provider we don't use, and test tools (@medusajs/test-utils); it never handles customer input. The fix (1.21.0) should come with the next Medusa update.",
+      "reviewBy": "2027-01-31"
     }
   ]
 }

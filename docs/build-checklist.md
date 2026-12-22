@@ -119,7 +119,7 @@ Gate
 ## Phase 4 · Customer identity and privacy
 
 - [x] 4.1 Message sender: email, and WhatsApp to the test inbox (real WhatsApp moved to Phase 10)
-- [ ] 4.2 Login with a code by email or phone, as a Medusa auth provider
+- [x] 4.2 Login with a code by email or phone, as a Medusa auth provider
 - [ ] 4.3 Ownership guard and the route sweep test
 - [ ] 4.4 Addresses and pincode lookup
 - [ ] 4.5 Consent records, preferences and account deletion

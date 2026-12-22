@@ -1,0 +1,75 @@
+import { describe, expect, it } from "vitest"
+
+import { SETTINGS } from "../../settings"
+import { networkOf } from "../codes"
+import { assertLoginSettings } from "../config"
+import { maskReceiver, readReceiver } from "../receiver"
+
+describe("readReceiver", () => {
+  it("gives one spelling for one address", () => {
+    expect(readReceiver({ email: " Priya@Example.COM " })).toEqual({
+      channel: "email",
+      to: "priya@example.com",
+    })
+    expect(readReceiver({ phone: "098123 45610" })).toEqual({
+      channel: "whatsapp",
+      to: "+919812345610",
+    })
+  })
+  it.each([
+    {},
+    { email: "a@example.com", phone: "9812345610" },
+    { email: "priya" },
+    { email: "" },
+    { email: "a@example.com\nbcc: b@example.com" },
+    { phone: "+14155550123" },
+  ])("refuses %j", (input) => expect(() => readReceiver(input)).toThrow())
+  it("is masked for logs", () => {
+    expect(maskReceiver({ channel: "whatsapp", to: "+919812345610" })).toBe("98******10")
+    expect(maskReceiver({ channel: "email", to: "priya@example.com" })).toBe("pr***@example.com")
+  })
+})
+
+describe("networkOf", () => {
+  it.each([
+    ["203.0.113.5", "203.0.113.5"],
+    ["::ffff:203.0.113.5", "203.0.113.5"],
+    ["2001:db8:1:2:aaaa:bbbb:cccc:dddd", "2001:db8:1:2"],
+    ["2001:0DB8:0001:0002::1", "2001:db8:1:2"],
+    ["2001:db8::1", "2001:db8:0:0"],
+    ["::1", "0:0:0:0"],
+    ["?", "?"],
+  ])("%s counts as %s", (ip, network) => expect(networkOf(ip)).toBe(network))
+})
+
+describe("assertLoginSettings", () => {
+  const live = {
+    APP_ENV: "production",
+    TURNSTILE_SECRET_KEY: "0x4AAAAAAAfakefakefake",
+    TRUSTED_IP_HEADER: "x-visitor-ip",
+  }
+  it("lets the live shop start with its own key and the visitors' addresses", () => {
+    expect(() => assertLoginSettings(live)).not.toThrow()
+  })
+  it.each([
+    [{ TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA" }, "test key"],
+    [{ TURNSTILE_SECRET_KEY: undefined }, "TURNSTILE_SECRET_KEY"],
+    [{ TRUSTED_IP_HEADER: "" }, "TRUSTED_IP_HEADER"],
+  ])("stops the live shop with %j", (change, message) => {
+    expect(() => assertLoginSettings({ ...live, ...change })).toThrow(message)
+  })
+  it("asks for nothing on the owner's computer", () => {
+    expect(() => assertLoginSettings({ APP_ENV: "development" })).not.toThrow()
+  })
+})
+
+it("has the owner's limits as defaults, and WhatsApp login off", () => {
+  expect(SETTINGS.login_codes.parse({})).toEqual({
+    per_receiver_10_min: 3,
+    per_receiver_day: 10,
+    per_ip_hour: 20,
+    email_per_day: 300,
+    whatsapp_per_day: 500,
+    whatsapp_login: false,
+  })
+})

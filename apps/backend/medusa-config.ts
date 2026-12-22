@@ -1,5 +1,6 @@
 import { defineConfig, loadEnv } from "@medusajs/framework/utils"
 
+import { assertLoginSettings } from "./src/auth/config"
 import {
   booleanEnv,
   fileStorage,
@@ -18,6 +19,8 @@ const env = process.env
 assertNoLiveKeys(env)
 // Refuses to start the live shop while emails or WhatsApp messages go to the test inbox (Task 4.1).
 assertMessageSettings(env)
+// Refuses to start the live shop without a real Turnstile key and visitors' real addresses (Task 4.2).
+assertLoginSettings(env)
 const redisUrl = requireEnv(env, "REDIS_URL")
 const files = fileStorage(env)
 const mode = workerMode(env)
@@ -35,6 +38,8 @@ module.exports = defineConfig({
       authCors: requireEnv(env, "AUTH_CORS"),
       jwtSecret: secretEnv(env, "JWT_SECRET"),
       cookieSecret: secretEnv(env, "COOKIE_SECRET"),
+      // Staff log in with a password. Customers never use Medusa's /auth routes: see src/auth (ADR 0014).
+      authMethodsPerActor: { user: ["emailpass"], customer: [] },
     },
   },
   admin: {
@@ -51,6 +56,18 @@ module.exports = defineConfig({
     { resolve: "./src/modules/redirects" },
     { resolve: "./src/modules/catalogue" },
     { resolve: "./src/modules/messages" },
+    { resolve: "./src/modules/logins" },
+    { resolve: "./src/modules/shop-settings" },
+    {
+      resolve: "@medusajs/medusa/auth",
+      options: {
+        providers: [
+          { resolve: "@medusajs/medusa/auth-emailpass", id: "emailpass" },
+          { resolve: "./src/modules/code-login", id: "email-code" },
+          { resolve: "./src/modules/code-login", id: "phone-code" },
+        ],
+      },
+    },
     {
       resolve: "@medusajs/medusa/event-bus-redis",
       options: {

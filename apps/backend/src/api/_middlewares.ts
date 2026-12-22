@@ -120,6 +120,18 @@ export function noteWhoChangedPrices(
   next()
 }
 
+/** A phone number gets into an account only after a code proved it (Task 4.2): /store/customers/me/contacts. */
+export function refuseUnprovenContact(
+  req: MedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction,
+): void {
+  if (req.body && typeof req.body === "object" && "phone" in req.body) {
+    throw refuse("Please confirm the new mobile number with a code first.")
+  }
+  next()
+}
+
 export function limitPerMinute(perMinute: number) {
   const limiter = new RateLimiter(perMinute)
   return (req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction): void => {

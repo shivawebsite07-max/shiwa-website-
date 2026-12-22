@@ -1,0 +1,68 @@
+import { randomInt } from "node:crypto"
+import type { MedusaContainer } from "@medusajs/framework/types"
+import { Modules } from "@medusajs/framework/utils"
+
+import { SITEVERIFY_URL } from "../../src/lib/turnstile"
+import { eventually } from "./shop"
+
+const MAILPIT = process.env.MAILPIT_API_URL ?? "http://127.0.0.1:8025/api/v1"
+
+/** The visitor's address in tests: set per request with this header. */
+export const IP_HEADER = "x-test-ip"
+process.env.TRUSTED_IP_HEADER = IP_HEADER
+process.env.TURNSTILE_SECRET_KEY = "fake-secret"
+
+/** Never throws for a 4xx answer, so tests can look at it. */
+export const quiet = { validateStatus: () => true }
+
+export const newEmail = () => `priya.${randomInt(1e9).toString(36)}@example.com`
+/** Fake numbers; the first and last two digits differ, so each finds its own message in the test inbox */
+export const newPhone = () => `9${randomInt(10)}000000${String(randomInt(100)).padStart(2, "0")}`
+export const newIp = () => `198.51.${randomInt(256)}.${randomInt(256)}`
+
+export async function publishableKey(container: MedusaContainer): Promise<string> {
+  const key = await container
+    .resolve(Modules.API_KEY)
+    .createApiKeys({ title: "Test", type: "publishable", created_by: "test" })
+  return key.token
+}
+
+/**
+ * Cloudflare's answer, faked: the token "robot" fails, "down" is a broken Cloudflare, everything else is a person.
+ * All other requests go out as usual.
+ */
+export function fakeTurnstile(): jest.SpyInstance {
+  const real = globalThis.fetch
+  return jest.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+    if (String(input) !== SITEVERIFY_URL) return real(input, init)
+    const token = (init?.body as URLSearchParams).get("response")
+    if (token === "down") throw new TypeError("fetch failed")
+    return Response.json(
+      token === "robot"
+        ? { success: false, "error-codes": ["invalid-input-response"] }
+        : { success: true, "error-codes": [] },
+    )
+  })
+}
+
+type Mail = { ID: string; Subject: string; Created: string }
+
+/** The newest code that the test inbox got for this email or mobile number. */
+export async function codeFor({ email, phone }: { email?: string; phone?: string }, nth = 1) {
+  const mobile = phone?.replace(/\D/g, "").slice(-10)
+  const query = email
+    ? `to:"${email}"`
+    : `subject:"sj_login_otp for ${mobile?.slice(0, 2)}******${mobile?.slice(-2)}"`
+  return eventually(async () => {
+    const found = await fetch(`${MAILPIT}/search?query=${encodeURIComponent(query)}`)
+    const { messages } = (await found.json()) as { messages: Mail[] }
+    if (messages.length < nth) throw new Error(`Only ${messages.length} of ${nth} messages arrived`)
+    const newest = messages.sort((a, b) => b.Created.localeCompare(a.Created))[0] as Mail
+    const { Text } = (await (await fetch(`${MAILPIT}/message/${newest.ID}`)).json()) as {
+      Text: string
+    }
+    const code = /\b\d{6}\b/.exec(Text)?.[0]
+    if (!code) throw new Error("There is no code in the message")
+    return code
+  })
+}
