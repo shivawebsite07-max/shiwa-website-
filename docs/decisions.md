@@ -93,7 +93,9 @@ Things that need care while everything runs on your computer:
   product if only one has that number; if several do, the customer sees those few.
 - **New packages allowed:** BullMQ, a CSV reader, a ZIP reader, `sharp` if needed; exact versions, nothing paid. Used:
   `csv-parse` and `yauzl`, plus `multer` (upload form; already inside Medusa). BullMQ and `sharp` weren't needed (ADR 0009).
-- **Until the real sheet is ready, the 20 dummy products are used.**
+- **Until the real sheet is ready, the 20 dummy products are used.** Confirmed on 22 Dec 2026: they stay until Phase 13.
+- **Phase 3 leftovers (22 Dec 2026):** low-stock alert and stock change history (AD-02) in Phase 11; category banner and
+  texts (PL-06) in Phase 13.
 
 ---
 
