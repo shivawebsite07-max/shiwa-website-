@@ -1,7 +1,7 @@
 ---
 title: Cash on delivery (COD) policy
 slug: /policies/cod
-status: DRAFT for lawyer review
+status: Owner-approved draft (22 Dec 2026); lawyer review recommended
 last_updated: "{LAST_UPDATED}"
 ---
 
@@ -38,7 +38,7 @@ You can also confirm or cancel by replying to us on WhatsApp at {WHATSAPP}.
 
 ## Paying the courier
 
-Please keep the exact amount ready when the courier arrives. Most couriers accept cash. Some also accept UPI at the door, but we can't guarantee it. **LAWYER:** confirm wording; operations to confirm courier capabilities.
+Please keep the exact amount ready when the courier arrives. Most couriers accept cash. Some also accept UPI at the door, but we can't guarantee it.
 
 ## Refused deliveries
 

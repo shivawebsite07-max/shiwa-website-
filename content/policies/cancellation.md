@@ -1,7 +1,7 @@
 ---
 title: Cancellation policy
 slug: /policies/cancellation
-status: DRAFT for lawyer review
+status: Owner-approved draft (22 Dec 2026); lawyer review recommended
 last_updated: "{LAST_UPDATED}"
 ---
 
@@ -40,4 +40,4 @@ If we cancel, you get a **full refund** of anything you paid, and you pay **no c
 
 ## No cancellation charges
 
-We don't charge you for cancelling before dispatch. **LAWYER:** confirm against Rule 4(10) of the Consumer Protection (E-Commerce) Rules 2020 (no cancellation charges unless the seller bears similar charges when it cancels).
+We don't charge you for cancelling before dispatch.

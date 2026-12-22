@@ -354,7 +354,7 @@ Gate
 |---|---|
 | Domain, DNS, SSL, Resend email domain, `dev-api` tunnel, real-domain coming-soon site | Owner decision: domain last (Phase 2A gate stays open) |
 | Gmail app password | Owner passing Google's verification |
-| Coming-soon site going live (not preview) | The lawyer's terms §10 and the domain (not chosen or bought yet) |
+| Coming-soon site going live (not preview) | The domain (not chosen or bought yet). Policy wording approved by the owner 22 Dec 2026; a lawyer's check is still recommended |
 | Tests on the owner's computer (Telegram, Sentry, R2 upload, tunnel) | Owner's computer set up (Task 1.0) |
 | R2 tokens for media, private, backups | Phase 2B |
 | WhatsApp templates submission | Meta business verification |
@@ -369,7 +369,7 @@ Gate
 | Grievance officer (Q7): name, designation, phone, email given 22 Dec 2026 | Policy pages (law requires it) | Coming-soon live |
 | Support and shop hours (Q11): every day, 11 am – 7 pm, given 22 Dec 2026 | Site, policies | Coming-soon live |
 | Shop phone, WhatsApp number, support email, address/map link, Instagram, YouTube, consumer-care name | Site footer and policies | Coming-soon live |
-| Lawyer's final text, incl. terms §10 "Limitation of liability" | Policy pages | Coming-soon live |
+| ~~Terms §10 and the 18 policy points~~ drafted by Claude, approved by owner 22 Dec 2026; lawyer's check recommended (5 points) | Policy pages | Before launch |
 | Domain name you want (.in and .com) | Everything web and email | When you decide to connect it |
 | Any real 925 silver pieces? (Q9) | Product data model | Start of Phase 3 |
 | Real first 20 products: data sheet and photos | Catalogue import | Phase 3 (dummy OK); real before Phase 13 |

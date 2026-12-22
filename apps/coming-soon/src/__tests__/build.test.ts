@@ -119,10 +119,13 @@ describe("preview build of the repository's real content (some details still dum
     expect(read(out, "_headers")).toContain("X-Robots-Tag: noindex")
   })
 
-  it("reports the empty limitation-of-liability section so it is not forgotten", () => {
-    expect(result.warnings).toEqual([
-      '/policies/terms: section "10. Limitation of liability" has no text yet (left out).',
-    ])
+  it("has no empty sections, and the terms show section 10 (limitation of liability)", () => {
+    expect(result.warnings).toEqual([])
+    const terms = read(out, "policies/terms.html")
+    expect(terms).toMatch(
+      /10\. Limitation of liability<\/h2>[\s\S]*10\.1<\/strong> Nothing in these terms/,
+    )
+    expect(terms).toContain("courts at New Delhi")
   })
 })
 

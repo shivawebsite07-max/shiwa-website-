@@ -71,8 +71,17 @@ Things that need care while everything runs on your computer:
   Resend email domain and `dev-api` tunnel. Phase 2A therefore stays open until the domain is connected; this
   overrides "domain last" for the purpose of closing Phase 2A.
 - **Q6, Q7, Q11: dummy values for now.** `content/site.json` marks them `[DUMMY]`; the coming-soon site's live
-  build refuses to publish them.
+  build refuses to publish them. *(Answered on 22 Dec 2026: see Part 4.)*
 - **Policy drafts reached the lawyer**; publish them with the LAWYER/owner notes removed (the build does this).
+- **Policy wording approved by the owner (22 Dec 2026).** Claude drafted terms section 10 "Limitation of liability"
+  and answers to the 18 open policy points; the owner approved all of them and asked to go ahead without waiting for
+  the lawyer. Claude is not a lawyer; a lawyer's check is still recommended, above all for the five points left as
+  hidden `LAWYER:` notes in `content/policies/` (product disclosure and Legal Metrology list, the 30-day lowest price
+  rule, the contact-page declarations, National Consumer Helpline details, the Data Protection Board's complaint
+  channel). Changes made: section 10 written; courts at New Delhi plus consumer commissions and e-Daakhil; working days
+  defined (Mon–Sat, not public holidays); undelivered prepaid parcels refunded in full including shipping; privacy
+  notice available in English or any Eighth Schedule language; cross-border wording; GST invoices kept 72 months from
+  the annual return's due date (CA to confirm); data requests answered within 30 days; children's data deleted if found.
 
 ---
 
