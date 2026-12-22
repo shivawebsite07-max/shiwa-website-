@@ -243,9 +243,10 @@ then move to `p=quarantine` (`infra/email/README.md`).
 ## Next
 Shop details filled in `content/site.json` (22 Dec 2026, owner's answers to Q6, Q7, Q11): legal name, Proprietorship,
 GSTIN (check digit verified), full address, phone and WhatsApp, hours, map, Instagram and YouTube (tracking parts of the
-shared links removed), consumer-care contact and grievance officer. Still `[DUMMY]`: siteUrl (domain), support email,
-grievance email. To confirm: the GST certificate's "Legal Name" line and the days the shop is open. Coming-soon tests
-updated to the real details (72 pass); the live build still stops, naming exactly those 3 fields.
+shared links removed), consumer-care contact and grievance officer. Then support and grievance email (shivawebsite07@gmail.com),
+open every day, and the GST legal name confirmed. Only `siteUrl` is still `[DUMMY]` (the domain is not chosen or bought
+yet); the live build stops naming just that field. Coming-soon tests updated to the real details (72 pass). Terms §10
+still waits for the lawyer.
 
 Dev-tool security updates (22 Dec 2026, after Dependabot alerts were turned on and listed 43 alerts; none in code the
 running shop uses): pnpm overrides in the root `package.json` move cross-spawn 7.0.6→7.1.1 (1 critical, 2 high, Windows

@@ -23,10 +23,10 @@ describe("parseSite", () => {
       dummy: false,
     })
     expect(site.gstin).toEqual({ text: "07AHFPM2872A1ZM", dummy: false })
-    // Still waiting on the owner: the domain and the support and grievance email addresses
+    // Still waiting on the owner: only the domain
     expect(site.siteUrl.dummy).toBe(true)
-    expect(site.emailSupport.dummy).toBe(true)
-    expect(site.grievanceEmail.dummy).toBe(true)
+    expect(site.emailSupport.dummy).toBe(false)
+    expect(site.grievanceEmail.dummy).toBe(false)
   })
 
   it("strips [DUMMY] and remembers the flag", () => {

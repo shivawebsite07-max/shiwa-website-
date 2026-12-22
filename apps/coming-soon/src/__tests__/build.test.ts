@@ -130,9 +130,7 @@ describe("live build", () => {
   it("stops while any [DUMMY] value is left, and names the fields", () => {
     expect(() =>
       buildSite({ contentDir: REPO_CONTENT, outDir: join(work, "live-fail"), mode: "live" }),
-    ).toThrow(
-      /Live build stopped: content\/site.json still has \[DUMMY\] values in: siteUrl, emailSupport, grievanceEmail\./,
-    )
+    ).toThrow(/Live build stopped: content\/site.json still has \[DUMMY\] values in: siteUrl\./)
     expect(existsSync(join(work, "live-fail"))).toBe(false)
   })
 
