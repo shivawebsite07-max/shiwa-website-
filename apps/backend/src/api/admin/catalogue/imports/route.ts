@@ -10,6 +10,7 @@ import { rm } from "node:fs/promises"
 
 import { emitEvent } from "../../../../catalogue/events"
 import { IMPORT_EVENT, createImport } from "../../../../catalogue/import/job"
+import { MAX_SHEET_BYTES } from "../../../../catalogue/import/sheet"
 import { CATALOGUE_MODULE } from "../../../../modules/catalogue"
 import type CatalogueModuleService from "../../../../modules/catalogue/service"
 import { adminId, parse } from "../../../_lib"
@@ -24,7 +25,7 @@ const bodySchema = z
   })
   .strict()
 
-type Upload = { path: string; originalname: string }
+type Upload = { path: string; originalname: string; size: number }
 
 export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void> {
   parse(z.object({}).strict(), req.query)
@@ -42,6 +43,9 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
     const { image_source, publish } = parse(bodySchema, req.body)
     if (!sheet)
       throw new MedusaError(MedusaError.Types.INVALID_DATA, "Choose the product sheet (CSV).")
+    if (sheet.size > MAX_SHEET_BYTES) {
+      throw new MedusaError(MedusaError.Types.INVALID_DATA, "The sheet is larger than 5 MB.")
+    }
     if (image_source === "zip" && !photos) {
       throw new MedusaError(MedusaError.Types.INVALID_DATA, "Choose the ZIP with the photos.")
     }

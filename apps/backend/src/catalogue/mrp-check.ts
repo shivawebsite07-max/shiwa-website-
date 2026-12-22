@@ -49,6 +49,16 @@ export async function findPartPaisaPrices(sql: Sql, variantIds: string[]): Promi
   return rows.map((row) => `${row.name}: ₹${row.amount} has more than 2 decimals`)
 }
 
+/** Prices of one price list, for when an ended sale is opened again: its prices count again from then on. */
+export async function pricesOfList(sql: Sql, priceListId: string): Promise<WantedPrice[]> {
+  return sql<WantedPrice>(
+    `select l.variant_id, p.amount::text as amount, p.currency_code from price p
+     join product_variant_price_set l on l.price_set_id = p.price_set_id and l.deleted_at is null
+     where p.price_list_id = ? and p.deleted_at is null`,
+    [priceListId],
+  )
+}
+
 export type WantedPrice = { variant_id: string; amount: number | string; currency_code: string }
 
 /** The same check for prices that are not saved yet (price-list requests). */

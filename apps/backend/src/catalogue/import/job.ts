@@ -11,7 +11,7 @@ import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 
 import type { ProductInput } from "../../lib/catalogue"
-import { sqlFrom } from "../../lib/db"
+import { inTransaction, sqlFrom, type Sql } from "../../lib/db"
 import { alertOwner } from "../../lib/owner-alerts"
 import { CATALOGUE_MODULE } from "../../modules/catalogue"
 import type CatalogueModuleService from "../../modules/catalogue/service"
@@ -22,7 +22,13 @@ import {
 } from "../../workflows/catalogue/save-catalogue-product"
 import { refreshProducts } from "../indexer"
 import { recordPriceChange } from "../price-history"
-import { compareProduct, type StagedImage } from "./compare"
+import {
+  compareProduct,
+  keepLiveStock,
+  stockBySize,
+  type SeenStock,
+  type StagedImage,
+} from "./compare"
 import { readCurrentProducts, shopContext, type ShopContext } from "./current"
 import { stagePhotos, type PhotoSource } from "./photos"
 import { SheetError, readSheet } from "./sheet"
@@ -32,6 +38,7 @@ export type ImportPhase = "check" | "run"
 
 const BATCH = 5
 const MAX_ATTEMPTS = 3
+const LOCK_WAIT_SECONDS = 120
 /** Uploaded files are private business data; they are removed after the import, or after this many days. */
 const KEEP_FILES_DAYS = 7
 
@@ -45,7 +52,12 @@ export type ImportSummary = {
   results?: Record<string, number>
 }
 
-type RowData = { wanted: ProductInput; staged: StagedImage[] }
+type RowData = {
+  wanted: ProductInput
+  staged: StagedImage[]
+  /** The shop's stock when the owner saw the report */
+  seenStock: SeenStock
+}
 type ActionOf = "create" | "update" | "unchanged" | "error"
 type ResultOf = "pending" | "created" | "updated" | "unchanged" | "failed" | "skipped"
 
@@ -86,13 +98,8 @@ export async function createImport(container: MedusaContainer, input: NewImport)
 }
 
 /** Moves a job on only if it is still in one of the expected states, so two workers can't both take it. */
-async function moveJob(
-  container: MedusaContainer,
-  jobId: string,
-  from: string[],
-  to: string,
-): Promise<boolean> {
-  const rows = await sqlFrom(container)<{ id: string }>(
+async function moveJob(sql: Sql, jobId: string, from: string[], to: string): Promise<boolean> {
+  const rows = await sql<{ id: string }>(
     `update catalogue_import_job set status = ?, updated_at = now(),
        started_at = case when ? = 'queued' then now() else started_at end,
        finished_at = case when ? in ('done', 'failed', 'cancelled') then now() else finished_at end
@@ -102,13 +109,25 @@ async function moveJob(
   return rows.length > 0
 }
 
+/**
+ * One worker at a time per import. A queue can deliver the same work twice; without this, the second worker would
+ * call a piece "failed" that the first one just saved. It waits longer than the lock of a crashed worker lives
+ * (60 seconds, @medusajs/locking-redis 2.25.1), so an interrupted import always goes on.
+ */
+const oneWorker = <T>(container: MedusaContainer, jobId: string, work: () => Promise<T>) =>
+  container
+    .resolve(Modules.LOCKING)
+    .execute(`catalogue-import:${jobId}`, work, { timeout: LOCK_WAIT_SECONDS })
+
 /** The dry run: checks every row and photo, compares with the shop, and writes the report. Changes no product. */
-export async function checkImport(
+export const checkImport = (
   container: MedusaContainer,
   jobId: string,
   cliFolder?: string,
-): Promise<void> {
-  if (!(await moveJob(container, jobId, ["uploaded", "checking"], "checking"))) return
+): Promise<void> => oneWorker(container, jobId, () => check(container, jobId, cliFolder))
+
+async function check(container: MedusaContainer, jobId: string, cliFolder?: string): Promise<void> {
+  if (!(await moveJob(sqlFrom(container), jobId, ["uploaded", "checking"], "checking"))) return
   const catalogue = service(container)
   const job = await catalogue.retrieveImportJob(jobId)
   const folder = jobFolder(jobId)
@@ -166,7 +185,8 @@ export async function checkImport(
         warnings.push(...result.warnings)
         changes = result.changes
         action = errors.length ? "error" : result.action
-        data = { wanted: row.product, staged }
+        const seenStock = stockBySize(current.get(row.product.code)?.product)
+        data = { wanted: row.product, staged, seenStock }
       }
       summary[action]++
       summary.warnings += warnings.length
@@ -199,7 +219,7 @@ export async function checkImport(
     if (!(error instanceof SheetError)) throw error
     // The file itself is wrong: trying again can't help, so say what to fix
     await catalogue.updateImportJobs({ id: jobId, error: error.message })
-    await moveJob(container, jobId, ["checking"], "failed")
+    await moveJob(sqlFrom(container), jobId, ["checking"], "failed")
     await removeFiles(jobId)
   }
 }
@@ -217,23 +237,34 @@ async function handleOwners(
 
 /** The owner has read the report and says go. Rows with errors are left out. */
 export async function confirmImport(container: MedusaContainer, jobId: string): Promise<void> {
-  const [busy] = await sqlFrom(container)<{ file_name: string }>(
-    "select file_name from catalogue_import_job where status in ('queued', 'running') and id <> ? and deleted_at is null",
-    [jobId],
-  )
-  if (busy) {
-    throw new MedusaError(
-      MedusaError.Types.NOT_ALLOWED,
-      `Another import (${busy.file_name}) is still running. Please wait until it is done.`,
+  await inTransaction(container, async (sql) => {
+    // Two imports confirmed at the same moment must not both see "nothing is running"
+    await sql("select pg_advisory_xact_lock(hashtextextended('catalogue_import', 0))")
+    const [busy] = await sql<{ file_name: string }>(
+      "select file_name from catalogue_import_job where status in ('queued', 'running') and id <> ? and deleted_at is null",
+      [jobId],
     )
-  }
-  if (!(await moveJob(container, jobId, ["ready"], "queued"))) {
-    throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This import can't be started any more.")
-  }
+    if (busy) {
+      throw new MedusaError(
+        MedusaError.Types.NOT_ALLOWED,
+        `Another import (${busy.file_name}) is still running. Please wait until it is done.`,
+      )
+    }
+    if (!(await moveJob(sql, jobId, ["ready"], "queued"))) {
+      throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This import can't be started any more.")
+    }
+  })
 }
 
 export async function cancelImport(container: MedusaContainer, jobId: string): Promise<void> {
-  if (!(await moveJob(container, jobId, ["uploaded", "ready", "queued", "running"], "cancelled"))) {
+  if (
+    !(await moveJob(
+      sqlFrom(container),
+      jobId,
+      ["uploaded", "ready", "queued", "running"],
+      "cancelled",
+    ))
+  ) {
     throw new MedusaError(MedusaError.Types.NOT_ALLOWED, "This import is already finished.")
   }
   await sqlFrom(container)(
@@ -244,8 +275,11 @@ export async function cancelImport(container: MedusaContainer, jobId: string): P
 }
 
 /** Saves the next few products. Returns true while there are more. */
-export async function runImportBatch(container: MedusaContainer, jobId: string): Promise<boolean> {
-  if (!(await moveJob(container, jobId, ["queued", "running"], "running"))) return false
+export const runImportBatch = (container: MedusaContainer, jobId: string): Promise<boolean> =>
+  oneWorker(container, jobId, () => runBatch(container, jobId))
+
+async function runBatch(container: MedusaContainer, jobId: string): Promise<boolean> {
+  if (!(await moveJob(sqlFrom(container), jobId, ["queued", "running"], "running"))) return false
   const catalogue = service(container)
   const job = await catalogue.retrieveImportJob(jobId)
   const rows = await catalogue.listImportRows(
@@ -257,6 +291,7 @@ export async function runImportBatch(container: MedusaContainer, jobId: string):
     for (const row of rows) {
       const data = row.data as unknown as RowData
       const outcome = await saveRow(container, shop, data, {
+        approved: row.changes,
         publish: job.publish,
         by: { source: "import", changed_by: job.created_by },
       })
@@ -271,19 +306,24 @@ export async function runImportBatch(container: MedusaContainer, jobId: string):
   )
   await catalogue.updateImportJobs({ id: jobId, processed: count?.done ?? 0, attempts: 0 })
   if (count?.pending) return true
-  if (await moveJob(container, jobId, ["running"], "done")) await finish(container, jobId, "done")
+  if (await moveJob(sqlFrom(container), jobId, ["running"], "done"))
+    await finish(container, jobId, "done")
   return false
 }
 
 async function saveRow(
   container: MedusaContainer,
   shop: ShopContext,
-  { wanted, staged }: RowData,
-  { publish, by }: { publish: boolean; by: ChangedBy },
+  { wanted: sheet, staged, seenStock }: RowData,
+  { approved, publish, by }: { approved: string[]; publish: boolean; by: ChangedBy },
 ): Promise<{ result: ResultOf; errors?: string[] }> {
   const since = new Date()
   try {
-    const prepared = await prepareSave(container, shop, wanted)
+    const prepared = await prepareSave(container, shop, sheet)
+    // The owner agreed to the report, not to undoing what happened in the shop since then
+    const live = keepLiveStock(sheet, seenStock, prepared.current?.product)
+    if (live.errors.length) return { result: "failed", errors: live.errors }
+    const { wanted } = live
     const owners = await handleOwners(container, [wanted.handle])
     const compared = compareProduct(wanted, prepared.current, staged, {
       publish,
@@ -291,6 +331,17 @@ async function saveRow(
     })
     if (compared.action === "error") return { result: "failed", errors: compared.errors }
     if (compared.action === "unchanged") return { result: "unchanged" }
+    const surprises = prepared.current
+      ? compared.changes.filter((c) => !c.startsWith("stock_qty:") && !approved.includes(c))
+      : []
+    if (surprises.length) {
+      return {
+        result: "failed",
+        errors: [
+          `changed in the shop since the check (${surprises.join("; ")}). Export a fresh sheet and check again.`,
+        ],
+      }
+    }
     const { result } = await saveCatalogueProductWorkflow(container).run({
       input: {
         wanted,
@@ -315,7 +366,7 @@ async function saveRow(
     await refreshProducts(container, [result.product_id])
     return { result: prepared.current ? "updated" : "created" }
   } catch (error) {
-    loggerOf(container).error(`Catalogue import: ${wanted.code} was not saved`, error as Error)
+    loggerOf(container).error(`Catalogue import: ${sheet.code} was not saved`, error as Error)
     // Our own messages are written for people; anything else is only in the log
     const message = MedusaError.isMedusaError(error)
       ? (error as Error).message
@@ -383,7 +434,12 @@ export async function workOnImport(
       error:
         "A technical problem stopped this import. Products already saved stay saved; upload the sheet again.",
     })
-    await moveJob(container, jobId, ["uploaded", "checking", "queued", "running"], "failed")
+    await moveJob(
+      sqlFrom(container),
+      jobId,
+      ["uploaded", "checking", "queued", "running"],
+      "failed",
+    )
     await alertOwner(loggerOf(container), {
       severity: "critical",
       key: `catalogue-import:${jobId}`,

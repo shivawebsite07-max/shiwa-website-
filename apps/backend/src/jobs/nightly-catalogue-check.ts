@@ -1,15 +1,17 @@
 import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
+import { describeAboveMrp, findPricesAboveMrp } from "../catalogue/mrp-check"
 import { removeOldImportFiles } from "../catalogue/import/job"
 import { refreshAllProducts, refreshSalesCounts } from "../catalogue/indexer"
 import { categoryPaths, productPaths, recordPaths } from "../catalogue/paths"
 import { CATALOGUE_SETTINGS } from "../catalogue/settings"
 import { sqlFrom } from "../lib/db"
+import { alertOwner } from "../lib/owner-alerts"
 
 /**
  * Compares everything with Medusa's own tables once a night and repairs what an event missed: price history,
- * listing, search, page addresses. Also removes old search logs and forgotten import files.
+ * listing, search, page addresses. Tells the owner about a price above its MRP (illegal). Also removes old search logs and forgotten import files.
  */
 export default async function nightlyCatalogueCheck(container: MedusaContainer): Promise<void> {
   const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
@@ -31,6 +33,22 @@ export default async function nightlyCatalogueCheck(container: MedusaContainer):
     CATALOGUE_SETTINGS.searchLogKeepDays,
   ])
   await removeOldImportFiles()
+
+  const variants = await sql<{ id: string }>(
+    "select id from product_variant where deleted_at is null",
+  )
+  const above = await findPricesAboveMrp(
+    sql,
+    variants.map((v) => v.id),
+  )
+  if (above.length) {
+    await alertOwner(logger, {
+      severity: "critical",
+      key: "price-above-mrp",
+      title: `${above.length} price(s) above the MRP`,
+      details: `${describeAboveMrp(above.slice(0, 10))}. Please correct them in admin today.`,
+    })
+  }
   logger.info(`Nightly catalogue check: ${count} products, ${moved.length} addresses corrected`)
 }
 

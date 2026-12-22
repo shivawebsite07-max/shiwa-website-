@@ -263,7 +263,57 @@ medusaIntegrationTestRunner({
       expect((await job(id))?.status).toBe("done")
       expect(await count("product")).toBe(6)
       expect(await count("inventory_item")).toBe(6)
+      // The report is right too: no piece is called "failed" because the other worker was faster
+      expect((await rows(id)).map((r) => [r.result, r.errors])).toEqual(
+        pieces.map(() => ["created", []]),
+      )
+      expect((await job(id))?.summary).toMatchObject({ results: { created: 6 } })
       expect(await refusal(confirmImport(container, id))).toContain("can't be started any more")
+    })
+
+    it("starts only one of two imports confirmed at the same moment", async () => {
+      const ids: string[] = []
+      for (const n of [1, 2, 3, 4]) {
+        const piece = withPhotos(`SJ-NS-000${n}`)
+        ids.push(await check(sheetOf(piece), photosOf(piece)))
+      }
+      const answers = await Promise.allSettled(ids.map((id) => confirmImport(container, id)))
+      expect(answers.filter((a) => a.status === "fulfilled")).toHaveLength(1)
+    })
+
+    it("never puts back stock that was sold between the check and the confirmation", async () => {
+      const [a, b, c] = [1, 2, 3].map((n) =>
+        withPhotos(`SJ-NS-000${n}`, { sizes: [{ size: "Free size", stock: 5 }] }),
+      ) as [ProductInput, ProductInput, ProductInput]
+      await run(await check(sheetOf(a, b, c), photosOf(a, b, c)))
+      const id = await check(
+        sheetOf(
+          { ...a, pricePaise: 120_000 }, // only a new price
+          { ...b, sizes: [{ size: "Free size", stock: 9 }] }, // a new count
+          { ...c, name: "Other name" },
+        ),
+      )
+      const set = (code: string, stock: number) =>
+        sql(
+          `update inventory_level set stocked_quantity = ? where inventory_item_id =
+             (select id from inventory_item where sku = ?)`,
+          [stock, code],
+        )
+      // Meanwhile a piece of each of the first two leaves the shop, and the third gets another name in admin
+      await set("SJ-NS-0001", 4)
+      await set("SJ-NS-0002", 4)
+      await sql("update product set title = 'Changed in admin' where handle like '%sj-ns-0003'")
+      await run(id)
+
+      const stock = await sql<{ sku: string; stock: number }>(
+        `select i.sku, l.stocked_quantity::int as stock from inventory_level l
+         join inventory_item i on i.id = l.inventory_item_id order by i.sku`,
+      )
+      expect(stock.map((s) => s.stock)).toEqual([4, 4, 5])
+      const report = await rows(id)
+      expect(report.map((r) => r.result)).toEqual(["updated", "failed", "failed"])
+      expect(report[1]?.errors.join()).toContain("5 when the sheet was checked and is 4 now")
+      expect(report[2]?.errors.join()).toContain("changed in the shop since the check")
     })
 
     it("explains a broken file, can be cancelled, and gives up after three technical failures", async () => {
@@ -324,6 +374,9 @@ medusaIntegrationTestRunner({
       ] as [Record<string, string>, Record<string, Buffer>][]) {
         expect((await api.post(url, form(fields, some), options)).status).toBe(400)
       }
+      const huge = { ...files, sheet: Buffer.alloc(5 * 1024 * 1024 + 1, "a") }
+      const tooBig = await api.post(url, form({ image_source: "zip" }, huge), options)
+      expect([tooBig.status, tooBig.data.message]).toEqual([400, "The sheet is larger than 5 MB."])
       expect(await waiting()).toEqual([])
 
       const started = await api.post(

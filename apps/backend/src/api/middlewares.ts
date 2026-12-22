@@ -10,6 +10,7 @@ import * as Sentry from "@sentry/node"
 import { reportRequestError } from "../lib/sentry"
 import {
   checkPriceListPrices,
+  checkReopenedPriceList,
   limitPerMinute,
   noteWhoChangedPrices,
   receiveImportFiles,
@@ -66,6 +67,7 @@ export default defineMiddlewares({
     { method: ["POST"], matcher: "/store/search/clicks", middlewares: [limitPerMinute(60)] },
     { method: ["POST"], matcher: "/admin/catalogue/imports", middlewares: [receiveImportFiles] },
     { method: ["POST"], matcher: "/admin/price-lists", middlewares: [checkPriceListPrices] },
+    { method: ["POST"], matcher: "/admin/price-lists/:id", middlewares: [checkReopenedPriceList] },
     {
       method: ["POST"],
       matcher: "/admin/price-lists/:id/prices/batch",

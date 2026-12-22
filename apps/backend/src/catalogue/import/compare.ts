@@ -13,6 +13,38 @@ export type Comparison = {
   warnings: string[]
 }
 
+/** Pieces per size, as the shop had them when the sheet was checked. Empty for a new product. */
+export type SeenStock = Record<string, number>
+export const stockBySize = (product: ProductInput | undefined): SeenStock =>
+  Object.fromEntries(product?.sizes.map((s) => [s.size, s.stock]) ?? [])
+
+/**
+ * Pieces can be sold between the check and the confirmation. Where the sheet didn't change the count, the shop's
+ * live count stays. Where it did, and the shop's count moved too, nobody can say what is right: an error.
+ */
+export function keepLiveStock(
+  wanted: ProductInput,
+  seen: SeenStock,
+  current: ProductInput | undefined,
+): { wanted: ProductInput; errors: string[] } {
+  const now = stockBySize(current)
+  const errors: string[] = []
+  const sizes = wanted.sizes.map(({ size, stock }) => {
+    const live = now[size]
+    if (live === undefined || live === stock) return { size, stock }
+    const before = seen[size]
+    // No count from before: this import itself has just created it, so what the shop says is newer
+    if (before === undefined || before === stock) return { size, stock: live }
+    if (before !== live) {
+      errors.push(
+        `stock_qty: ${size} was ${before} when the sheet was checked and is ${live} now. Export a fresh sheet and check again.`,
+      )
+    }
+    return { size, stock }
+  })
+  return { wanted: { ...wanted, sizes }, errors }
+}
+
 const short = (text: string) => (text.length > 60 ? `${text.slice(0, 57)}…` : text || "(empty)")
 
 export function changedColumns(current: ProductInput, wanted: ProductInput): SheetColumn[] {

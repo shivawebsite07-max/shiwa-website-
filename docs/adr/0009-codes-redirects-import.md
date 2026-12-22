@@ -14,6 +14,9 @@ PRD: §13, §16, §18, Appendix D; AD-01, T26
 4. **Import = one workflow per product.** If a step fails, that product is undone (photos too) and the others go on.
    Each product is compared with the shop again just before it is saved, so running twice changes nothing.
    A row with an error is left out. A size that is missing in the sheet is an error, never a silent delete.
+   *Added 22 Dec 2026 (review):* what the owner confirms is the report. If the shop changed between check and confirm,
+   an unchanged stock count keeps the live count, and any other surprise refuses that row instead of overwriting it.
+   One worker at a time per import (Medusa's Locking Module), and one confirmed import at a time (advisory lock).
 5. **Background work uses Medusa's Redis event bus**, which is BullMQ inside (3 tries, exponential backoff). A second
    BullMQ set-up of our own was agreed but isn't needed yet, so the package was not added. An import does 5 products,
    then queues itself again. The bus now handles 5 events at once, so a big photo check doesn't delay the others.
@@ -30,6 +33,6 @@ PRD: §13, §16, §18, Appendix D; AD-01, T26
 - All products in one transaction: one wrong product would stop 500 good ones.
 
 ## Consequences
-- The stock number in the sheet **replaces** the one in the shop. An old sheet can undo sales made since; the report
-  shows every such change (`stock_qty: 4 → 5`) before confirming, and the page says to export a fresh sheet first.
+- A stock number changed in the sheet **replaces** the one in the shop. A sheet exported long ago can undo sales made
+  since; the report shows every such change (`stock_qty: 4 → 5`), and the page says to export a fresh sheet first.
 - Cloudflare's free plan stops uploads above 100 MB. For more photos: several ZIPs, or the storage folder `incoming/`.

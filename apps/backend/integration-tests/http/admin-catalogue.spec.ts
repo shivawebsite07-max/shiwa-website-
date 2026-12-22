@@ -1,11 +1,14 @@
 /// <reference types="jest" />
 /** The admin and store routes around products (Tasks 3.1, 3.2, 3.4; T26 through the API). */
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { createProductsWorkflow } from "@medusajs/medusa/core-flows"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 
 import { sqlFrom } from "../../src/lib/db"
+import nightlyCatalogueCheck from "../../src/jobs/nightly-catalogue-check"
 import {
   adminHeaders,
+  createSale,
   eventually,
   saveProduct,
   seedShop,
@@ -210,6 +213,34 @@ medusaIntegrationTestRunner({
           ]),
         )
       })
+    })
+
+    it("refuses to open an ended sale again above a lower MRP, and the nightly check reports it", async () => {
+      const { container, admin } = await setUp()
+      const id = await saveProduct(container, sheetProduct("SJ-NS-0001"))
+      const [variant_id] = (await variantIds(container, id)) as [string]
+      const list = await createSale(container, [{ variant_id, amount: 1400 }], {
+        ends_at: new Date(Date.now() - 60_000),
+      })
+      // The sale is over, so a lower MRP (and price) is fine
+      await saveProduct(
+        container,
+        sheetProduct("SJ-NS-0001", { mrpPaise: 100_000, pricePaise: 90_000 }),
+      )
+      const open = { ends_at: new Date(Date.now() + 3_600_000).toISOString() }
+      const reopened = await api.post(`/admin/price-lists/${list}`, open, admin)
+      expect(reopened.status).toBe(400)
+      expect(reopened.data.message).toBe("SJ-NS-0001: ₹1,400 is above the MRP ₹1,000")
+
+      const logger = container.resolve(ContainerRegistrationKeys.LOGGER)
+      const log = jest.spyOn(logger, "error")
+      await nightlyCatalogueCheck(container)
+      expect(log).not.toHaveBeenCalled()
+      // Someone goes around every check
+      await sqlFrom(container)("update price_list set ends_at = null where id = ?", [list])
+      await nightlyCatalogueCheck(container)
+      expect(log).toHaveBeenCalledWith(expect.stringContaining("1 price(s) above the MRP"))
+      log.mockRestore()
     })
 
     it("copies a product as a draft with a new code, no photos and no stock", async () => {

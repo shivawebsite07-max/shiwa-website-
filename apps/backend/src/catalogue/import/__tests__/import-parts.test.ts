@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import { makeZip } from "../../../../integration-tests/helpers/zip"
 import { SHEET_COLUMNS, toSheetRow, type ProductInput } from "../../../lib/catalogue"
-import { compareProduct } from "../compare"
+import { compareProduct, keepLiveStock } from "../compare"
 import type { CurrentProduct } from "../current"
 import { stagePhotos } from "../photos"
 import { reportText } from "../report"
@@ -194,6 +194,39 @@ describe("comparing with the shop", () => {
     expect(taken.errors[0]).toContain("already belongs to another product")
     const mixed = compareProduct(product, shop(product, { mixedPrices: true }), [], publish)
     expect(mixed.warnings[0]).toContain("different prices")
+  })
+})
+
+describe("stock that moved between the check and the confirmation", () => {
+  const product = (stock: Record<string, number>) =>
+    ({
+      sizes: Object.entries(stock).map(([size, count]) => ({ size, stock: count })),
+    }) as unknown as ProductInput
+  const keep = (
+    sheet: Record<string, number>,
+    seen: Record<string, number>,
+    now?: Record<string, number>,
+  ) => {
+    const { wanted, errors } = keepLiveStock(product(sheet), seen, now && product(now))
+    return [Object.fromEntries(wanted.sizes.map((s) => [s.size, s.stock])), errors.length]
+  }
+
+  it("keeps the shop's count unless the sheet changed it and nothing moved since", () => {
+    // New product, and a new size of an old one
+    expect(keep({ "2.4": 3 }, {})).toEqual([{ "2.4": 3 }, 0])
+    expect(keep({ "2.4": 3, "2.6": 7 }, { "2.4": 3 }, { "2.4": 3 })).toEqual([
+      { "2.4": 3, "2.6": 7 },
+      0,
+    ])
+    // One sold, and the sheet has the old count
+    expect(keep({ "2.4": 5 }, { "2.4": 5 }, { "2.4": 4 })).toEqual([{ "2.4": 4 }, 0])
+    // The owner counted again, nothing was sold
+    expect(keep({ "2.4": 9 }, { "2.4": 5 }, { "2.4": 5 })).toEqual([{ "2.4": 9 }, 0])
+    // The owner counted again, and one was sold as well
+    expect(keep({ "2.4": 9 }, { "2.4": 5 }, { "2.4": 4 })[1]).toBe(1)
+    // Tried again after a break: already saved, or saved and one sold since
+    expect(keep({ "2.4": 9 }, { "2.4": 5 }, { "2.4": 9 })).toEqual([{ "2.4": 9 }, 0])
+    expect(keep({ "2.4": 3 }, {}, { "2.4": 2 })).toEqual([{ "2.4": 2 }, 0])
   })
 })
 

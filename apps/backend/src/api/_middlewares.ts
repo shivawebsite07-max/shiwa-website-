@@ -7,7 +7,12 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 import multer from "multer"
 
 import { importRoot } from "../catalogue/import/job"
-import { describeAboveMrp, findWantedAboveMrp, type WantedPrice } from "../catalogue/mrp-check"
+import {
+  describeAboveMrp,
+  findWantedAboveMrp,
+  pricesOfList,
+  type WantedPrice,
+} from "../catalogue/mrp-check"
 import { recordPriceChange, variantsOfPriceLists } from "../catalogue/price-history"
 import { sqlFrom } from "../lib/db"
 import { RateLimiter } from "../lib/rate-limit"
@@ -54,6 +59,18 @@ export async function checkPriceListPrices(
     }
   }
   const above = await findWantedAboveMrp(sql, wanted)
+  if (above.length) throw refuse(describeAboveMrp(above))
+  next()
+}
+
+/** An ended sale isn't compared when an MRP goes down, so it is compared when it is opened again. */
+export async function checkReopenedPriceList(
+  req: MedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction,
+): Promise<void> {
+  const sql = sqlFrom(req.scope)
+  const above = await findWantedAboveMrp(sql, await pricesOfList(sql, String(req.params.id)))
   if (above.length) throw refuse(describeAboveMrp(above))
   next()
 }

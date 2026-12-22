@@ -18,7 +18,7 @@ change Medusa's own tables (rule 15). The MRP must never be below the selling pr
    Our tables never copy it as a second truth; `src/lib/money.ts` converts.
 4. **Selling price ≤ MRP** compares two modules, so a CHECK constraint can't do it. It is checked inside the
    workflows of every way in: product and variant hooks, saving details, the import, and a request check on Medusa's
-   price-list routes (these have no hook). A refusal undoes the whole change. Code: CHECK format, unique; MRP > 0.
+   price-list routes (these have no hook), also when an ended sale is opened again. A refusal undoes the whole change. Code: CHECK format, unique; MRP > 0.
 5. **Store API:** our own `GET /store/catalog/products/:handle` gives the full page data in one call. Medusa's
    `/store/products` also allows `fields=*product_details,*variants.variant_details` (`allowFields`).
 6. **Shared rules** live in `packages/shared/src/catalogue.ts`; the backend keeps an identical copy (as in ADR 0006),
@@ -43,6 +43,7 @@ links are the public pages for the same subjects.
 - A database trigger on Medusa's `price` table: strongest, but changes a core table and could break upgrades.
 
 ## Consequences
-- A direct database edit of a price can go around the MRP rule. The nightly check and the listing never show a
-  negative discount, but nobody should edit prices by hand (rule 16).
+- A direct database edit of a price can go around the MRP rule. The listing never shows a
+  negative discount, and the nightly check alerts the owner about any price above its MRP. Nobody should edit prices
+  by hand (rule 16).
 - A new route in a Medusa upgrade that writes prices must be added to the checks. The integration tests list the ways in.
