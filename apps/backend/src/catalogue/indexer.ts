@@ -11,7 +11,7 @@ import { inTransaction, sqlFrom, type Sql } from "../lib/db"
 import { historyFor, syncPriceHistory } from "./price-history"
 import { lowestPriceInPrevious30Days, priceTimeline } from "./prior-price"
 import { normaliseText, synonymsFor, type SynonymGroup } from "./search-text"
-import { CATALOGUE_SETTINGS } from "./settings"
+import { readSetting } from "../settings"
 
 type ProductRow = {
   product_id: string
@@ -80,6 +80,7 @@ async function reindexBatch(container: MedusaContainer, ids: string[], now: Date
     for (const id of [...ids].sort()) {
       await sql("select pg_advisory_xact_lock(hashtextextended(?, 0))", [`listing:${id}`])
     }
+    const settings = await readSetting(sql, "catalogue")
     const products = await sql<ProductRow>(
       `select p.id as product_id, p.title, p.handle, p.description, p.created_at, d.product_code, d.variant_group,
               d.styles, d.occasions, d.finish_plating, d.base_metal, d.stones, d.colours, d.set_contents,
@@ -178,7 +179,7 @@ async function reindexBatch(container: MedusaContainer, ids: string[], now: Date
         is_bestseller: product.is_bestseller,
         featured_rank: product.featured_rank,
         stock_buffer:
-          product.stock_buffer ?? (product.is_bestseller ? CATALOGUE_SETTINGS.bestsellerBuffer : 0),
+          product.stock_buffer ?? (product.is_bestseller ? settings.bestseller_buffer_default : 0),
         made_to_order_days: product.made_to_order_days,
         images: product.images ?? [],
         price_paise: cheapest.price_paise,
@@ -305,7 +306,9 @@ export async function refreshAllProducts(container: MedusaContainer): Promise<nu
 
 /** Units sold per product, for the "Bestselling" sort (cancelled and draft orders don't count). */
 export async function refreshSalesCounts(container: MedusaContainer): Promise<void> {
-  await sqlFrom(container)(
+  const sql = sqlFrom(container)
+  const { bestselling_days } = await readSetting(sql, "catalogue")
+  await sql(
     `with sold as (
        select li.product_id, sum(oi.quantity)::int as units
        from order_item oi
@@ -318,6 +321,6 @@ export async function refreshSalesCounts(container: MedusaContainer): Promise<vo
      update catalogue_product c set sales_count = coalesce(s.units, 0)
      from catalogue_product c2 left join sold s on s.product_id = c2.product_id
      where c.product_id = c2.product_id and c.sales_count <> coalesce(s.units, 0)`,
-    [CATALOGUE_SETTINGS.bestsellingDays],
+    [bestselling_days],
   )
 }

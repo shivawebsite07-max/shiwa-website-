@@ -27,4 +27,13 @@ describe("seal", () => {
     expect(() => unseal(bytes.toString("base64url"), "msg_1", secret)).toThrow()
     expect(() => unseal("abc", "msg_1", secret)).toThrow(/too short/)
   })
+
+  // Decoding skips a loose character at the end, but only at some lengths: so all three kinds of length
+  it.each(["a", "ab", "abc"])("refuses a text with something added at the end (%s)", (value) => {
+    const sealed = seal(value, "msg_1", secret)
+    expect(unseal(sealed, "msg_1", secret)).toBe(value)
+    for (const added of ["A", "=", ".", " "]) {
+      expect(() => unseal(sealed + added, "msg_1", secret)).toThrow()
+    }
+  })
 })

@@ -1,4 +1,5 @@
 import { BigNumber } from "@medusajs/framework/utils"
+import fc from "fast-check"
 import { describe, expect, it } from "vitest"
 import {
   MAX_PAISE,
@@ -8,6 +9,11 @@ import {
   fromMedusaAmount,
   fromPaise,
   gstFromInclusive,
+  halves,
+  percentOf,
+  roundMedusaAmount,
+  roundTogether,
+  shareOut,
   splitInclusive,
   toMedusaAmount,
   toPaise,
@@ -214,5 +220,145 @@ describe("Medusa amount converters (Medusa 2.25 stores rupees as decimals)", () 
     expect(toMedusaAmount(124999)).toBe("1249.99")
     expect(new BigNumber(toMedusaAmount(124999)).raw?.value).toBe("1249.9900000000000000")
     expect(fromMedusaAmount(new BigNumber(toMedusaAmount(MAX_PAISE)))).toBe(MAX_PAISE)
+  })
+})
+
+describe("halves (CGST and SGST)", () => {
+  it.each([
+    [0, 0, 0],
+    [1, 1, 0],
+    [2, 1, 1],
+    [2913, 1457, 1456],
+    [-1, -1, 0],
+    [-2913, -1457, -1456],
+    [MAX_PAISE, 4503599627370496, 4503599627370495],
+  ])("%d is %d and %d", (amount, first, second) => {
+    expect(halves(amount)).toEqual([first, second])
+  })
+
+  it("refuses a part of a paisa", () => {
+    expect(() => halves(0.5)).toThrow(MoneyError)
+  })
+})
+
+describe("roundMedusaAmount (percentage discounts)", () => {
+  it.each([
+    ["149.985", 14999],
+    ["149.984999", 14998],
+    ["149.99", 14999],
+    ["149.9", 14990],
+    ["149", 14900],
+    ["0", 0],
+    [".005", 1],
+    ["0.0049", 0],
+    ["99.995", 10000],
+    ["-0.005", -1],
+    ["-1.234", -123],
+  ])("%s is %d paise", (rupees, paise) => {
+    expect(roundMedusaAmount(rupees)).toBe(paise)
+  })
+
+  it.each(["", "abc", "1,000", "1e3"])("refuses %j", (wrong) => {
+    expect(() => roundMedusaAmount(wrong)).toThrow(MoneyError)
+  })
+})
+
+describe("roundTogether (one discount over several lines)", () => {
+  const third = "33.333333333333333333"
+  it.each([
+    [
+      [third, third, third],
+      [3334, 3333, 3333],
+    ],
+    [["0.005"], [1]],
+    [["0.004"], [0]],
+    // Each alone would round up: together they are ₹0.01
+    [
+      ["0.005", "0.005"],
+      [1, 0],
+    ],
+    [
+      ["0.006", "0.007", "0.007"],
+      [0, 1, 1],
+    ],
+    [
+      ["10", "0", "2.5"],
+      [1000, 0, 250],
+    ],
+    [
+      ["0.002", "0.007", "0.004"],
+      [0, 1, 0],
+    ],
+    [
+      ["0.007", "0.004", "0.002"],
+      [1, 0, 0],
+    ],
+    [[], []],
+  ])("%j is %j", (parts, paise) => {
+    expect(roundTogether(parts)).toEqual(paise)
+  })
+
+  it.each(["", "abc", "-1", "1e3", ".5"])("refuses %j", (wrong) => {
+    expect(() => roundTogether([wrong])).toThrow(MoneyError)
+  })
+})
+
+describe("shareOut", () => {
+  it.each([
+    [5_000, [80_000, 20_000], [4_000, 1_000]],
+    [100, [1, 1, 1].map((n) => n * 1_000), [34, 33, 33]],
+    [3, [1, 1, 1], [1, 1, 1]],
+    [1, [10, 0, 30], [0, 0, 1]],
+    [0, [0, 0], [0, 0]],
+    [0, [], []],
+  ])("%d over %j is %j", (amount, prices, shares) => {
+    expect(shareOut(amount, prices)).toEqual(shares)
+  })
+
+  it.each([
+    [-1, [5]],
+    [6, [5]],
+    [1, []],
+    [1, [-1, 5]],
+    [0.5, [5]],
+  ])("refuses %d over %j", (amount, prices) => {
+    expect(() => shareOut(amount, prices)).toThrow(MoneyError)
+  })
+
+  it("always adds up, whatever the prices", () => {
+    const prices = fc.array(fc.nat({ max: 50_000_00 }), { minLength: 1, maxLength: 20 })
+    fc.assert(
+      fc.property(prices, fc.nat({ max: 10_000 }), (list, part) => {
+        const amount = Math.floor((list.reduce((a, b) => a + b, 0) * part) / 10_000)
+        const shares = shareOut(amount, list)
+        expect(shares.reduce((a, b) => a + b, 0)).toBe(amount)
+        shares.forEach((share, i) => {
+          expect(share).toBeGreaterThanOrEqual(0)
+          expect(share).toBeLessThanOrEqual(list[i] as number)
+        })
+      }),
+    )
+  })
+})
+
+describe("percentOf", () => {
+  it.each([
+    [10_000, 500, 500],
+    [99_900, 1_000, 9_990],
+    [5, 1_000, 1],
+    [4, 1_000, 0],
+    [0, 500, 0],
+    [MAX_PAISE, 10_000, MAX_PAISE],
+  ])("%d at %d is %d", (amount, bp, paise) => {
+    expect(percentOf(amount, bp)).toBe(paise)
+  })
+
+  it.each([
+    [-1, 500],
+    [100, -1],
+    [100, 0.5],
+    [0.5, 100],
+  ])("refuses %d at %d", (amount, bp) => {
+    expect(() => percentOf(amount, bp)).toThrow(MoneyError)
   })
 })

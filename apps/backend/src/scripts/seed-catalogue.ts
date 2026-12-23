@@ -12,7 +12,7 @@ import { createProductCategoriesWorkflow } from "@medusajs/medusa/core-flows"
 import { categoryPaths, recordPaths } from "../catalogue/paths"
 import { cleanTerms } from "../catalogue/search-text"
 import type { Filters, Sort } from "../catalogue/listing"
-import { CATALOGUE_SETTINGS } from "../catalogue/settings"
+import { SETTINGS } from "../settings"
 import { CATEGORY_TREE, OCCASIONS, STYLES, slugify } from "../lib/catalogue"
 import { sqlFrom } from "../lib/db"
 import { CATALOGUE_MODULE } from "../modules/catalogue"
@@ -38,7 +38,8 @@ export const COLLECTIONS: CollectionSeed[] = [
     handle: "new-arrivals",
     name: "New arrivals",
     kind: "smart",
-    rule: { new_within_days: CATALOGUE_SETTINGS.newForDays },
+    // Follows the setting: src/subscribers/shop-settings.ts
+    rule: { new_within_days: SETTINGS.catalogue.parse({}).new_for_days },
     default_sort: "newest",
   },
   {

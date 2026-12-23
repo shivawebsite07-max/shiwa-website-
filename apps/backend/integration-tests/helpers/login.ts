@@ -72,7 +72,8 @@ export async function codeFor({ email, phone }: { email?: string; phone?: string
         /\bcode\b|sj_login_otp/.test(Subject) && Date.parse(Created) >= STARTED,
     )
     if (messages.length < nth) throw new Error(`Only ${messages.length} of ${nth} messages arrived`)
-    const newest = messages.sort((a, b) => b.Created.localeCompare(a.Created))[0] as Mail
+    // As times: as text, "30Z" would come after "30.258Z"
+    const newest = messages.sort((a, b) => Date.parse(b.Created) - Date.parse(a.Created))[0] as Mail
     const { Text } = (await (await fetch(`${MAILPIT}/message/${newest.ID}`)).json()) as {
       Text: string
     }

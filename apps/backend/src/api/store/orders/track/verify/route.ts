@@ -6,7 +6,7 @@ import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 
-import { orderAccess } from "../../../../../auth/order-access"
+import { giveOrderAccess } from "../../../../../auth/order-access"
 import { parse } from "../../../../_lib"
 import { acceptCode, codeFields } from "../../../auth/_lib"
 import { orderFields, trackedOrder } from "../../_lib"
@@ -20,5 +20,5 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
   if (!receiver) throw new MedusaError(MedusaError.Types.INVALID_DATA, "Please ask for a code.")
   const use = { purpose: "order_details" as const, receiver, about: order.id }
   if (!(await acceptCode(req, res, use, typed))) return
-  res.status(200).json({ order_id: order.id, ...orderAccess(order.id) })
+  res.status(200).json({ order_id: order.id, ...(await giveOrderAccess(req.scope, order.id)) })
 }

@@ -49,6 +49,9 @@ export const getCacheOptions = async (
   return { tags: [`${cacheTag}`] }
 }
 
+/** `end`: a moment in seconds since 1970, as tokens name it */
+const secondsUntil = (end: number): number => Math.max(0, Math.floor(end - Date.now() / 1000))
+
 // `sameSite: "lax"` rather than `"strict"`: the customer returns from a
 // redirect-based payment method (iDEAL, Bancontact, ...) via a cross-site
 // top-level navigation. A "strict" cookie is withheld on that navigation, so
@@ -58,8 +61,10 @@ export const getCacheOptions = async (
 export const setAuthToken = async (token: string) => {
   const cookies = await nextCookies()
   cookies.set("_medusa_jwt", token, {
-    // As long as the login itself (SESSION_DAYS in the backend's src/auth/session.ts)
-    maxAge: 60 * 60 * 24 * 30,
+    // As long as the login itself: the end is in the token, and the owner sets it in admin (Login codes)
+    maxAge: secondsUntil(
+      JSON.parse(Buffer.from(token.split(".")[1] ?? "", "base64url").toString()).exp,
+    ),
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -97,12 +102,12 @@ export const removeCartId = async () => {
   })
 }
 
-// Lets a guest open the order they just made. The backend's signature in it ends after 30 minutes
-// (ORDER_ACCESS_MINUTES in the backend's src/auth/order-access.ts).
+// Lets a guest open the order they just made. The pass is "order.end.signature"
+// (the backend's src/auth/order-access.ts), and the cookie ends with it.
 export const setOrderPass = async (token: string) => {
   const cookies = await nextCookies()
   cookies.set("_shiva_order_pass", token, {
-    maxAge: 60 * 30,
+    maxAge: secondsUntil(Number(token.split(".")[1])),
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",

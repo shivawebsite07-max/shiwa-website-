@@ -11,14 +11,23 @@ import * as Sentry from "@sentry/node"
 import { guardCustomerSession, staffLoginOnly } from "../auth/session"
 import { reportRequestError } from "../lib/sentry"
 import { guardOwnership } from "./_guards/ownership"
+import { ownerOnly } from "./_guards/owner-only"
 import {
   checkCartAddresses,
   checkPriceListPrices,
   checkReopenedPriceList,
   checkSavedAddress,
   limitPerMinute,
+  holdCouponForOrder,
+  holdCouponForPayment,
+  noteOrderAttempt,
   noteWhoChangedPrices,
+  refusePromoCodes,
   refuseUnprovenContact,
+  refuseWhilePaymentIsOff,
+  checkTotalBeforePayment,
+  refusePrices,
+  useCouponsPage,
   receiveImportFiles,
 } from "./_middlewares"
 
@@ -49,7 +58,10 @@ export default defineMiddlewares({
   errorHandler: reportingErrorHandler,
   routes: [
     // Logins and ownership (Tasks 4.2 and 4.3, ADRs 0014 and 0015). The first two run before everything else on these paths.
-    { matcher: "/store/{*splat}", middlewares: [guardCustomerSession, guardOwnership] },
+    {
+      matcher: "/store/{*splat}",
+      middlewares: [guardCustomerSession, guardOwnership, refusePrices],
+    },
     { matcher: "/auth/{*splat}", middlewares: [staffLoginOnly] },
     // Against floods only; the real limits on codes are in src/auth/codes.ts
     { method: ["POST"], matcher: "/store/auth/otp/{*splat}", middlewares: [limitPerMinute(60)] },
@@ -71,6 +83,43 @@ export default defineMiddlewares({
       matcher,
       middlewares: [checkCartAddresses],
     })),
+    // Emergency switches (Task 5.1, AD-22): nobody can start paying while checkout or online payment is off
+    ...["/store/payment-collections", "/store/payment-collections/:id/payment-sessions"].map(
+      (matcher) => ({ method: ["POST" as const], matcher, middlewares: [refuseWhilePaymentIsOff] }),
+    ),
+    // The coupon is held first, so that the total is the one with the coupon (Tasks 5.4 to 5.6, ADRs 0021 to 0023)
+    {
+      method: ["POST"],
+      matcher: "/store/payment-collections/:id/payment-sessions",
+      middlewares: [holdCouponForPayment, checkTotalBeforePayment],
+    },
+    {
+      method: ["POST"],
+      matcher: "/store/carts/:id/complete",
+      middlewares: [holdCouponForOrder, noteOrderAttempt],
+    },
+    // Coupons (Task 5.5, ADR 0022): only our own routes and our own admin page, and nobody can guess codes for long
+    ...["/store/carts", "/store/carts/:id"].map((matcher) => ({
+      method: ["POST" as const],
+      matcher,
+      middlewares: [refusePromoCodes],
+    })),
+    { method: ["POST"], matcher: "/store/carts/:id/coupon", middlewares: [limitPerMinute(30)] },
+    { method: ["POST"], matcher: "/store/carts/:id/gift-wrap", middlewares: [limitPerMinute(30)] },
+    ...["promotions", "campaigns"].flatMap((name) =>
+      [`/admin/${name}`, `/admin/${name}/{*splat}`].map((matcher) => ({
+        // Without "method" it runs before Medusa's own check of the form
+        matcher,
+        middlewares: [useCouponsPage],
+      })),
+    ),
+    {
+      method: ["POST"],
+      matcher: "/store/carts/:id/tax-identity",
+      middlewares: [limitPerMinute(20)],
+    },
+    { matcher: "/admin/shop-settings", middlewares: [ownerOnly] },
+    { matcher: "/admin/shop-settings/{*splat}", middlewares: [ownerOnly] },
     // Privacy (Task 4.5). Many phones in India share one address, so the banner's limit is generous.
     { method: ["POST"], matcher: "/store/consent", middlewares: [limitPerMinute(120)] },
     { method: ["POST"], matcher: "/store/consent/email", middlewares: [limitPerMinute(30)] },

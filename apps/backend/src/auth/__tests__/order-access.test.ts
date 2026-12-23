@@ -9,15 +9,22 @@ const now = Date.parse("2026-12-23T10:00:00Z")
 const minutes = (n: number) => now + n * 60_000
 
 it("a pass opens its own order for 30 minutes", () => {
-  const { token, expires_at } = orderAccess("order_A", now)
+  const { token, expires_at } = orderAccess("order_A", 30, now)
   expect(expires_at).toBe("2026-12-23T10:30:00.000Z")
   expect(opensOrder(token, "order_A", minutes(29))).toBe(true)
   expect(opensOrder(token, "order_A", minutes(30))).toBe(false)
   expect(opensOrder(token, "order_B", now)).toBe(false)
 })
 
+it("a pass lasts as long as the owner set", () => {
+  const { token, expires_at } = orderAccess("order_A", 5, now)
+  expect(expires_at).toBe("2026-12-23T10:05:00.000Z")
+  expect(opensOrder(token, "order_A", minutes(4))).toBe(true)
+  expect(opensOrder(token, "order_A", minutes(5))).toBe(false)
+})
+
 it("a changed, broken or missing pass opens nothing", () => {
-  const { token } = orderAccess("order_A", now)
+  const { token } = orderAccess("order_A", 30, now)
   const [, until = "", signature = ""] = token.split(".")
   const changed = [
     `order_B.${until}.${signature}`,
@@ -35,7 +42,7 @@ it("a changed, broken or missing pass opens nothing", () => {
 })
 
 it("a pass made with another secret opens nothing", () => {
-  const { token } = orderAccess("order_A", now)
+  const { token } = orderAccess("order_A", 30, now)
   vi.stubEnv("COOKIE_SECRET", "another-fake-secret")
   expect(opensOrder(token, "order_A", now)).toBe(false)
   vi.stubEnv("COOKIE_SECRET", "a-fake-secret-for-tests")

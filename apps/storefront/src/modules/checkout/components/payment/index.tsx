@@ -16,9 +16,11 @@ import { useCallback, useEffect, useState } from "react"
 const Payment = ({
   cart,
   availablePaymentMethods,
+  totalVersion,
 }: {
   cart: HttpTypes.StoreCart
   availablePaymentMethods: { id: string }[]
+  totalVersion: string
 }) => {
   const activeSession = cart.payment_collection?.payment_sessions?.find(
     (paymentSession) => paymentSession.status === "pending",
@@ -41,9 +43,8 @@ const Payment = ({
     setError(null)
     setSelectedPaymentMethod(method)
     if (isStripeLike(method)) {
-      await initiatePaymentSession(cart, {
-        provider_id: method,
-      })
+      const { error } = await initiatePaymentSession(cart, { provider_id: method }, totalVersion)
+      setError(error)
     }
   }
 
@@ -77,12 +78,15 @@ const Payment = ({
     try {
       const shouldInputPaymentDetails = isStripeLike(selectedPaymentMethod) && !activeSession
 
-      const checkActiveSession = activeSession?.provider_id === selectedPaymentMethod
-
-      if (!checkActiveSession) {
-        await initiatePaymentSession(cart, {
-          provider_id: selectedPaymentMethod,
-        })
+      const alreadyOpen = isStripeLike(selectedPaymentMethod) && activeSession
+      if (!alreadyOpen) {
+        // Also for the same method again: the server looks at the total and the stock once more
+        const { error } = await initiatePaymentSession(
+          cart,
+          { provider_id: selectedPaymentMethod },
+          totalVersion,
+        )
+        if (error) return setError(error)
       }
 
       if (!shouldInputPaymentDetails) {

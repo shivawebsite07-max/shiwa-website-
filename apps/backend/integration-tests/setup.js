@@ -18,6 +18,7 @@ const defaults = {
   AUTH_CORS: "http://localhost:9000",
   JWT_SECRET: "test-only-jwt",
   COOKIE_SECRET: "test-only-cookie",
+  DATA_ENCRYPTION_KEY: "test-only-data",
   // medusa-config requires a DATABASE_URL; the runner replaces it with its own test database
   DATABASE_URL: "postgres://medusa:devpassword@127.0.0.1:5432/medusa_test",
   MEDUSA_DISABLE_TELEMETRY: "true",

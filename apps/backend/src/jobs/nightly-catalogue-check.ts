@@ -5,7 +5,7 @@ import { describeAboveMrp, findPricesAboveMrp } from "../catalogue/mrp-check"
 import { removeOldImportFiles } from "../catalogue/import/job"
 import { refreshAllProducts, refreshSalesCounts } from "../catalogue/indexer"
 import { categoryPaths, productPaths, recordPaths } from "../catalogue/paths"
-import { CATALOGUE_SETTINGS } from "../catalogue/settings"
+import { SEARCH_LOG_KEEP_DAYS } from "../catalogue/settings"
 import { sqlFrom } from "../lib/db"
 import { alertOwner } from "../lib/owner-alerts"
 
@@ -30,7 +30,7 @@ export default async function nightlyCatalogueCheck(container: MedusaContainer):
   const moved = await recordPaths(container, paths)
 
   await sql("delete from search_log where created_at < now() - make_interval(days => ?)", [
-    CATALOGUE_SETTINGS.searchLogKeepDays,
+    SEARCH_LOG_KEEP_DAYS,
   ])
   await removeOldImportFiles()
 

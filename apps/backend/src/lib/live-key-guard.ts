@@ -11,7 +11,7 @@
  *  - Razorpay (razorpay.com/docs, API keys / quickstart): test key ids start with "rzp_test_", live ones with
  *    "rzp_live_".
  *  - Cashfree (cashfree.com/docs, quickstart guide): sandbox App ID / Secret Key start with "TEST", production
- *    ones with "PROD". TODO(Phase 16, Cashfree integration): confirm on the Cashfree dashboard.
+ *    ones with "PROD". TODO(Task 16.4): confirm on the Cashfree dashboard.
  * The guard fails closed: outside production, a Razorpay key id must look like a test key, and a Cashfree App
  * ID must start with "TEST". An unknown format is refused rather than trusted.
  *

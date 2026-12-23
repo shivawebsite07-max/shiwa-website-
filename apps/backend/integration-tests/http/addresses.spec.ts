@@ -15,7 +15,7 @@ const HEADER = "officename,pincode,officetype,delivery,district,statename"
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
-    const { send, sql, logIn, address, shop } = shopVisitors(api, getContainer)
+    const { send, startPaying, sql, logIn, address, shop } = shopVisitors(api, getContainer)
 
     let folder = ""
     beforeAll(async () => {
@@ -31,7 +31,7 @@ medusaIntegrationTestRunner({
       (await sql<{ n: number }>("select count(*)::int as n from pincode_office"))[0]?.n
 
     describe("GET /store/pincode/:pin", () => {
-      it("gives city, district, state and GST code, and doesn't guess about delivery", async () => {
+      it("gives city, district, state and GST code, delivery and COD", async () => {
         const { status, data, headers } = (await send("GET /store/pincode/110043")) as any
         expect(status).toBe(200)
         expect(data.pincode).toEqual({
@@ -40,11 +40,12 @@ medusaIntegrationTestRunner({
           district: "South West",
           state: "Delhi",
           state_gst_code: "07",
-          deliverable: null,
-          cod_allowed: null,
-          same_day_eligible: null,
+          deliverable: true,
+          cod_allowed: true,
+          same_day_eligible: false,
         })
-        expect(headers["cache-control"]).toContain("s-maxage=60")
+        // Delivery dates change during the day (Task 5.3)
+        expect(headers["cache-control"]).toBe("no-store")
         const noida = await send("GET /store/pincode/201301")
         expect(noida.data.pincode).toMatchObject({
           city: "Gautam Buddha Nagar",
@@ -266,12 +267,7 @@ medusaIntegrationTestRunner({
       await send(`POST /store/carts/${cart}/shipping-methods`, me.headers, {
         option_id: shop().optionId,
       })
-      const pay = await send("POST /store/payment-collections", me.headers, { cart_id: cart })
-      await send(
-        `POST /store/payment-collections/${pay.data.payment_collection.id}/payment-sessions`,
-        me.headers,
-        { provider_id: "pp_system_default" },
-      )
+      await startPaying(cart, me.headers)
       const bought = await send(`POST /store/carts/${cart}/complete`, me.headers)
       expect(bought.data.type).toBe("order")
       const orderAddress = async () => {

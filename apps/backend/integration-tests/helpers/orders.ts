@@ -13,8 +13,8 @@ import {
 
 import { sqlFrom } from "../../src/lib/db"
 
-/** What tests need to buy something: Medusa's test payment and one free delivery option. Fake, tests only. */
-export async function openCheckout(container: MedusaContainer) {
+/** What tests need to buy something: Medusa's test payment and one delivery option (rupees). Fake, tests only. */
+export async function openCheckout(container: MedusaContainer, shippingFee = 0) {
   const sql = sqlFrom(container)
   const [region] = await sql<{ id: string }>("select id from region where deleted_at is null")
   const regionId = region?.id as string
@@ -22,12 +22,14 @@ export async function openCheckout(container: MedusaContainer) {
     input: { selector: { id: regionId }, update: { payment_providers: ["pp_system_default"] } },
   })
   const [location] = await sql<{ id: string }>("select id from stock_location limit 1")
-  const [provider] = await sql<{ id: string }>("select id from fulfillment_provider limit 1")
+  const [provider] = await sql<{ id: string }>(
+    "select id from fulfillment_provider where id = 'manual_manual'",
+  )
   const fulfillment = container.resolve(Modules.FULFILLMENT)
   const set = await fulfillment.createFulfillmentSets({
     name: "Test delivery",
     type: "shipping",
-    service_zones: [{ name: "India", geo_zones: [{ type: "country", country_code: "in" }] }],
+    service_zones: [{ name: "Test zone", geo_zones: [{ type: "country", country_code: "in" }] }],
   })
   await container.resolve("link").create({
     [Modules.STOCK_LOCATION]: { stock_location_id: location?.id as string },
@@ -51,7 +53,7 @@ export async function openCheckout(container: MedusaContainer) {
         shipping_profile_id: profile.id,
         provider_id: provider?.id as string,
         type: { label: "Test", description: "Test", code: "test" },
-        prices: [{ currency_code: "inr", amount: 0 }],
+        prices: [{ currency_code: "inr", amount: shippingFee }],
         rules: [],
       },
     ],

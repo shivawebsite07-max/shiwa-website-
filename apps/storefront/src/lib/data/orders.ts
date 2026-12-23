@@ -5,7 +5,7 @@ import medusaError from "@lib/util/medusa-error"
 import { getAuthHeaders, getOrderPass } from "./cookies"
 import { HttpTypes } from "@medusajs/types"
 
-/** Orders are never cached: they open only for their customer, or for 30 minutes with a guest's pass. */
+/** Orders are never cached: they open only for their customer, or for a short while with a guest's pass. */
 export const retrieveOrder = async (id: string) => {
   const headers = {
     ...(await getAuthHeaders()),

@@ -1,6 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 
 import { accountOf } from "../../src/auth/account"
+import { TOTAL_VERSION_HEADER } from "../../src/api/_middlewares"
 import { openSession } from "../../src/auth/session"
 import { sqlFrom } from "../../src/lib/db"
 import { OwnerAlerts } from "../../src/lib/telegram"
@@ -32,20 +33,33 @@ export function shopVisitors(api: Api, getContainer: () => MedusaContainer) {
   })
   afterEach(() => jest.restoreAllMocks())
 
+  /** For example send("GET /store/orders/order_1", { authorization: "…" }) */
+  const send = (route: string, headers: Headers = {}, data?: unknown) => {
+    const [method = "", url = ""] = route.split(" ")
+    return api.request({
+      method,
+      url,
+      ...(data === undefined ? {} : { data }),
+      headers: { "x-publishable-api-key": key, [IP_HEADER]: newIp(), ...headers },
+      ...quiet,
+    })
+  }
+
   return {
     shop: () => shop,
     alerts: () => alerts,
     sql: <Row>(text: string, values: string[] = []) => sqlFrom(getContainer())<Row>(text, values),
-    /** For example send("GET /store/orders/order_1", { authorization: "…" }) */
-    send: (route: string, headers: Headers = {}, data?: unknown) => {
-      const [method = "", url = ""] = route.split(" ")
-      return api.request({
-        method,
-        url,
-        ...(data === undefined ? {} : { data }),
-        headers: { "x-publishable-api-key": key, [IP_HEADER]: newIp(), ...headers },
-        ...quiet,
-      })
+    send,
+    /** Starts to pay as the shop does: with the total that the customer has just seen */
+    async startPaying(cart: string, headers: Headers = {}) {
+      const { data } = await send("POST /store/payment-collections", headers, { cart_id: cart })
+      const { totals } = (await send(`GET /store/carts/${cart}/totals?payment=online`, headers))
+        .data
+      return send(
+        `POST /store/payment-collections/${data.payment_collection.id}/payment-sessions`,
+        { ...headers, [TOTAL_VERSION_HEADER]: totals.version },
+        { provider_id: "pp_system_default" },
+      )
     },
     address: (phone = newPhone()) => ({
       first_name: MARKER,

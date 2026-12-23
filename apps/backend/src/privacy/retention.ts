@@ -2,7 +2,11 @@
 import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
+import { forgetOldCartExtras } from "../checkout/gift-wrap"
+import { forgetOldChecks } from "../checkout/signals"
+import { sqlFrom } from "../lib/db"
 import { alertOwner } from "../lib/owner-alerts"
+import { forgetOldCartCoupons } from "../offers/cart-coupon"
 import { MESSAGES_MODULE } from "../modules/messages"
 import type MessagesModuleService from "../modules/messages/service"
 import { privacyOf } from "./consent"
@@ -34,6 +38,27 @@ export const RETENTION_RULES: RetentionRule[] = [
     about:
       "Guest orders with the email of a deleted account that were still open: once they are closed",
     run: eraseClosedGuestOrders,
+  },
+  {
+    name: "order_checks",
+    about:
+      "Hashes that show many orders from one phone, address or network: after 2 days. PANs of carts that were never ordered: after 7 days",
+    run: (container) => forgetOldChecks(sqlFrom(container)),
+  },
+  {
+    name: "cart_coupons",
+    about: "Coupons chosen in carts that were never ordered: after 30 days",
+    run: (container) => forgetOldCartCoupons(sqlFrom(container)),
+  },
+  {
+    name: "cart_extras",
+    about: "Gift cards and prices shown in carts that were never ordered: after 30 days",
+    run: (container) => forgetOldCartExtras(sqlFrom(container)),
+  },
+  {
+    name: "tax_identity_of_orders",
+    about: "PANs of orders above ₹2 lakh: together with the invoice",
+    waitsFor: "Phase 8: the CA has to confirm how long they must be kept (Q16)",
   },
   {
     name: "application_logs",

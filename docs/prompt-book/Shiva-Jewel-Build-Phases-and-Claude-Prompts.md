@@ -70,6 +70,7 @@ The order follows your priority: **backend, functionality, safety and security f
 | `CLAUDE.md` | The permanent rules: stack, money rules, security rules, coding style, what never to do. Claude Code reads it automatically at the start of every session. | Created in Phase 1, Task 1.1. Changed only on purpose. |
 | `docs/prd/PRD-v2.1.pdf` and `docs/prd/*.md` | Your PRD, plus a text copy split by section so Claude can search it | Phase 1 |
 | `PROGRESS.md` | Which phase and task we're on, what's done, what's next, open questions for the owner | Every task (Task Closer) |
+| `docs/later.md` | What was postponed, sorted by the task that must do it; what you have already answered; what is still needed from you | Every task |
 | `docs/requirements-trace.md` | Every requirement ID (GL-01 … AD-23) and test (T01–T42): status, the code that implements it, the test that proves it | Every task |
 | `docs/adr/NNN-*.md` | Architecture Decision Records: one short page per important technical choice and why | Whenever a real choice is made |
 | `docs/runbooks/*.md` | The 8 runbooks from Appendix F, filled in with real commands | Phases 2, 12, 14 |
@@ -210,9 +211,10 @@ After writing it, show me the file and explain in 5 bullet points, in plain word
 We are building the Shiva Jewel online store. Before doing anything:
 1. Read CLAUDE.md fully and follow it strictly.
 2. Read PROGRESS.md to see where we are, and docs/requirements-trace.md.
-3. Read the PRD sections I name in the task below (text copies are in docs/prd/).
-4. Look at the existing code you will touch.
-Then reply with: (a) a 3-line summary of where the project stands, (b) anything in PROGRESS.md marked "open question" that affects this task. Do not write code yet. The task follows in my next message.
+3. Read docs/later.md: what earlier tasks left for later tasks, and what I have already answered. Never ask me something that is answered there or in docs/decisions.md, even if the task text says "ask me".
+4. Read the PRD sections I name in the task below (text copies are in docs/prd/).
+5. Look at the existing code you will touch.
+Then reply with a 3-line summary of where the project stands. Do not write code yet. The task follows in my next message. When you have it, start your plan with: (a) every line docs/later.md lists for this task, as part of the task, (b) only those open questions from its part 2 that are due for this task.
 ```
 
 ## C.3 Task closer (paste when the task's work is finished)
@@ -222,9 +224,10 @@ Close this task properly:
 1. Run the full check: typecheck, lint, unit tests, integration tests (and E2E if this task touched them). Paste the summary output. If anything fails, fix it first; do not skip or weaken tests.
 2. Self-review the diff as a strict senior reviewer focused on: money correctness, race conditions, idempotency, ownership checks, input validation, secrets/logging leaks, missing tests, and any Medusa/Razorpay/Shiprocket/Meta API usage you did not verify against docs. List findings and fix the real ones.
 3. Update docs/requirements-trace.md (IDs implemented, file paths, test names, status) and PROGRESS.md (done, next task, open questions for the owner, anything the owner must do outside the code).
-4. Update .env.example, README/CLAUDE.md commands, and ADRs if anything changed.
-5. Commit with a conventional commit message listing the requirement IDs, and push to the current branch.
-6. Give me a plain-language summary (max 8 bullets) a shop owner can understand: what now works, how I can see it myself, and what is still missing.
+4. Update docs/later.md: remove what this task finished; add everything postponed or found for later under the task that must do it, with what exists already; move my answers to part 1 and write them in docs/decisions.md. Run python3 docs/tools/check_later.py. Tell me which lines you added.
+5. Update .env.example, README/CLAUDE.md commands, docs/build-checklist.md, and ADRs if anything changed.
+6. Commit with a conventional commit message listing the requirement IDs, and push to the current branch.
+7. Give me a plain-language summary (max 8 bullets) a shop owner can understand: what now works, how I can see it myself, and what is still missing.
 ```
 
 ## C.4 Phase gate (paste at the end of every phase)
@@ -235,7 +238,7 @@ Run the PHASE GATE for Phase <N>: <name>.
 <paste the phase's milestone checklist here>
 2. For each item, PROVE it: run the test, command or script, and paste the evidence. Mark each item PASS / FAIL / NOT TESTABLE YET (with reason).
 3. Check docs/requirements-trace.md: list every requirement ID scheduled for this phase that is not "done + tested".
-4. List technical debt or shortcuts taken in this phase, with risk level (high/medium/low).
+4. List technical debt or shortcuts taken in this phase, with risk level (high/medium/low). Check that each one is in docs/later.md under a later task, and that nothing listed there for this phase is still open.
 5. Give a final verdict: GATE PASSED or GATE FAILED, with the exact list of what must be fixed.
 Do not fix anything in this session unless I say so; this is an audit.
 ```

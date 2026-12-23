@@ -1,4 +1,4 @@
-import { retrieveCart } from "@lib/data/cart"
+import { getTotals, retrieveCart } from "@lib/data/cart"
 import { retrieveCustomer } from "@lib/data/customer"
 import CartTemplate from "@modules/cart/templates"
 import { Metadata } from "next"
@@ -10,6 +10,7 @@ export const metadata: Metadata = {
 }
 
 export default async function Cart() {
+  const totals = await getTotals()
   const cart = await retrieveCart().catch((error) => {
     console.error(error)
     return notFound()
@@ -17,5 +18,5 @@ export default async function Cart() {
 
   const customer = await retrieveCustomer()
 
-  return <CartTemplate cart={cart} customer={customer} />
+  return <CartTemplate cart={cart} customer={customer} totals={totals} />
 }

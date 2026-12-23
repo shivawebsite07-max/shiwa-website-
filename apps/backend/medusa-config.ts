@@ -19,6 +19,8 @@ const env = process.env
 assertNoLiveKeys(env)
 // Refuses to start the live shop while emails or WhatsApp messages go to the test inbox (Task 4.1).
 assertMessageSettings(env)
+// PANs are encrypted with this key (Task 5.4, ADR 0021). If it is lost, they can never be read again.
+secretEnv(env, "DATA_ENCRYPTION_KEY")
 // Refuses to start the live shop without a real Turnstile key and visitors' real addresses (Task 4.2).
 assertLoginSettings(env)
 const redisUrl = requireEnv(env, "REDIS_URL")
@@ -60,6 +62,9 @@ module.exports = defineConfig({
     { resolve: "./src/modules/shop-settings" },
     { resolve: "./src/modules/privacy" },
     { resolve: "./src/modules/pincodes" },
+    { resolve: "./src/modules/order-checks" },
+    { resolve: "./src/modules/offers" },
+    { resolve: "./src/modules/checkout" },
     {
       resolve: "@medusajs/medusa/auth",
       options: {
@@ -69,6 +74,21 @@ module.exports = defineConfig({
           { resolve: "./src/modules/code-login", id: "phone-code" },
         ],
       },
+    },
+    {
+      // Naming providers replaces Medusa's default list, so the manual one is named too. Ours: "shop_delivery" (ADR 0020)
+      resolve: "@medusajs/medusa/fulfillment",
+      options: {
+        providers: [
+          { resolve: "@medusajs/medusa/fulfillment-manual", id: "manual" },
+          { resolve: "./src/modules/delivery", id: "delivery" },
+        ],
+      },
+    },
+    {
+      // Added to Medusa's own provider, which stays available as tp_system. Ours is "tp_gst_india" (ADR 0019)
+      resolve: "@medusajs/medusa/tax",
+      options: { providers: [{ resolve: "./src/modules/gst", id: "india" }] },
     },
     {
       resolve: "@medusajs/medusa/event-bus-redis",

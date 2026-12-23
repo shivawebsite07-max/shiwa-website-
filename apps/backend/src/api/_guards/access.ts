@@ -56,6 +56,10 @@ const NO_TRANSFER = {
     "Order transfer isn't in the PRD, and Medusa shows the whole order to whoever asks for it",
 }
 
+const OWN_COUPONS = {
+  closed: "One coupon per order, with our own conditions: /store/carts/:id/coupon (ADR 0022)",
+}
+
 export const STORE_ACCESS: Record<string, Access> = {
   "GET /store/products": CATALOGUE,
   "GET /store/products/:id": CATALOGUE,
@@ -90,6 +94,8 @@ export const STORE_ACCESS: Record<string, Access> = {
   "GET /store/return-reasons": SHOP,
   "GET /store/return-reasons/:id": SHOP,
   "GET /store/redirects/resolve": SHOP,
+  "GET /store/settings": SHOP,
+  "GET /store/offers": SHOP,
   "GET /store/pincode/:pin": { open: "India Post's list, the same for every visitor" },
 
   "GET /store/auth/methods": CODES,
@@ -145,9 +151,18 @@ export const STORE_ACCESS: Record<string, Access> = {
   },
   "POST /store/carts/:id/consent": { owns: [cart] },
   "POST /store/carts/:id/order-access": { owns: [cart] },
-  "POST /store/carts/:id/promotions": { owns: [cart] },
-  "DELETE /store/carts/:id/promotions": { owns: [cart] },
+  "GET /store/carts/:id/totals": { owns: [cart] },
+  "POST /store/carts/:id/gift-wrap": { owns: [cart] },
+  "DELETE /store/carts/:id/gift-wrap": { owns: [cart] },
+  "GET /store/carts/:id/offers": { owns: [cart] },
+  "POST /store/carts/:id/coupon": { owns: [cart] },
+  "DELETE /store/carts/:id/coupon": { owns: [cart] },
+  "POST /store/carts/:id/promotions": OWN_COUPONS,
+  "DELETE /store/carts/:id/promotions": OWN_COUPONS,
   "POST /store/carts/:id/shipping-methods": { owns: [cart] },
+  "GET /store/carts/:id/delivery": { owns: [cart] },
+  "GET /store/carts/:id/checkout-rules": { owns: [cart] },
+  "POST /store/carts/:id/tax-identity": { owns: [cart] },
   "POST /store/carts/:id/taxes": { owns: [cart] },
   "GET /store/shipping-options": { owns: [id("cart", "query", "cart_id")] },
   "POST /store/shipping-options/:id/calculate": { owns: [cartInBody] },
@@ -167,7 +182,8 @@ export const STORE_ACCESS: Record<string, Access> = {
   "POST /store/orders/:id/transfer/decline": NO_TRANSFER,
   "POST /store/orders/:id/transfer/cancel": NO_TRANSFER,
   "POST /store/returns": {
-    closed: "In Medusa's route the browser chooses the price. Our own returns come in Phase 8.",
+    closed:
+      "In Medusa's route the browser chooses the price. Our own returns come in Phase 7 (Task 7.4).",
   },
 }
 

@@ -10,18 +10,22 @@
  * - Publishable API key "Website storefront", linked to the Website channel (Medusa's
  *   "Default Publishable API Key" is renamed to it on first run)
  * - Region "India" (currency inr, country in, tax-inclusive prices, no payment provider until Razorpay)
- * - Tax region "in" with a 3% placeholder rate (decisions Q4/Q13; the real GST provider is Task 5.2)
+ * - Tax region "in" with our GST provider (Task 5.2, docs/adr/0019); its 3% is only for something without its own rate
  * - Stock location "Najafgarh store", linked to the Website channel and the manual fulfilment provider
+ * - Delivery inside India: "Standard delivery" and "Same-day / next-day delivery", priced from Shop settings
+ *   (Task 5.3, docs/adr/0020)
  * - A small sample of pincodes when there is no list yet, only in development (Task 4.4, docs/pincode-list.md)
  *
  * Medusa APIs used here were checked against the installed 2.25.1 package docs and types.
  */
-import type { ExecArgs } from "@medusajs/framework/types"
+import type { ExecArgs, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import {
   createApiKeysWorkflow,
   createRegionsWorkflow,
   createSalesChannelsWorkflow,
+  createShippingOptionsWorkflow,
+  createShippingProfilesWorkflow,
   createStockLocationsWorkflow,
   createStoresWorkflow,
   createTaxRegionsWorkflow,
@@ -31,10 +35,15 @@ import {
   updateRegionsWorkflow,
   updateSalesChannelsWorkflow,
   updateStoresWorkflow,
+  updateTaxRatesWorkflow,
+  updateTaxRegionsWorkflow,
 } from "@medusajs/medusa/core-flows"
 
+import { sqlFrom } from "../lib/db"
 import { INDIA_REGION_STORE_POLICIES } from "../lib/region-store-policies"
 import { loadSampleIfEmpty } from "../pincodes/import"
+import { DELIVERY_PROVIDER_ID } from "../shipping/parcel"
+import { GST_PROVIDER_ID } from "../tax/facts"
 
 export const BASE = {
   storeName: "Shiva Jewel",
@@ -45,7 +54,7 @@ export const BASE = {
   medusaDefaultApiKeyTitle: "Default Publishable API Key",
   regionName: "India",
   countryCode: "in",
-  taxRate: { name: "GST 3% (placeholder until Task 5.2)", code: "GST3", rate: 3 },
+  taxRate: { name: "GST where a product has no rate of its own", code: "GST3", rate: 3 },
   stockLocationName: "Najafgarh store",
   // The shop's public business address (PRD §2).
   stockLocationAddress: {
@@ -192,23 +201,38 @@ export default async function seedBase({ container }: ExecArgs): Promise<void> {
       "seed-base: region missing after create",
     )
 
-  // 4. Tax region for India with the placeholder rate
+  // 4. Tax region for India, worked out by our own GST provider
   const { data: taxRegions } = await query.graph({
     entity: "tax_region",
-    fields: ["id", "country_code", "province_code"],
+    fields: ["id", "province_code", "provider_id", "tax_rates.id", "tax_rates.name"],
     filters: { country_code: BASE.countryCode },
   })
-  if (!taxRegions.some((t) => !t.province_code)) {
+  const india = taxRegions.find((t) => !t.province_code)
+  if (!india) {
     await createTaxRegionsWorkflow(container).run({
       input: [
         {
           country_code: BASE.countryCode,
-          provider_id: "tp_system",
+          provider_id: GST_PROVIDER_ID,
           default_tax_rate: { ...BASE.taxRate },
         },
       ],
     })
     logger.info(`seed-base: created tax region "${BASE.countryCode}" at ${BASE.taxRate.rate}%`)
+  } else if (india.provider_id !== GST_PROVIDER_ID) {
+    // A database from before Task 5.2 used Medusa's own provider, with one rate for everything
+    await updateTaxRegionsWorkflow(container).run({
+      input: [{ id: india.id, provider_id: GST_PROVIDER_ID }],
+    })
+    const placeholder = india.tax_rates?.find((rate: { name: string } | null) =>
+      rate?.name.includes("placeholder"),
+    )
+    if (placeholder) {
+      await updateTaxRatesWorkflow(container).run({
+        input: { selector: { id: placeholder.id }, update: { name: BASE.taxRate.name } },
+      })
+    }
+    logger.info("seed-base: tax region now uses the GST provider")
   }
 
   // 5. Stock location "Najafgarh store", linked to the channel and to manual fulfilment
@@ -253,6 +277,8 @@ export default async function seedBase({ container }: ExecArgs): Promise<void> {
     })
   }
 
+  await seedDelivery(container, locationId)
+
   // 6. Store: name, INR only (tax-inclusive), defaults
   const { data: stores } = await query.graph({ entity: "store", fields: ["id", "name"] })
   const storeData = {
@@ -282,3 +308,97 @@ export default async function seedBase({ container }: ExecArgs): Promise<void> {
   // The storefront needs it as NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY.
   logger.info(`seed-base: done. Storefront publishable key: ${keyToken}`)
 }
+
+/** Names are only shown to staff; customers see the label from src/shipping/options.ts. */
+const DELIVERY_OPTIONS = [
+  {
+    code: "standard",
+    name: "Standard delivery",
+    description: "By courier, all over India",
+    rule: "standard_possible",
+  },
+  {
+    code: "same_day",
+    name: "Same-day / next-day delivery",
+    description: "By us, in Delhi NCR",
+    rule: "same_day_possible",
+  },
+]
+const DELIVERY_SET = "Delivery in India"
+
+/** 5b. The two ways of delivery. Prices and rules aren't here: see src/shipping (Task 5.3). */
+async function seedDelivery(container: MedusaContainer, locationId: string): Promise<void> {
+  const link = container.resolve(ContainerRegistrationKeys.LINK)
+  const fulfillment = container.resolve(Modules.FULFILLMENT)
+  const sql = sqlFrom(container)
+
+  const relations = ["service_zones"]
+  let [set] = await fulfillment.listFulfillmentSets({ name: DELIVERY_SET }, { relations })
+  set ??= await fulfillment.createFulfillmentSets({
+    name: DELIVERY_SET,
+    type: "shipping",
+    service_zones: [
+      { name: "India", geo_zones: [{ type: "country", country_code: BASE.countryCode }] },
+    ],
+  })
+  const zoneId = set.service_zones[0]?.id
+  if (!zoneId) {
+    throw new MedusaError(
+      MedusaError.Types.UNEXPECTED_STATE,
+      `seed-base: "${DELIVERY_SET}" has no zone`,
+    )
+  }
+  const [linked] = await sql(
+    "select 1 from location_fulfillment_set where fulfillment_set_id = ? and deleted_at is null",
+    [set.id],
+  )
+  const [provider] = await sql(
+    `select 1 from location_fulfillment_provider
+     where stock_location_id = ? and fulfillment_provider_id = ? and deleted_at is null`,
+    [locationId, DELIVERY_PROVIDER_ID],
+  )
+  const location = { [Modules.STOCK_LOCATION]: { stock_location_id: locationId } }
+  if (!linked) {
+    await link.create({ ...location, [Modules.FULFILLMENT]: { fulfillment_set_id: set.id } })
+  }
+  if (!provider) {
+    await link.create({
+      ...location,
+      [Modules.FULFILLMENT]: { fulfillment_provider_id: DELIVERY_PROVIDER_ID },
+    })
+  }
+
+  // Medusa makes a default profile itself; the products belong to it
+  let [profile] = await fulfillment.listShippingProfiles({ type: "default" })
+  if (!profile) {
+    const { result } = await createShippingProfilesWorkflow(container).run({
+      input: { data: [{ name: "Default Shipping Profile", type: "default" }] },
+    })
+    profile = result[0]
+  }
+  const existing = await fulfillment.listShippingOptions({ service_zone: { id: zoneId } })
+  const missing = DELIVERY_OPTIONS.filter(
+    ({ code }) => !existing.some((option) => option.data?.id === code),
+  )
+  if (!missing.length || !profile) return
+  const profileId = profile.id
+  await createShippingOptionsWorkflow(container).run({
+    input: missing.map(({ code, name, description, rule }) => ({
+      name,
+      price_type: "calculated" as const,
+      service_zone_id: zoneId,
+      shipping_profile_id: profileId,
+      provider_id: DELIVERY_PROVIDER_ID,
+      data: { id: code },
+      type: { label: name, description, code },
+      rules: [
+        { attribute: rule, operator: "eq" as const, value: "true" },
+        { attribute: "enabled_in_store", operator: "eq" as const, value: "true" },
+        { attribute: "is_return", operator: "eq" as const, value: "false" },
+      ],
+    })),
+  })
+  logger(container).info(`seed-base: created ${missing.map((o) => `"${o.name}"`).join(" and ")}`)
+}
+
+const logger = (container: MedusaContainer) => container.resolve(ContainerRegistrationKeys.LOGGER)

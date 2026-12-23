@@ -6,6 +6,8 @@
   Requirement IDs (GL-, HM-, PL-, SR-, PD-, CT-, CO-, OP-, AC-, TR-, RX-, RV-, WL-, OF-, CP-, AD-)
   and tests (T01-T42) come from the PRD. Always cite the IDs you implement.
 - Progress log: PROGRESS.md. Requirement tracker: docs/requirements-trace.md. Decisions: docs/adr/.
+- What was postponed, sorted by the task that must do it, and what the owner has already answered: docs/later.md.
+  Every task runs in a new chat; this list is its memory.
 - Business decisions and setting defaults agreed by the owner: docs/decisions.md. Read it whenever a task
   touches settings, policies, prices, COD, refunds or hosting.
 - The owner builds this store with Claude, following the Prompt Book. The owner is not a developer.
@@ -71,15 +73,22 @@
 19. HONEST LABELS: never describe a product as "gold" or "silver"; imitation pieces carry the disclosure line.
 
 ## How to work
-- Start every task by reading CLAUDE.md, PROGRESS.md, the PRD sections named in the task, and the existing
-  code you will touch. Then present a short plan (files, data changes, tests, risks, open questions)
+- Start every task by reading CLAUDE.md, PROGRESS.md, docs/later.md (parts 1 and 2, and your task in part 3), the PRD
+  sections named in the task, and the existing code you will touch. What docs/later.md lists for your task belongs to the
+  task: name each line in your plan, also when the task's own text doesn't mention it. Then present a short plan (files, data changes, tests, risks, open questions)
   and WAIT for approval before writing code, unless the prompt says "no plan needed".
 - Work in small steps. Run typecheck, lint and tests after each step. Show the real output.
 - If something in the PRD is ambiguous or seems wrong, stop and ask; record the answer in PROGRESS.md.
-- Open owner questions live in docs/decisions.md Part 4 with a "Needed by" phase. Ask one only when the
-  current task truly needs it; otherwise use the placeholder and carry on. Don't ask early.
+- Never ask the owner what docs/later.md part 1 or docs/decisions.md already answers, even if the task's text says "ask me".
+  Open questions are in docs/later.md part 2. Ask one only when it is due for the current task; otherwise use the
+  placeholder and carry on. Don't ask early. Write every answer in docs/decisions.md the same day.
 - Write an ADR for every non-obvious technical decision (one page: context, decision, alternatives, consequences).
-- End every task by updating PROGRESS.md and docs/requirements-trace.md, then commit with a
+- After every push, look at the CI run of that commit (`gh api repos/<owner>/<repo>/actions/runs?branch=<branch>`). A task isn't done
+  while it is red. Locally `apps/backend/.medusa/types` can hide a type error that CI finds: move it away to check.
+- Anything postponed to a later task goes into docs/later.md under that task, before the task is closed. A TODO in the code
+  names its task, `TODO(Task 6.5): …`. Never leave it only in the chat, PROGRESS.md or an ADR: the next chat won't look there.
+- End every task by updating PROGRESS.md, docs/requirements-trace.md, docs/build-checklist.md and docs/later.md (remove what is
+  done, add what is postponed, move answered questions to part 1), then commit with a
   conventional commit message (feat:, fix:, test:, chore:, docs:) that lists the requirement IDs.
 - Explain things to the owner in plain language when asked; the owner is not a developer.
 
@@ -111,8 +120,21 @@
 - Catalogue rules: edit packages/shared/src/catalogue.ts, then copy it to apps/backend/src/lib/ (a test checks)
 - Messages to customers: always `queueMessage()` (`apps/backend/src/messaging/queue.ts`, ADR 0013), never a channel directly.
   Locally email and WhatsApp land in the test inbox, http://localhost:8025. Real WhatsApp comes in Phase 10.
-- Customer login (ADR 0014): `src/auth`. Customers never use Medusa's `/auth` routes. Shop settings: `getSetting()` in
-  `src/settings`; admin page Login codes. In tests: `integration-tests/helpers/login.ts`.
+- Customer login (ADR 0014): `src/auth`. Customers never use Medusa's `/auth` routes. Admin page Login codes. In tests: `integration-tests/helpers/login.ts`.
+- Shop settings (ADR 0018): `src/settings`; admin page Shop settings. To decide something use `getSetting()` (database), never
+  `cachedSettings()` (Redis, only for showing). A new value needs a field in `src/admin/lib/settings-form.ts` or `login-numbers.ts`, and a
+  new line in `docs/decisions.md` Part 3 needs a setting (tests check both).
+- GST (ADR 0019): amounts only from `gstBreakdown()` in `src/tax/gst.ts` (whole paise). Never show, charge or print Medusa's
+  own tax totals: they aren't rounded. The provider `src/modules/gst` only gives Medusa the rates.
+- Delivery (ADR 0020): fees, dates and which options are possible only from `src/shipping`. Medusa's shipping options have no
+  prices of their own. Couriers only through `serviceabilityFrom()` (our own estimate until Shiprocket, Phase 9).
+- COD, PAN and order checks (ADR 0021): `src/checkout`; decide with `checkCart()`, never from what the browser says. PANs only
+  through `tax-identity.ts`; `DATA_ENCRYPTION_KEY` must never change (docs/secret-keys.md). Admin page COD blocks.
+- Coupons (ADR 0022): `src/offers`; admin page Promotions → Coupons. Medusa only works out the discount; whether a coupon fits comes
+  from `couponProblem()`. A payment that starts must call `holdCoupon()`. Amounts per line only from `cartLines()`.
+- Totals (ADR 0023, `docs/pricing.md`): what a cart costs comes only from `computeCheckoutTotals()` in `src/checkout/totals.ts`, never
+  from Medusa's cart. A payment starts only with the `version` of the total that the customer has seen (`x-total-version`).
+  Storefront: coupon, totals, payment and order calls send `callerHeaders()` (login + visitor's address).
 - New `/store` route (ADR 0015): add it to `src/api/_guards/access.ts`, or it answers 404 and `ownership.spec.ts` fails.
   New kind of personal data: add its check to `ownership.ts` in the same folder.
 - Personal data (ADR 0017): `src/privacy`. A new table with personal data must be handled in `erase.ts` (T25 searches every table) and
@@ -127,4 +149,5 @@
   its tests: `python3 -m unittest discover -s catalogue/tools`
 - Requirement trace check (every PRD ID and T01-T42 listed once): `python3 docs/tools/check_trace.py`;
   its tests: `python3 -m unittest discover -s docs/tools`
+- Postponed work check (every TODO in the code is in docs/later.md under its task): `python3 docs/tools/check_later.py`
 - PRD text copies for searching: `grep -rn "<ID or words>" docs/prd` (the PDF is the source of truth)

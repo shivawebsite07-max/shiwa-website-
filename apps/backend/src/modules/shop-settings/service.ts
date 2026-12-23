@@ -10,30 +10,39 @@ import SettingChange from "./models/setting-change"
 
 type SqlManager = { execute: <T = unknown>(sql: string, values?: unknown[]) => Promise<T> }
 
-/** Saved values only; what may be saved and the defaults are in src/settings. */
+/** Saves changes; what may be saved, the defaults and reading are in src/settings. */
 class ShopSettingsModuleService extends MedusaService({ SettingChange }) {
-  @InjectTransactionManager()
-  async current(key: string, @MedusaContext() context: Context = {}): Promise<unknown> {
-    const sql = context.transactionManager as unknown as SqlManager
-    const [row] = await sql.execute<{ value: unknown }[]>(
-      "select value from shop_setting_change where key = ? order by position desc limit 1",
-      [key],
-    )
-    return row?.value
-  }
-
+  /** One change at a time per key, so the version check and the recorded old value are always right. */
   @InjectTransactionManager()
   async change(
     key: string,
     value: unknown,
     changedBy: string,
+    { standard, version }: { standard: unknown; version?: number },
     @MedusaContext() context: Context = {},
-  ): Promise<void> {
+  ): Promise<"saved" | "unchanged" | "outdated"> {
     const sql = context.transactionManager as unknown as SqlManager
-    await sql.execute(
-      "insert into shop_setting_change (id, key, value, changed_by) values (?, ?, ?::jsonb, ?)",
-      [generateEntityId(undefined, "sset"), key, JSON.stringify(value), changedBy],
+    await sql.execute("select pg_advisory_xact_lock(hashtext('shop_setting'), hashtext(?))", [key])
+    const [now] = await sql.execute<{ value: unknown; position: number }[]>(
+      "select value, position from shop_setting_change where key = ? order by position desc limit 1",
+      [key],
     )
+    if (version !== undefined && version !== (now?.position ?? 0)) return "outdated"
+    const rows = await sql.execute<unknown[]>(
+      `insert into shop_setting_change (id, key, value, previous, changed_by)
+       select ?, ?, new.value, new.previous, ?
+       from (select ?::jsonb as value, ?::jsonb as previous) new
+       where new.value is distinct from new.previous
+       returning id`,
+      [
+        generateEntityId(undefined, "sset"),
+        key,
+        changedBy,
+        JSON.stringify(value),
+        JSON.stringify(now?.value ?? standard),
+      ],
+    )
+    return rows.length ? "saved" : "unchanged"
   }
 }
 

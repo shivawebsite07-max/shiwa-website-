@@ -3,20 +3,25 @@
  * or after a tracking code. It holds the order, an end time and a signature, so it can't be changed or guessed.
  */
 import { timingSafeEqual } from "node:crypto"
+import type { MedusaContainer } from "@medusajs/framework/types"
 
+import { getSetting } from "../settings"
 import { keyedHash } from "./keyed-hash"
-
-/** Decided by the owner (docs/decisions.md Part 0, item 8) */
-export const ORDER_ACCESS_MINUTES = 30
 
 const sign = (orderId: string, until: string) => keyedHash("order-access", orderId, until)
 
-export function orderAccess(orderId: string, now = Date.now()) {
-  const until = Math.floor(now / 1000) + ORDER_ACCESS_MINUTES * 60
+export function orderAccess(orderId: string, minutes: number, now = Date.now()) {
+  const until = Math.floor(now / 1000) + minutes * 60
   return {
     token: `${orderId}.${until}.${sign(orderId, String(until))}`,
     expires_at: new Date(until * 1000).toISOString(),
   }
+}
+
+/** Lasts as long as the shop settings say (login_codes.order_details_minutes). */
+export async function giveOrderAccess(container: MedusaContainer, orderId: string) {
+  const { order_details_minutes } = await getSetting(container, "login_codes")
+  return orderAccess(orderId, order_details_minutes)
 }
 
 export function opensOrder(token: string | undefined, orderId: string, now = Date.now()): boolean {

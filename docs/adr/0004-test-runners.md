@@ -31,4 +31,6 @@ Medusa's test bootstrapping.
 ## Consequences
 - Two runners to know. `describe/it/expect` look the same in both; Jest files are `*.spec.ts` under
   `integration-tests/`, Vitest files are `*.test.ts`.
+- The Jest files run one after another in a worker process that starts anew above 1,500 MB (`apps/backend/jest.config.js`, 23 Dec
+  2026). In one process, 23 files filled Node's 4 GB and GitHub's run crashed (exit code 134). Don't add `--runInBand`: it switches this off.
 - When Medusa upgrades, its integration runner comes with it (grouped Dependabot update, Task 1.5).

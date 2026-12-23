@@ -13,6 +13,7 @@ export type LoginState = {
   step: "contact" | "code"
   contact: string
   requestId: string
+  validMinutes: number
   error: string | null
 }
 
@@ -31,18 +32,30 @@ export async function requestLoginCode(
 ): Promise<LoginState> {
   const contact = String(formData.get("contact") ?? "").trim()
   const turnstile_token = String(formData.get("cf-turnstile-response") ?? "")
-  const again = (error: string): LoginState => ({ step: "contact", contact, requestId: "", error })
+  const again = (error: string): LoginState => ({
+    step: "contact",
+    contact,
+    requestId: "",
+    validMinutes: 0,
+    error,
+  })
   if (!turnstile_token) return again("Please wait for the check above the button, then try again.")
   try {
-    const { request_id } = await sdk.client.fetch<{ request_id: string }>(
-      "/store/auth/otp/request",
-      {
-        method: "POST",
-        headers: await visitorHeaders(),
-        body: { ...receiver(contact), turnstile_token },
-      },
-    )
-    return { step: "code", contact, requestId: request_id, error: null }
+    const { request_id, valid_minutes } = await sdk.client.fetch<{
+      request_id: string
+      valid_minutes: number
+    }>("/store/auth/otp/request", {
+      method: "POST",
+      headers: await visitorHeaders(),
+      body: { ...receiver(contact), turnstile_token },
+    })
+    return {
+      step: "code",
+      contact,
+      requestId: request_id,
+      validMinutes: valid_minutes,
+      error: null,
+    }
   } catch (error) {
     return again(messageOf(error))
   }

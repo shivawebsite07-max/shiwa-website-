@@ -8,7 +8,7 @@ Customers log in with a 6-digit code by email, later also on WhatsApp. Medusa 2.
 login tokens can't be taken back: Medusa never asks whether a customer logged out.
 
 ## Decision
-1. **Codes** live in our table `login_code`: random (Node's crypto), 5 minutes, 5 tries, one use. Only keyed hashes are
+1. **Codes** live in our table `login_code`: random (Node's crypto), 5 minutes, 5 tries (settings since the Phase 5 gate), one use. Only keyed hashes are
    saved (HMAC-SHA256, key derived from `COOKIE_SECRET`), also of the phone, email and internet address; a database rule
    refuses anything else. A code belongs to one request (`request_id`), one receiver and one purpose, so strangers can't
    use up a customer's tries.
@@ -41,7 +41,11 @@ login tokens can't be taken back: Medusa never asks whether a customer logged ou
 - One small database lookup for each request of a logged-in customer.
 - The live shop needs `TRUSTED_IP_HEADER` with the visitor's address, set by our own proxy for the backend **and** the
   storefront (Phase 2B). It refuses to start without it, or with Cloudflare's test key.
-- Changing `COOKIE_SECRET` makes codes sent in the last 5 minutes useless. Changing `JWT_SECRET` logs everybody out.
+- **Settings (added after the Phase 5 gate, 23 Dec 2026):** how long a code works (2–15 minutes), tries per code (3–10), days logged
+  in (1–90) and how long a guest sees an order (5–120 minutes) are in `login_codes`, admin page Login codes. The limits are narrow
+  because a long life or many tries would make a 6-digit code easy to guess. Tries are read when a code is checked; the other three
+  count from the next code, login or pass. The storefront's cookies take their end from the token itself.
+- Changing `COOKIE_SECRET` makes codes that were just sent useless. Changing `JWT_SECRET` logs everybody out.
 - Someone who lost access to their only email or phone can't change it alone; staff will need a checked way (Phase 11).
 - A customer whose email was changed by staff in admin still logs in with the old one. Customers change it themselves.
 - Turnstile was checked on 22 Dec 2026 against Cloudflare's documentation and the real service (test keys).

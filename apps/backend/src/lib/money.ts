@@ -131,6 +131,12 @@ export function splitInclusive(
   return { taxable: total - tax, tax, total }
 }
 
+/** Two halves that always add up to the amount. An odd paisa goes to the first one (CGST, ADR 0019). */
+export function halves(amountPaise: Paise): [Paise, Paise] {
+  const second = assertPaise(Math.trunc(assertPaise(amountPaise) / 2))
+  return [assertPaise(amountPaise - second), second]
+}
+
 /**
  * What Medusa 2.25 gives us for an amount: a number or decimal text in rupees, a raw value object
  * (`{ value: "1249.9900000000000000", precision: 20 }`), or a BigNumber (read through its exact `raw.value`).
@@ -152,7 +158,79 @@ export function fromMedusaAmount(amount: MedusaAmount): Paise {
   throw new MoneyError(`Not a Medusa amount: ${JSON.stringify(amount)}`)
 }
 
+/**
+ * The same for amounts that Medusa works out with a percentage, which can end in a part of a paisa: rounded to the
+ * nearest paisa, exact halves away from zero, like GST.
+ */
+export function roundMedusaAmount(rupees: string): Paise {
+  const text = rupees.trim()
+  const [, fraction = ""] = /\.(\d+)$/.exec(text) ?? []
+  // Everything after the second decimal is cut off; whatever isn't an amount is still refused
+  const paise = decimalTextToPaise(text.slice(0, text.length - fraction.slice(2).length))
+  if (!/^\d{2}[5-9]/.test(fraction)) return paise
+  return assertPaise(text.startsWith("-") ? paise - 1 : paise + 1)
+}
+
 /** Paise → the exact rupee text Medusa accepts as an amount (124999 → "1249.99"). */
 export function toMedusaAmount(paise: Paise): string {
   return fromPaise(paise)
+}
+
+/**
+ * Whole parts of a whole: every exact value (counted in `unit`ths of a paisa) is cut off, and the paise that are
+ * missing go to the largest cut-off parts, the first one when they are equal.
+ */
+function wholeParts(exact: readonly bigint[], unit: bigint, whole: bigint): Paise[] {
+  const parts = exact.map((value) => value / unit)
+  let missing = whole - parts.reduce((sum, value) => sum + value, 0n)
+  const largestFirst = exact
+    .map((value, index) => ({ index, rest: value % unit }))
+    .sort((a, b) => (a.rest === b.rest ? a.index - b.index : a.rest > b.rest ? -1 : 1))
+  for (const { index } of largestFirst) {
+    if (missing <= 0n) break
+    parts[index] = (parts[index] as bigint) + 1n
+    missing -= 1n
+  }
+  return parts.map((value) => assertPaise(Number(value)))
+}
+
+const HAS_DECIMALS = /^(\d+)(?:\.(\d+))?$/
+
+/**
+ * Rounds parts of one discount, as Medusa works them out per line ("33.3333…" three times for ₹100), so that together
+ * they are exactly the rounded whole: ₹33.34 + ₹33.33 + ₹33.33. A missing paisa goes to the largest cut-off part.
+ */
+export function roundTogether(rupees: readonly string[]): Paise[] {
+  const DIGITS = 30
+  const exact = rupees.map((text) => {
+    const [, whole = "", fraction = ""] = HAS_DECIMALS.exec(text.trim()) ?? []
+    if (whole === "") throw new MoneyError(`Not a rupee amount: ${JSON.stringify(text)}`)
+    return BigInt(whole + fraction.slice(0, DIGITS).padEnd(DIGITS, "0"))
+  })
+  const paisa = 10n ** BigInt(DIGITS - 2)
+  const total = exact.reduce((sum, value) => sum + value, 0n)
+  return wholeParts(exact, paisa, (total + paisa / 2n) / paisa)
+}
+
+/** Shares an amount among lines in proportion to their prices. Exact in total, and no share is above its price. */
+export function shareOut(amountPaise: Paise, prices: readonly Paise[]): Paise[] {
+  const sum = prices.reduce((total, price) => total + BigInt(assertPaise(price)), 0n)
+  const amount = BigInt(assertPaise(amountPaise))
+  if (amount < 0n || amount > sum || prices.some((price) => price < 0)) {
+    throw new MoneyError(`Can't share ${amountPaise} among ${JSON.stringify(prices)}`)
+  }
+  if (sum === 0n) return prices.map(() => 0)
+  return wholeParts(
+    prices.map((price) => amount * BigInt(price)),
+    sum,
+    amount,
+  )
+}
+
+/** A percentage of an amount, in hundredths of a percent (500 = 5%), rounded to the nearest paisa. */
+export function percentOf(amountPaise: Paise, basisPoints: number): Paise {
+  if (assertPaise(amountPaise) < 0 || !Number.isInteger(basisPoints) || basisPoints < 0) {
+    throw new MoneyError(`Not a percentage of an amount: ${basisPoints} of ${amountPaise}`)
+  }
+  return assertPaise(Number((BigInt(amountPaise) * BigInt(basisPoints) + 5_000n) / 10_000n))
 }

@@ -17,7 +17,7 @@ browser sets the price.
 3. **Same answer** for "not yours" and "doesn't exist": 404 "Not found".
 4. **Carts:** a customer's cart needs their login. A guest has no login, so the random cart id in their HttpOnly cookie
    is the key, until 30 minutes after buying.
-5. **Order pass:** a guest opens one order with a signed pass for 30 minutes (header `x-order-token`, in the storefront an
+5. **Order pass:** a guest opens one order with a signed pass for 30 minutes (a setting, ADR 0014; header `x-order-token`, in the storefront an
    HttpOnly cookie). They get it right after buying (`POST /store/carts/:id/order-access`) or after a tracking code.
    The signature uses its own key made from `COOKIE_SECRET`.
 6. **Tracking (TR-01):** `POST /store/orders/track` needs order number and phone and shows only number, date and status.

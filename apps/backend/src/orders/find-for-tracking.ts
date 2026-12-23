@@ -15,7 +15,7 @@ export type TrackedOrder = {
   phone: string
 }
 
-/** "SJ10482", "#10482" and "10482" are the same order. The real numbers come with the orders of Phase 5. */
+/** "SJ10482", "#10482" and "10482" are the same order. The real numbers come with the orders of Phase 6. */
 export function parseOrderNumber(typed: string): number | null {
   const match = /^#?\s*(?:SJ)?[\s-]*(\d{1,9})$/i.exec(typed.trim())
   return match ? Number(match[1]) : null
@@ -23,7 +23,7 @@ export function parseOrderNumber(typed: string): number | null {
 
 /**
  * Null when there is no such order, or when the phone number is another one: nobody learns which of the two.
- * TODO(Phase 5): take the status from our own order status (PRD §10) once it exists.
+ * TODO(Task 6.5): take the status from our own order status (PRD §10) once it exists.
  */
 export async function findForTracking(
   container: MedusaContainer,

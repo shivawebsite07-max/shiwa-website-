@@ -95,6 +95,7 @@ services:
       AUTH_CORS: http://localhost:5173,http://localhost:9000,http://localhost:8000
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-jwt}
       COOKIE_SECRET: ${COOKIE_SECRET:-dev-only-change-me-cookie}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:-dev-only-change-me-data}
       MEDUSA_BACKEND_URL: http://localhost:9000
       MEDUSA_WORKER_MODE: shared
       # local (default) or s3 = Cloudflare R2 with the S3_* values from .env. Test with `pnpm storage:test`

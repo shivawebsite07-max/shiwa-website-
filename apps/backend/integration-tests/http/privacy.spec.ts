@@ -12,6 +12,10 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { accountOf, addContact } from "../../src/auth/account"
 import { openSession } from "../../src/auth/session"
 import dailyRetention from "../../src/jobs/daily-retention"
+import { addCodBlock } from "../../src/checkout/cod-blocks"
+import { noteOrderSignals, recordRefusal } from "../../src/checkout/signals"
+import { saveTaxIdentity } from "../../src/checkout/tax-identity"
+import { sqlFrom } from "../../src/lib/db"
 import { requireEnv } from "../../src/lib/env"
 import { letterId } from "../../src/lib/letter-id"
 import { seal } from "../../src/lib/seal"
@@ -464,6 +468,34 @@ medusaIntegrationTestRunner({
         await deliver(me.asGuest.orderId)
         expect(await tablesWith(words)).toContain("fulfillment_address")
         const otherBefore = await tablesWith([other.secret])
+        // What the COD rules know about them, and a PAN that was never used (Task 5.4)
+        const db = sqlFrom(getContainer())
+        for (const who of [me, other]) {
+          const { cartId } = await fullCart(getContainer(), shop(), {
+            customer_id: who.id,
+            email: who.email,
+            address: address(who.phone),
+          })
+          await saveTaxIdentity(db, cartId, { kind: "pan", pan: "ABCDE1234F" })
+          // As if it had been given before buying
+          await sql(
+            "insert into tax_identity (id, cart_id, kind) values (gen_random_uuid()::text, ?, 'form97')",
+            [who.bought.cartId],
+          )
+          await noteOrderSignals(db, cartId, "192.0.2.1")
+          await recordRefusal(db, who.bought.orderId)
+          await addCodBlock(db, who.email, "Test", "test")
+        }
+        const checks = async () => {
+          const [row] = await sql<Record<string, number>>(
+            `select (select count(*) from tax_identity)::int as pans,
+               (select count(*) from order_signal)::int as signals,
+               (select count(*) from cod_refusal)::int as refusals,
+               (select count(*) from cod_block)::int as blocks`,
+          )
+          return row
+        }
+        expect(await checks()).toEqual({ pans: 4, signals: 2, refusals: 2, blocks: 2 })
         const amounts = () =>
           sql(
             `select o.display_id, o.status, o.created_at, s.totals, i.quantity, l.title, l.unit_price
@@ -480,6 +512,8 @@ medusaIntegrationTestRunner({
         expect((await send(`GET ${PREFERENCES}`, me.headers)).status).toBe(401)
         await ended(me.id, "done")
 
+        // The other customer's are left, and what belongs to an order's tax records
+        expect(await checks()).toEqual({ pans: 3, signals: 1, refusals: 1, blocks: 1 })
         // Medusa's log of finished checkouts empties itself after 3 days (ADR 0017)
         expect(await tablesWith(words)).toEqual(["workflow_execution"])
         const [endless] = await sql<{ count: number }>(
@@ -520,7 +554,7 @@ medusaIntegrationTestRunner({
         const [done] = await sql<{ details: object }>(
           "select details from privacy_event where event = 'deletion_done'",
         )
-        expect(done?.details).toMatchObject({ orders: 2, carts: 3, addresses: 1 })
+        expect(done?.details).toMatchObject({ orders: 2, carts: 4, addresses: 1 })
         expect((await requestOf(me.id))?.sealed_contact).toBeNull()
         await eventually(async () => expect(await subjects(me.email)).toContain(deletedMail))
 
@@ -827,6 +861,9 @@ medusaIntegrationTestRunner({
         expect(await runs()).toEqual([
           { details: { rule: "message_log", deleted: 1 } },
           { details: { rule: "guest_orders_after_deletion", deleted: 0 } },
+          { details: { rule: "order_checks", deleted: 0 } },
+          { details: { rule: "cart_coupons", deleted: 0 } },
+          { details: { rule: "cart_extras", deleted: 0 } },
         ])
 
         await runRetention(getContainer(), [
@@ -834,7 +871,7 @@ medusaIntegrationTestRunner({
           { name: "waiting", about: "Test", waitsFor: "Phase 8" },
           { name: "fine", about: "Test", run: async () => 3 },
         ])
-        expect((await runs())[2]).toEqual({ details: { rule: "fine", deleted: 3 } })
+        expect((await runs()).at(-1)).toEqual({ details: { rule: "fine", deleted: 3 } })
         expect(alerts()).toHaveBeenCalledWith(expect.objectContaining({ key: "retention:broken" }))
       })
     })

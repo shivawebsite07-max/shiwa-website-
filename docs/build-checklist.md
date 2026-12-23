@@ -1,7 +1,8 @@
 # Build checklist: the whole store, phase by phase
 
 Made from `docs/prompt-book/Shiva-Jewel-Build-Phases-and-Claude-Prompts.md` (Part B phase map, every task and
-every phase gate). Status as of **22 Dec 2026**. Update it at the end of every task, together with PROGRESS.md.
+every phase gate). Status as of **23 Dec 2026**. Update it at the end of every task, together with PROGRESS.md.
+What earlier tasks left for a later one: `docs/later.md`.
 
 Key: `[x]` done · `[~]` partly done or paused · `[ ]` not started
 
@@ -14,7 +15,9 @@ then 16 and 17 after launch.
 | 1 | Repository and local foundation | Done (gate passed 21 Dec 2026; branch protection on 22 Dec 2026) |
 | 2A | Cloudflare, coming-soon site, email, tunnel | Code done; **gate failed 22 Dec 2026**, stays open (needs the domain) |
 | 3 | Catalogue and data model | Done (gate passed 23 Dec 2026; dummy products accepted until Phase 13) |
-| 4–17 | Everything else | Not started |
+| 4 | Customer identity and privacy | Done (gate passed 23 Dec 2026; real WhatsApp in Phase 10) |
+| 5 | Cart, pricing, GST, promotions, shipping, COD | Done (gate passed 23 Dec 2026; CA's answers before Phase 8) |
+| 6–17 | Everything else | Not started |
 
 ---
 
@@ -25,7 +28,7 @@ Owner actions (0-a to 0-h)
 - [~] 0-b "What we still need" list: dummy values for now (GSTIN, legal name, grievance officer, hours, 925 silver)
 - [x] 0-c Accounts created, credentials in Bitwarden, 2FA on (GitHub stays on the personal account, owner choice)
 - [~] 0-d Domain: **not bought yet** (owner decision: domain last). Server only in Phase 2B
-- [~] 0-e CA confirmation of GSTIN, HSN 7117 at 3%: deferred by owner (Q13, needed before Phase 5)
+- [~] 0-e CA confirmation of GSTIN, HSN 7117 at 3%: deferred by owner (Q13, needed before Phase 8)
 - [x] 0-f Lawyer booked; policy drafts reached the lawyer (21 Dec 2026)
 - [~] 0-g First 20 products: **dummy** products 9001–9020 for now; real photos and data before Phase 13
 - [ ] 0-h Independent reviewer shortlisted (needed in Phases 4, 6, 7, 11 and 14)
@@ -135,22 +138,22 @@ Gate
 
 ## Phase 5 · Cart, pricing, GST, promotions, shipping and COD
 
-- [ ] 5.1 Store settings and switches module
-- [ ] 5.2 GST tax provider
-- [ ] 5.3 Shipping options, delivery promises and same-day rules
-- [ ] 5.4 COD rules engine and the PAN rule
-- [ ] 5.5 Promotions, coupons and the prepaid saving
-- [ ] 5.6 One source of truth for totals
+- [x] 5.1 Store settings and switches module
+- [x] 5.2 GST tax provider (rates still to be confirmed by the CA, Q13)
+- [x] 5.3 Shipping options, delivery promises and same-day rules
+- [x] 5.4 COD rules engine and the PAN rule
+- [x] 5.5 Promotions, coupons and the prepaid saving
+- [x] 5.6 One source of truth for totals
 
 Gate
-- [ ] Settings module with every value from `docs/decisions.md`, admin page, audit trail
-- [ ] GST 3% inclusive; CGST + SGST in Delhi, IGST elsewhere (CA confirmed)
-- [ ] Standard shipping (free above threshold, else ₹79); same-day for NCR before 1 pm
-- [ ] COD rules: max value, blocked pincodes/numbers, refusal count, never at ₹2 lakh+; COD fee
-- [ ] Prepaid saving only for online payment; total recomputed on method change
-- [ ] Coupons with per-customer limits and atomic counting (T35); clear errors (T08)
-- [ ] `computeCheckoutTotals()` single source of truth; client total ignored and logged (T33); PAN above ₹2 lakh (T13)
-- [ ] Gift wrap never pre-ticked; free-shipping progress data
+- [x] Settings module with every value from `docs/decisions.md`, admin page, audit trail
+- [~] GST 3% inclusive; CGST + SGST in Delhi, IGST elsewhere (built; the CA confirms before Phase 8)
+- [x] Standard shipping (free above threshold, else ₹79); same-day for NCR before 1 pm
+- [x] COD rules: max value, blocked pincodes/numbers, refusal count, never at ₹2 lakh+; COD fee
+- [x] Prepaid saving only for online payment; total recomputed on method change
+- [x] Coupons with per-customer limits and atomic counting (T35); clear errors (T08)
+- [x] `computeCheckoutTotals()` single source of truth; client total ignored and logged (T33); PAN above ₹2 lakh (T13)
+- [x] Gift wrap never pre-ticked; free-shipping progress data
 
 ## Phase 6 · Payments and order integrity (core of PRD M3)
 
@@ -361,7 +364,7 @@ Gate
 | Tests on the owner's computer (Telegram, Sentry, tunnel) | Owner's computer set up (Task 1.0) |
 | R2 tokens for media, private, backups | Phase 2B |
 | WhatsApp templates submission | Meta business verification |
-| CA confirmation (Q13) | Owner, before Phase 5 |
+| CA confirmation (Q13) | Owner, before Phase 8 |
 | Partner signature (Q14) | Owner, before Phase 15 |
 
 ## Information needed from the owner (never commit private values; public shop details are fine)
@@ -376,7 +379,7 @@ Gate
 | Domain name you want (.in and .com) | Everything web and email | When you decide to connect it |
 | Any real 925 silver pieces? (Q9) | Product data model | Start of Phase 3 |
 | Real first 20 products: data sheet and photos | Catalogue import | Phase 3 (dummy OK); real before Phase 13 |
-| CA: GST 3%, HSN 7117, shipping/COD/gift-wrap tax, invoice number format (Q13) | Tax and invoices | Before Phase 5 (final before Phase 8) |
+| CA: GST 3%, HSN 7117, shipping/COD/gift-wrap tax, invoice number format (Q13) | Tax and invoices | Before Phase 8 |
 | Backup person and their role (Q10) | Admin roles | Start of Phase 11 |
 | Independent reviewer (0-h) and security review date (Q12) | Reviews and Phase 12/14 | Phase 4 first review; Phase 12 date |
 | Partner signature on decisions (Q14) | Records | Before Phase 15 |

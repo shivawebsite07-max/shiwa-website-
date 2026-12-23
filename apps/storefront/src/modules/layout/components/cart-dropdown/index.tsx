@@ -1,9 +1,9 @@
 "use client"
 
 import { Popover, PopoverButton, PopoverPanel, Transition } from "@headlessui/react"
-import { retrieveCart } from "@lib/data/cart"
+import { getTotals, retrieveCart, type CheckoutTotals } from "@lib/data/cart"
 import { CART_UPDATED_EVENT } from "@lib/util/cart-events"
-import { convertToLocale } from "@lib/util/money"
+import { showPaise } from "@lib/util/money"
 import { HttpTypes } from "@medusajs/types"
 import { Button } from "@modules/common/components/ui"
 import DeleteButton from "@modules/common/components/delete-button"
@@ -17,10 +17,15 @@ import { Fragment, useEffect, useRef, useState } from "react"
 const countItems = (cart?: HttpTypes.StoreCart | null) =>
   cart?.items?.reduce((acc, item) => acc + item.quantity, 0) || 0
 
-const CartDropdown = ({ cart: serverCart }: { cart?: HttpTypes.StoreCart | null }) => {
+type Props = { cart?: HttpTypes.StoreCart | null; totals?: CheckoutTotals | null }
+
+const CartDropdown = ({ cart: serverCart, totals: serverTotals }: Props) => {
   // Statically rendered pages can't read the cart cookie, so the cart is loaded in the browser.
   const [clientCart, setClientCart] = useState<HttpTypes.StoreCart | null>(null)
+  const [clientTotals, setClientTotals] = useState<CheckoutTotals | null>(null)
   const cartState = serverCart ?? clientCart
+  // Never Medusa's own subtotal: that one is without GST
+  const totals = serverCart ? serverTotals : clientTotals
   const [activeTimer, setActiveTimer] = useState<NodeJS.Timeout | undefined>(undefined)
   const [cartDropdownOpen, setCartDropdownOpen] = useState(false)
 
@@ -29,7 +34,6 @@ const CartDropdown = ({ cart: serverCart }: { cart?: HttpTypes.StoreCart | null 
 
   const totalItems = countItems(cartState)
 
-  const subtotal = cartState?.subtotal ?? 0
   const itemRef = useRef<number>(totalItems || 0)
 
   useEffect(() => {
@@ -39,8 +43,10 @@ const CartDropdown = ({ cart: serverCart }: { cart?: HttpTypes.StoreCart | null 
 
     let isInitialLoad = true
     const load = () =>
-      retrieveCart()
-        .then((cart) => {
+      getTotals()
+        .then(async (totals) => {
+          const cart = await retrieveCart()
+          setClientTotals(totals)
           if (isInitialLoad) {
             // Don't auto-open the dropdown for items that were already in the cart.
             itemRef.current = countItems(cart)
@@ -183,21 +189,20 @@ const CartDropdown = ({ cart: serverCart }: { cart?: HttpTypes.StoreCart | null 
                     ))}
                 </div>
                 <div className="p-4 flex flex-col gap-y-4 text-small-regular">
-                  <div className="flex items-center justify-between">
-                    <span className="text-ui-fg-base font-semibold">
-                      Subtotal <span className="font-normal">(excl. taxes)</span>
-                    </span>
-                    <span
-                      className="text-large-semi"
-                      data-testid="cart-subtotal"
-                      data-value={subtotal}
-                    >
-                      {convertToLocale({
-                        amount: subtotal,
-                        currency_code: cartState.currency_code,
-                      })}
-                    </span>
-                  </div>
+                  {totals && (
+                    <div className="flex items-center justify-between">
+                      <span className="text-ui-fg-base font-semibold">
+                        Pieces <span className="font-normal">(inclusive of GST)</span>
+                      </span>
+                      <span
+                        className="text-large-semi"
+                        data-testid="cart-subtotal"
+                        data-value={totals.subtotal_paise}
+                      >
+                        {showPaise(totals.subtotal_paise)}
+                      </span>
+                    </div>
+                  )}
                   <LocalizedClientLink href="/cart" passHref>
                     <Button className="w-full" size="large" data-testid="go-to-cart-button">
                       Go to cart

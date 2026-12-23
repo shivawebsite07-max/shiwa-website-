@@ -1,6 +1,27 @@
 # Progress log
 
+**New chat? Read `docs/later.md` too:** what earlier tasks left for your task, and what the owner has already answered.
+
 ## Current phase
+**Phase 5 · Cart, pricing, GST, promotions, shipping and COD.** Started on 23 Dec 2026.
+- [x] 5.1 Settings and switches · [x] 5.2 GST · [x] 5.3 Shipping · [x] 5.4 COD and PAN · [x] 5.5 Offers · [x] 5.6 Totals
+- **Gate:** first run failed on one point, second run PASSED (`docs/reviews/phase-5-gate.md`)
+- Next: Phase 6, Task 6.1 (design of checkout, stock hold and confirmation; no code). Phase 6 hasn't been started
+
+Placeholders until the owner answers: GST 3% everywhere (CA, Q13) · same-day pincodes empty, so same-day isn't offered ·
+no gift wrap price, so it isn't offered · the prepaid saving doesn't count against the free-shipping amount (told to the owner, ADR 0020).
+
+**Hand-over for new chats (23 Dec 2026, asked for by the owner).** Everything postponed was collected from the code, the ADRs, the
+gate reports and this file into `docs/later.md`, sorted by task. CLAUDE.md and the prompts C.2, C.3 and C.4 now use it, and
+`docs/tools/check_later.py` (also on GitHub) fails when a TODO in the code isn't listed there. Outdated open questions
+(Q6, Q7, Q11, already answered) are gone.
+
+**GitHub's test run crashed once (23 Dec 2026, run 51423863543), fixed.** All tests ran in one process, which ran out of memory in the
+last file; just before that, the speed test was slow for the same reason. The pull request's own run passed with the same code. The
+tests now run in a process that starts anew before its memory fills up (ADR 0004). No test and no limit was changed.
+The full run after it found a second, older flaw: at some lengths of the email address, a link for offers by email (CO-09) with an
+extra character at the end still opened. Nobody could forge a link with it. `src/lib/seal.ts` now refuses it; unit tests cover every length.
+
 **Phase 4 · Customer identity and privacy.** Plan approved by the owner on 22 Dec 2026, with email login first and
 WhatsApp from Phase 10 (`docs/decisions.md` Part 0, item 8).
 - [x] 4.1 Message sender · [x] 4.2 Login with a code · [x] 4.3 Ownership · [x] 4.4 Addresses · [x] 4.5 Privacy
@@ -50,6 +71,125 @@ Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026
   (guide parts 6 and 7) and runs `pnpm alert:test`
 
 ## Done
+
+### Phase 5 · Fixes after the gate (23 Dec 2026)
+AD-13, AC-01, TR-01, T32 (coupon part). ADRs 0014, 0015, 0018, 0022.
+- **Now in admin → Login codes:** how long a code works (5 minutes), tries per code (5), days logged in (30), how long a guest
+  sees an order (30 minutes). Each has a safe lowest and highest value.
+- **Now in admin → Shop settings → Online payment:** the apology coupon (₹100; 0 = none). The coupon itself is ready: secret code,
+  works once, never two for one payment. **Nobody gets one yet:** late payments are recognised in Task 6.6, which sends it.
+- A new test compares the settings with `docs/decisions.md` Part 3, so no value can be forgotten again.
+- Found in the review and fixed: the text "5 minutes" on the login page, and the lifetimes of the login and order cookies, now
+  follow the settings. **For Phase 10:** Meta's WhatsApp template names 5 minutes as fixed text; admin says so.
+- One new column (`coupon_terms.given_for`), migration tried forward, back and forward. No new packages.
+
+### Phase 5 gate (23 Dec 2026): first run FAILED on one point
+`docs/reviews/phase-5-gate.md`. Everything that decides a rupee passes. Open: five values of `docs/decisions.md` Part 3 aren't settings
+(four login values, the apology coupon). The owner asked to build them: see "Fixes after the gate" above.
+
+### Phase 5, Task 5.6 · One correct total (23 Dec 2026)
+ADR 0023, formula with three examples for the owner and CA: `docs/pricing.md`. CO-08, CO-15, CT-04, CT-05, CT-08, T33 at API level.
+- **One calculation on the server** for pieces, coupon, online saving, delivery, gift wrap, COD fee and the GST inside. The cart, the
+  checkout, the COD and PAN rules and the start of a payment use it. It adds up in two ways; if they ever differ, nobody is charged.
+- **If something changes, the customer sees it before paying:** "The price of … changed from ₹449 to ₹459." The payment is refused
+  until the new total was on the page. Sold out, less stock or no longer sold: said by name, and nobody can pay for it.
+- **A price or total sent by the browser is refused and noted** (names of the fields only). The owner gets an alert if one
+  visitor does it often.
+- **Gift wrap with a card** (up to 200 characters) works, but isn't offered until the owner sets a price in Shop settings. Staff
+  see the card at the order. The export, "Delete my data" and the 30-day clean-up cover it. The button comes in Phase 13.
+- Coupons: one that ends while a customer is paying still counts for them. Trying again doesn't make it last longer.
+- **For Phase 6:** the Razorpay order is made for `grand_total_paise`, not Medusa's own total; list in ADR 0023.
+- Test helper repaired: it could read an older login code when a message arrived exactly on a whole second. The login was right.
+- **Found and fixed when closing the task:** (1) the small cart in the header showed Medusa's amount without GST; now ours,
+  inclusive of GST. (2) The shop didn't pass on the visitor's address for coupons, totals and orders, so on the live server all
+  customers would have shared one limit and looked like one buyer to the order checks. (3) A piece whose price was just deleted
+  could still be paid at the old price for a moment; now it can't be bought. (4) Several looks at a cart at
+  the same moment (two tabs) could answer with an error on a busy server, because Medusa waits only 2 seconds for its lock; now
+  we look again. Each fix has a test, except (1) and (2), which were tried in a browser.
+- **GitHub's check was red from Task 5.2 to here and wasn't noticed:** one missing type in `seed-base.ts`, hidden on machines where
+  Medusa has run. The shop itself worked. Fixed; looking at GitHub after every push is now a rule in CLAUDE.md.
+- One small test tool added (fast-check, approved), two new tables. Test results: backend unit 650 passed · shared 186 ·
+  coming-soon 72 · database 3 · all 24 backend test files (256) · shop browser tests 22 (Cloudflare's robot check imitated) ·
+  scripts, pins, audit, format OK · backend build OK · price changed during a checkout in a real browser: refused, shown, then paid.
+
+### Phase 5, Task 5.5 · Coupons and the saving for paying online (23 Dec 2026)
+ADR 0022. OF-01, OF-02, OF-03 (API), CT-03, CO-13, PD-16 (API), AD-08 (coupons), T08 and T35 at API level.
+- **New admin page Promotions → Coupons:** % off, ₹ off, free delivery, buy some get some free; with minimum order, categories,
+  first order, online payment only, uses per customer and in total, start and end. Shows how often each one was used.
+  Differs from the plan: Medusa's own "create promotion" form is closed, because it doesn't know these conditions.
+- **One coupon per order,** plus the saving for paying online. That saving is only given for online payment.
+- **The last use of a coupon can't be paid for twice.** It is held when the payment starts. Six customers at the same moment:
+  exactly one got it (without the lock three did, tried on purpose). A payment that fails gives it back (called from Phase 6).
+- **Clear messages:** ended, not started, how much is missing, wrong pieces, already used, used up. If a coupon stops fitting,
+  the customer sees the new total before paying.
+- **No false urgency:** the end of a coupon can only be moved to earlier. The shop only gets an end time if there is one.
+- The simple coupon box in the shop uses this. The list of offers and the countdown come with the design in Phase 13.
+- "Delete my data" and the export cover coupons. Unused choices go after 30 days.
+- **For Phase 6:** `holdCoupon` where the stock is held, `releaseCoupon` after a failed payment, never refuse a paid order.
+- No new packages; two new tables. Test results: backend unit 629 passed · shared 186 · coming-soon 72 · all 23 backend test files ·
+  shop browser tests 22 (Cloudflare's robot check imitated) · scripts, pins, audit, format OK · backend build OK · coupon made in admin and used in the shop's cart in a
+  real browser.
+
+### Phase 5, Task 5.4 · Cash on delivery, PAN and orders to check (23 Dec 2026)
+ADR 0021. CO-07, CO-16, AD-17 (reasons), PD-09 (COD), T13 at API level.
+- **COD is offered** up to ₹5,000 (pieces + delivery, before the COD fee), where the pincode isn't blocked and the customer has
+  fewer than 2 refused parcels. **Never at ₹2,00,000 or more**, even with a wrong setting. Each "no" has a sentence for the customer.
+- **New admin page "COD blocks":** staff block a mobile number or an account, with a reason, and can allow it again.
+- **PAN above ₹2,00,000:** payment waits for it. Stored encrypted; staff see `AB*******F` on the order.
+- **No PAN:** the customer says so and the order gets a reason to be held. **Form 97 itself isn't built:** the official text
+  couldn't be opened from the build environment. Question Q16 for the CA.
+- **Reasons to check an order** are worked out (high value, first cash order, third order in a day, blocked pincode, no PAN).
+  Holding the order and the alert follow in Phase 6, counting refused parcels in Phase 9.
+- "Delete my data" removes it all, except the PAN of an order (tax records). Hashes go after 2 days, unused PANs after 7.
+- **New secret `DATA_ENCRYPTION_KEY`:** nothing to do locally; for the live server read `docs/secret-keys.md`.
+- **Until Phase 13** the checkout page has no PAN field, so an order above ₹2,00,000 can't be paid there.
+- No new packages; five new tables. Test results: backend unit 556 passed · shared 186 · coming-soon 72 · all 22 backend test
+  files · scripts, pins, audit, format OK · backend build OK · COD blocks page tried in a real browser.
+
+### Phase 5, Task 5.3 · Delivery options, fees and dates (23 Dec 2026)
+ADR 0020. CO-05, CT-06 (data), PD-09 (dates and same-day), AD-13 (delivery times, holidays).
+- **Standard delivery:** ₹79, free from ₹999 after coupons; the fee in the cart changes at once when pieces or coupons change.
+- **Same-day delivery in NCR:** ₹149, for listed pincodes and pieces on the shelf; next-day after 1 pm. Hidden until the owner
+  enters pincodes in Shop settings.
+- **"Delivery by …":** the later end of 3–7 working days, without Sundays and holidays; made-to-order days come on top.
+- **New in Shop settings:** dispatch and courier days, holidays (26 Jan, 15 Aug, 2 Oct to start with; add Diwali and others),
+  pincodes we can't deliver to.
+- **Our own estimate, not a courier's answer,** until Shiprocket in Phase 9. For the shop's pages: `GET /store/carts/:id/delivery`,
+  and dates in `GET /store/pincode/:pin` (no longer cached). The design follows in Phase 13.
+- **Existing databases:** `pnpm db:seed` once (`pnpm dev:up` does it) creates the two delivery options.
+- A mistake found by the tests and fixed before the commit: text that isn't an amount was read as ₹0 in the new rounding helper.
+- No new packages, no new tables. Test results: backend unit 527 passed · shared 186 · coming-soon 72 · all 21 backend test
+  files (5 new tests) · scripts, pins, audit, format OK · backend build OK. Not tried by hand in a browser this time.
+
+### Phase 5, Task 5.2 · GST (23 Dec 2026)
+ADR 0019. AD-05 (tax part), AD-13 (tax settings), T15 (tax part; the invoice in 8.1).
+- **GST per line in whole paise,** after the discount: taxable value, tax, and CGST + SGST in Delhi or IGST elsewhere. The
+  lines always add up to the total. The delivery pincode decides the state. Prices for customers don't change.
+- Each product uses its own rate and HSN code. **New in Shop settings: "GST on extra charges"** for shipping, COD fee and
+  gift wrap (3% and 7117 until the CA confirms, Q4/Q13).
+- Medusa's carts and orders now show the right kind of tax through our provider (`tp_gst_india`). Its own tax totals have parts
+  of a paisa, so they are never used for charging or printing. The amounts reach the customer in 5.6.
+- **Existing databases:** run `pnpm db:seed` once (`pnpm dev:up` does it). It moves India's tax region to the new provider.
+- For the CA as well: when a line's tax is an odd number of paise, CGST gets the extra one.
+- No new packages, no new tables. Test results: backend unit 473 passed · shared 186 · coming-soon 72 · all 20 backend test
+  files (7 new tests) · scripts, pins, audit, format OK · backend build OK · settings page tried in a real browser.
+
+### Phase 5, Task 5.1 · Shop settings and emergency switches (23 Dec 2026)
+ADR 0018. AD-13, AD-22, GL-02 (API); T41 follows in Phase 11.
+- **New admin page Shop settings:** emergency switches, announcement bar, shipping, COD, online payment, returns, order
+  checks, catalogue. Defaults from `docs/decisions.md` Part 3. "Last changes" shows who changed what, old → new.
+- **Works on the server now:** closing checkout or online payment refuses new payments at once, with a plain message.
+  **Saved, but not used yet:** COD and its rules (5.4), shipping fees (5.3), prepaid saving (5.5), hidden ways to pay (6),
+  return and order-check values (their own phases).
+- **The law can't be switched off:** COD stays below ₹2,00,000, PAN above ₹2,00,000 is fixed. Two people can't overwrite
+  each other's changes.
+- `GET /store/settings` for the shop's pages (from Redis, dropped at once after a change). Pincode lists and fraud limits
+  are not shown. The Phase 3 catalogue values (stock buffer, "Only N left", New, Bestselling) are now changed here too.
+- Every staff login can use the page until roles exist (Phase 11).
+- Test changed on purpose: `listing.spec.ts` counts 4 queries instead of 3 (the settings), still the same for 1 and 48 pieces.
+- Migration tried forward, back and forward. Page tried in a real browser, also at phone width. No new packages.
+- Test results: backend unit 442 passed · shared 186 · coming-soon 72 · all 19 integration files (9 new tests) · scripts,
+  pins, audit OK · backend build OK. Not run: the storefront's browser tests (no storefront change).
 
 ### Phase 4 · Fixes after the gate (23 Dec 2026)
 All 16 findings of `docs/reviews/phase-4-gate.md`. AC-01, AC-04, AC-05, CO-02, CO-09, TR-01, T21, T25, T34, T37. ADRs 0002, 0014, 0017.
@@ -492,24 +632,11 @@ Full phase-by-phase checklist (done, paused, left, and the information needed fr
 2. Owner: run `pnpm tunnel:up` and `pnpm alert:test` once on your computer (they can't run from the build sandbox).
 3. Owner: try the import and the admin pages (`pnpm dev:up`, then admin → Import catalogue).
 4. Owner: download the pincode file and load it once (`docs/pincode-list.md`).
-5. Phase 5 (cart, pricing, GST, shipping and COD), Task 5.1.
+5. Phase 6 (payments), Task 6.1.
 
 ## Open questions for the owner
-Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.
-None of them blocks Phase 1.
-
-| Ask at | Question |
-|---|---|
-| Before the coming-soon site goes live | Q6 GSTIN / legal name / entity type · Q7 grievance officer · Q11 support hours (dummy values for now, owner 21 Dec 2026) |
-| Before the policies go live | May the privacy policy say "registered email or phone number" instead of "registered phone number" for the identity code? |
-| Any time (Phase 4 defaults) | Fine that a deletion starts at once, without days to change one's mind? |
-| Start of Phase 5 | Q13 CA confirmation of GST (final before Phase 8) |
-| Any time (Phase 3 defaults) | Are these fine: "New" for 30 days, "Bestselling" over 90 days, popular search from 3 visitors? |
-| When Meta verifies the business (by Phase 10) | Submit the WhatsApp templates in `docs/whatsapp-templates.md` |
-| Start of Phase 11 | Q10 backup person and role |
-| Phase 12 | Q12 book the independent security review date |
-| Before Phase 13 | Real first 20 products replace the dummy ones |
-| Before Phase 15 | Q14 partner signature on decisions |
+They are in **`docs/later.md` part 2**, with the task that needs each one and the placeholder until then. Asked only when due
+(owner instruction, 21 Dec 2026). What is already answered is in part 1 there and in `docs/decisions.md`: don't ask it again.
 
 ## Owner actions outside code
 | Action | When | Status |

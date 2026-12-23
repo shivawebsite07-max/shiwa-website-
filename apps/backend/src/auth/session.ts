@@ -12,18 +12,17 @@ import { getAuthContextFromJwtToken } from "@medusajs/framework/http"
 import type { ConfigModule, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError, generateJwtToken } from "@medusajs/framework/utils"
 
+import { getSetting } from "../settings"
 import type { Account } from "./account"
 import { loginsOf } from "./codes"
-
-/** Decided by the owner (docs/decisions.md Part 0, item 8) */
-export const SESSION_DAYS = 30
 
 const httpOf = (container: MedusaContainer) =>
   container.resolve<ConfigModule>(ContainerRegistrationKeys.CONFIG_MODULE).projectConfig.http
 
 export async function openSession(container: MedusaContainer, account: Account): Promise<string> {
   const { jwtSecret, jwtOptions } = httpOf(container)
-  const session_id = await loginsOf(container).openSession(account.customer_id, SESSION_DAYS)
+  const { stay_logged_in_days: days } = await getSetting(container, "login_codes")
+  const session_id = await loginsOf(container).openSession(account.customer_id, days)
   if (!session_id) {
     throw new MedusaError(
       MedusaError.Types.NOT_ALLOWED,
@@ -39,7 +38,7 @@ export async function openSession(container: MedusaContainer, account: Account):
       user_metadata: {},
       session_id,
     },
-    { secret: jwtSecret, expiresIn: `${SESSION_DAYS}d`, jwtOptions },
+    { secret: jwtSecret, expiresIn: `${days}d`, jwtOptions },
   )
 }
 

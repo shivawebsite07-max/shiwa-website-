@@ -14,10 +14,16 @@ import {
   pricesOfList,
   type WantedPrice,
 } from "../catalogue/mrp-check"
+import { acceptPrices, computeCheckoutTotals, showTotals } from "../checkout/totals"
+import { noteBlockedPincode, noteOrderSignals } from "../checkout/signals"
 import { recordPriceChange, variantsOfPriceLists } from "../catalogue/price-history"
 import { sqlFrom } from "../lib/db"
+import { holdCoupon, isHeld, removeCoupon } from "../offers/cart-coupon"
 import { RateLimiter } from "../lib/rate-limit"
+import { reportTampering } from "../lib/security-log"
 import { checkAddress } from "../pincodes/check-address"
+import { getSetting } from "../settings"
+import { findAccess } from "./_guards/access"
 import { adminId, clientIp } from "./_lib"
 
 const refuse = (message: string) => new MedusaError(MedusaError.Types.INVALID_DATA, message)
@@ -134,6 +140,31 @@ export function refuseUnprovenContact(
   next()
 }
 
+/** For notes that help the checks of an order: a problem with them must never stop a customer. */
+async function withoutStopping(
+  req: MedusaRequest,
+  problem: string,
+  work: () => Promise<void>,
+): Promise<void> {
+  try {
+    await work()
+  } catch (error) {
+    req.scope.resolve(ContainerRegistrationKeys.LOGGER).error(problem, error as Error)
+  }
+}
+
+/** From which phone number, address and connection an order comes (AD-17). TODO(Task 6.8): also for cash orders. */
+export async function noteOrderAttempt(
+  req: MedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction,
+): Promise<void> {
+  await withoutStopping(req, "Could not note where an order comes from", () =>
+    noteOrderSignals(sqlFrom(req.scope), String(req.params.id), clientIp(req)),
+  )
+  next()
+}
+
 const ADDRESS_FLAGS = ["address_name", "is_default_shipping", "is_default_billing"]
 
 const refuseAddress = (res: MedusaResponse, problems: Record<string, string>): void => {
@@ -186,6 +217,12 @@ export async function checkCartAddresses(
     const checked = await checkAddress(sqlFrom(req.scope), parts)
     if ("problems" in checked) return refuseAddress(res, checked.problems)
     body[name] = { ...(id === undefined ? {} : { id }), ...checked.address }
+    if (name === "shipping_address") {
+      const { postal_code, phone } = checked.address
+      await withoutStopping(req, "Could not note a blocked pincode", () =>
+        noteBlockedPincode(sqlFrom(req.scope), String(postal_code), String(phone)),
+      )
+    }
   }
   replaceBody(req, body)
   next()
@@ -240,4 +277,177 @@ export function receiveImportFiles(
       ),
     )
   })
+}
+
+/**
+ * The emergency switches, enforced on the server (rule 13, AD-22). Read from the database, never from the cache.
+ * Only starting a payment is refused: a payment already made must still become an order (Phase 6).
+ */
+export async function refuseWhilePaymentIsOff(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction,
+): Promise<void> {
+  const switches = await getSetting(req.scope, "switches")
+  if (switches.checkout_paused) {
+    res.status(503).json({ type: "checkout_paused", message: switches.checkout_paused_message })
+    return
+  }
+  // TODO(Task 6.8): cash on delivery starts here too, and must then stay possible (T41)
+  if (!switches.online_payment_enabled) {
+    res.status(503).json({
+      type: "online_payment_off",
+      message: "Online payment isn't available right now. Please try again later.",
+    })
+    return
+  }
+  next()
+}
+
+/** The cart that this payment collection belongs to */
+async function cartOfPayment(req: MedusaRequest): Promise<string | undefined> {
+  const [link] = await sqlFrom(req.scope)<{ cart_id: string }>(
+    "select cart_id from cart_payment_collection where payment_collection_id = ? and deleted_at is null",
+    [String(req.params.id)],
+  )
+  return link?.cart_id
+}
+
+/**
+ * Holds the coupon for this payment (T35). If it can't be used any more, the customer is told once and sees the new
+ * total before trying again; nobody ever pays more than what was shown.
+ */
+async function couponIsFine(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  cartId: string,
+): Promise<boolean> {
+  const problem = await holdCoupon(req.scope, cartId, "online")
+  if (!problem) return true
+  const { text, ...rest } = problem
+  const keep = problem.code === "phone_needed"
+  if (!keep) await removeCoupon(req.scope, cartId)
+  res.status(409).json({
+    type: "coupon_problem",
+    message: keep ? text : `${text} We removed the coupon, so please check the new total.`,
+    ...rest,
+  })
+  return false
+}
+
+export async function holdCouponForPayment(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction,
+): Promise<void> {
+  const cartId = await cartOfPayment(req)
+  if (!cartId || (await couponIsFine(req, res, cartId))) next()
+}
+
+/** The `version` of the totals that the customer has in front of them */
+export const TOTAL_VERSION_HEADER = "x-total-version"
+
+/**
+ * The last look before a payment (Task 5.6; CO-15, CT-05, CO-16, T13, T33): the PAN is there, every piece can still be
+ * bought, and the total is the one the customer has seen. The answer has the new totals, for the page to show.
+ * TODO(Task 6.2): the payment is made for `grand_total_paise` of these totals, not for Medusa's total.
+ */
+export async function checkTotalBeforePayment(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction,
+): Promise<void> {
+  const cartId = await cartOfPayment(req)
+  const totals =
+    cartId &&
+    (await computeCheckoutTotals(req.scope, cartId, {
+      paymentMethod: "online",
+      ip: clientIp(req),
+    }))
+  if (!totals) return next()
+  if (totals.decision.panRequired && !totals.tax_identity) {
+    res.status(400).json({
+      type: "pan_required",
+      message: "Orders above ₹2,00,000 need your PAN. It is required by law.",
+    })
+    return
+  }
+  const seen = String(req.headers[TOTAL_VERSION_HEADER] ?? "")
+  const refuseWith = (type: string, message: string) =>
+    res.status(409).json({ type, message, totals: showTotals(totals, seen) })
+  if (!totals.can_pay) {
+    const problem = totals.warnings.find(({ blocking }) => blocking)
+    refuseWith("cannot_pay", problem?.text ?? "Your cart is empty. Add a piece first.")
+    return
+  }
+  if (seen !== totals.version) {
+    const text = "The total of your order has changed. Please check it before you pay."
+    refuseWith("total_changed", text)
+    return
+  }
+  await acceptPrices(sqlFrom(req.scope), totals)
+  next()
+}
+
+const BUYING = /^\/store\/(carts|payment-collections|shipping-options|orders)(\/|$)/i
+const MONEY_WORDS = /(^|_)(price|total|subtotal|amount|discount|fee|tax|saving|paise|mrp)s?(_|$)/
+
+/** Names of fields that say what something costs, also deep inside "data" or "metadata" */
+export function moneyFields(value: unknown, depth = 0): string[] {
+  if (!value || typeof value !== "object" || depth > 5) return []
+  return Object.entries(value).flatMap(([name, inner]) => {
+    const words = name.replace(/([a-z])([A-Z])/g, "$1_$2").toLowerCase()
+    return [
+      ...(!Array.isArray(value) && MONEY_WORDS.test(words) ? [name.slice(0, 40)] : []),
+      ...moneyFields(inner, depth + 1),
+    ]
+  })
+}
+
+/** Only the shop decides what something costs. A browser that sends an amount is refused, and noted (T33, rule 2). */
+export function refusePrices(
+  req: MedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction,
+): void {
+  const path = req.originalUrl.split("?")[0] ?? ""
+  const fields = BUYING.test(path) ? moneyFields(req.body) : []
+  if (fields.length === 0) return next()
+  const route = findAccess(req.method, path)?.route ?? "unknown"
+  reportTampering(req, { ip: clientIp(req), route, fields })
+  throw refuse("Prices and totals are worked out by the shop and can't be sent.")
+}
+
+/** TODO(Task 6.5): an order that is already paid must never be refused here. Until then nothing can be paid. */
+export async function holdCouponForOrder(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction,
+): Promise<void> {
+  const cartId = String(req.params.id)
+  const sql = sqlFrom(req.scope)
+  const [open] = await sql("select 1 from cart where id = ? and completed_at is null", [cartId])
+  if (!open || (await isHeld(sql, cartId)) || (await couponIsFine(req, res, cartId))) next()
+}
+
+/** Medusa's own way to add coupons to a cart knows nothing of our conditions. */
+export function refusePromoCodes(
+  req: MedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction,
+): void {
+  if (req.body && typeof req.body === "object" && "promo_codes" in req.body) {
+    throw refuse("Please add a coupon with /store/carts/:id/coupon.")
+  }
+  next()
+}
+
+/** A promotion made on Medusa's own page would apply without our limits, or to every cart. */
+export function useCouponsPage(
+  req: MedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction,
+): void {
+  if (req.method === "GET" || req.method === "HEAD") return next()
+  throw refuse("Please use Promotions → Coupons to add or change a coupon.")
 }
