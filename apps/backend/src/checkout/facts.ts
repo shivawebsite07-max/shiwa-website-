@@ -68,7 +68,11 @@ export async function checkCart(
   ])
   const phones = [place?.phone, buyer?.phone].flatMap((phone) => (phone ? [phone] : []))
   const [delivery, courier, history, recent_orders, tried] = await Promise.all([
-    deliveryCost(sql, cartId, deliveryFee("standard", parcel.subtotal_paise, shipping)),
+    deliveryCost(
+      sql,
+      cartId,
+      deliveryFee("standard", parcel.subtotal_paise, shipping, parcel.free_by_coupon),
+    ),
     serviceabilityFrom(shipping).check(parcel.pincode ?? "", parcel.weight_g, true),
     codHistory(sql, buyer?.customer_id ?? null, phones),
     recentOrders(sql, cartId, place, ip),

@@ -67,6 +67,7 @@ class DeliveryProvider extends AbstractFulfillmentProviderService {
       option.id,
       parcel.subtotal_paise,
       await readSetting(this.sql, "shipping"),
+      parcel.free_by_coupon,
     )
     return {
       calculated_amount: Number(toMedusaAmount(fee)),

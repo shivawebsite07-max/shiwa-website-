@@ -18,6 +18,7 @@ import { checkCart } from "../checkout/facts"
 import { noteBlockedPincode, noteOrderSignals } from "../checkout/signals"
 import { recordPriceChange, variantsOfPriceLists } from "../catalogue/price-history"
 import { sqlFrom } from "../lib/db"
+import { holdCoupon, isHeld, removeCoupon } from "../offers/cart-coupon"
 import { RateLimiter } from "../lib/rate-limit"
 import { checkAddress } from "../pincodes/check-address"
 import { getSetting } from "../settings"
@@ -301,19 +302,25 @@ export async function refuseWhilePaymentIsOff(
   next()
 }
 
+/** The cart that this payment collection belongs to */
+async function cartOfPayment(req: MedusaRequest): Promise<string | undefined> {
+  const [link] = await sqlFrom(req.scope)<{ cart_id: string }>(
+    "select cart_id from cart_payment_collection where payment_collection_id = ? and deleted_at is null",
+    [String(req.params.id)],
+  )
+  return link?.cart_id
+}
+
 /** Above ₹2 lakh nobody can start paying before the PAN is given, or that there is none (CO-16, T13). */
 export async function refuseWithoutPan(
   req: MedusaRequest,
   res: MedusaResponse,
   next: MedusaNextFunction,
 ): Promise<void> {
-  const sql = sqlFrom(req.scope)
-  const [link] = await sql<{ cart_id: string }>(
-    "select cart_id from cart_payment_collection where payment_collection_id = ? and deleted_at is null",
-    [String(req.params.id)],
-  )
-  const checked =
-    link && (await checkCart(sql, link.cart_id, { ip: clientIp(req), payment: "online" }))
+  const cartId = await cartOfPayment(req)
+  const checked = cartId
+    ? await checkCart(sqlFrom(req.scope), cartId, { ip: clientIp(req), payment: "online" })
+    : null
   if (checked?.decision.panRequired && !checked.tax_identity) {
     res.status(400).json({
       type: "pan_required",
@@ -322,4 +329,69 @@ export async function refuseWithoutPan(
     return
   }
   next()
+}
+
+/**
+ * Holds the coupon for this payment (T35). If it can't be used any more, the customer is told once and sees the new
+ * total before trying again; nobody ever pays more than what was shown.
+ */
+async function couponIsFine(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  cartId: string,
+): Promise<boolean> {
+  const problem = await holdCoupon(req.scope, cartId, "online")
+  if (!problem) return true
+  const { text, ...rest } = problem
+  const keep = problem.code === "phone_needed"
+  if (!keep) await removeCoupon(req.scope, cartId)
+  res.status(409).json({
+    type: "coupon_problem",
+    message: keep ? text : `${text} We removed the coupon, so please check the new total.`,
+    ...rest,
+  })
+  return false
+}
+
+export async function holdCouponForPayment(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction,
+): Promise<void> {
+  const cartId = await cartOfPayment(req)
+  if (!cartId || (await couponIsFine(req, res, cartId))) next()
+}
+
+/** TODO(Phase 6): an order that is already paid must never be refused here. Until then nothing can be paid. */
+export async function holdCouponForOrder(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction,
+): Promise<void> {
+  const cartId = String(req.params.id)
+  const sql = sqlFrom(req.scope)
+  const [open] = await sql("select 1 from cart where id = ? and completed_at is null", [cartId])
+  if (!open || (await isHeld(sql, cartId)) || (await couponIsFine(req, res, cartId))) next()
+}
+
+/** Medusa's own way to add coupons to a cart knows nothing of our conditions. */
+export function refusePromoCodes(
+  req: MedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction,
+): void {
+  if (req.body && typeof req.body === "object" && "promo_codes" in req.body) {
+    throw refuse("Please add a coupon with /store/carts/:id/coupon.")
+  }
+  next()
+}
+
+/** A promotion made on Medusa's own page would apply without our limits, or to every cart. */
+export function useCouponsPage(
+  req: MedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction,
+): void {
+  if (req.method === "GET" || req.method === "HEAD") return next()
+  throw refuse("Please use Promotions → Coupons to add or change a coupon.")
 }

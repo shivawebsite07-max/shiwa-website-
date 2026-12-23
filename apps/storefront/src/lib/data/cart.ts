@@ -254,36 +254,54 @@ export async function initiatePaymentSession(
     .catch(medusaError)
 }
 
-export async function applyPromotions(codes: string[]) {
-  const cartId = await getCartId()
-
-  if (!cartId) {
-    throw new Error("No existing cart found")
-  }
-
-  const headers = {
-    ...(await getAuthHeaders()),
-  }
-
-  return sdk.store.cart
-    .update(cartId, { promo_codes: codes }, {}, headers)
-    .then(async () => {
-      const cartCacheTag = await getCacheTag("carts")
-      revalidateTag(cartCacheTag, { expire: 0 })
-
-      const fulfillmentCacheTag = await getCacheTag("fulfillment")
-      revalidateTag(fulfillmentCacheTag, { expire: 0 })
-    })
-    .catch(medusaError)
+/** What the shop answers about the coupon of a cart (docs/adr/0022). Phase 13.3 also shows the list and the saving. */
+export type CartOffers = {
+  coupon: {
+    code: string
+    title: string
+    label: string
+    applied: boolean
+    problem: { code: string; text: string } | null
+  } | null
 }
 
-export async function submitPromotionForm(currentState: unknown, formData: FormData) {
-  const code = formData.get("code") as string
+/** Errors come back as a value: Next.js hides the text of thrown ones from the browser. */
+async function askOffers(
+  path: string,
+  method: "GET" | "POST" | "DELETE",
+  body?: { code: string },
+): Promise<{ offers: CartOffers | null; error: string }> {
+  const cartId = await getCartId()
+  if (!cartId) return { offers: null, error: "" }
   try {
-    await applyPromotions([code])
-  } catch (e: unknown) {
-    return errorMessage(e)
+    const { offers } = await sdk.client.fetch<{ offers: CartOffers }>(
+      `/store/carts/${cartId}/${path}`,
+      {
+        method,
+        ...(body ? { body } : {}),
+        headers: { ...(await getAuthHeaders()) },
+        cache: "no-store",
+      },
+    )
+    if (method !== "GET") {
+      for (const name of ["carts", "fulfillment"]) {
+        revalidateTag(await getCacheTag(name), { expire: 0 })
+      }
+    }
+    return { offers, error: "" }
+  } catch (error) {
+    return { offers: null, error: errorMessage(error) }
   }
+}
+
+export async function getOffers() {
+  return askOffers("offers", "GET")
+}
+export async function applyCoupon(code: string) {
+  return askOffers("coupon", "POST", { code })
+}
+export async function removeCoupon() {
+  return askOffers("coupon", "DELETE")
 }
 
 // TODO: Pass a POJO instead of a form entity here

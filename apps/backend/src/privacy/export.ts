@@ -63,7 +63,7 @@ export async function exportData(container: MedusaContainer, customerId: string)
   const address = (name: string) => [...ADDRESS, "metadata"].map((field) => `${name}.${field}`)
   const items = ["title", "variant_sku", "quantity", "unit_price"].map((field) => `items.${field}`)
 
-  const [customers, orders, carts, sessions, consents, messages, guestOrders, pans, cod] =
+  const [customers, orders, carts, sessions, consents, messages, guestOrders, pans, cod, coupons] =
     await Promise.all([
       query.graph({
         entity: "customer",
@@ -114,6 +114,13 @@ export async function exportData(container: MedusaContainer, customerId: string)
         customerId,
         contacts.filter((contact) => !contact.includes("@")),
       ),
+      sqlFrom(container)<{ code: string; ordered: boolean; chosen_at: Date }>(
+        `select p.code, l.order_id is not null as ordered, h.created_at as chosen_at from cart_coupon h
+       join promotion p on p.id = h.promotion_id left join cart c on c.id = h.cart_id
+       left join order_cart l on l.cart_id = h.cart_id
+       where c.customer_id = ? or h.customer_id = ? or l.order_id = any(?) order by h.created_at`,
+        [customerId, customerId, orderIds],
+      ),
     ])
 
   const [account] = customers.data as unknown as (Record<string, unknown> & {
@@ -158,6 +165,7 @@ export async function exportData(container: MedusaContainer, customerId: string)
     /** Only for orders above ₹2 lakh. Shown in part, in case this file gets into the wrong hands. */
     pan: pans,
     cash_on_delivery: { blocked_by_staff: cod.cod_blocked, refused_parcels: cod.refusals },
+    coupons,
     logins: sessions,
     consents,
     messages,

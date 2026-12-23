@@ -5,6 +5,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { forgetOldChecks } from "../checkout/signals"
 import { sqlFrom } from "../lib/db"
 import { alertOwner } from "../lib/owner-alerts"
+import { forgetOldCartCoupons } from "../offers/cart-coupon"
 import { MESSAGES_MODULE } from "../modules/messages"
 import type MessagesModuleService from "../modules/messages/service"
 import { privacyOf } from "./consent"
@@ -42,6 +43,11 @@ export const RETENTION_RULES: RetentionRule[] = [
     about:
       "Hashes that show many orders from one phone, address or network: after 2 days. PANs of carts that were never ordered: after 7 days",
     run: (container) => forgetOldChecks(sqlFrom(container)),
+  },
+  {
+    name: "cart_coupons",
+    about: "Coupons chosen in carts that were never ordered: after 30 days",
+    run: (container) => forgetOldCartCoupons(sqlFrom(container)),
   },
   {
     name: "tax_identity_of_orders",

@@ -2,7 +2,7 @@
 
 ## Current phase
 **Phase 5 · Cart, pricing, GST, promotions, shipping and COD.** Started on 23 Dec 2026.
-- [x] 5.1 Settings and switches · [x] 5.2 GST · [x] 5.3 Shipping · [x] 5.4 COD and PAN · [ ] 5.5 Offers · [ ] 5.6 Totals
+- [x] 5.1 Settings and switches · [x] 5.2 GST · [x] 5.3 Shipping · [x] 5.4 COD and PAN · [x] 5.5 Offers · [ ] 5.6 Totals
 
 Placeholders until the owner answers: GST 3% everywhere (CA, Q13) · same-day pincodes empty, so same-day isn't offered ·
 no gift wrap price, so it isn't offered · the prepaid saving doesn't count against the free-shipping amount (told to the owner, ADR 0020).
@@ -56,6 +56,24 @@ Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026
   (guide parts 6 and 7) and runs `pnpm alert:test`
 
 ## Done
+
+### Phase 5, Task 5.5 · Coupons and the saving for paying online (23 Dec 2026)
+ADR 0022. OF-01, OF-02, OF-03 (API), CT-03, CO-13, PD-16 (API), AD-08 (coupons), T08 and T35 at API level.
+- **New admin page Promotions → Coupons:** % off, ₹ off, free delivery, buy some get some free; with minimum order, categories,
+  first order, online payment only, uses per customer and in total, start and end. Shows how often each one was used.
+  Differs from the plan: Medusa's own "create promotion" form is closed, because it doesn't know these conditions.
+- **One coupon per order,** plus the saving for paying online. That saving is only given for online payment.
+- **The last use of a coupon can't be paid for twice.** It is held when the payment starts. Six customers at the same moment:
+  exactly one got it (without the lock three did, tried on purpose). A payment that fails gives it back (called from Phase 6).
+- **Clear messages:** ended, not started, how much is missing, wrong pieces, already used, used up. If a coupon stops fitting,
+  the customer sees the new total before paying.
+- **No false urgency:** the end of a coupon can only be moved to earlier. The shop only gets an end time if there is one.
+- The simple coupon box in the shop uses this. The list of offers and the countdown come with the design in Phase 13.
+- "Delete my data" and the export cover coupons. Unused choices go after 30 days.
+- **For Phase 6:** `holdCoupon` where the stock is held, `releaseCoupon` after a failed payment, never refuse a paid order.
+- No new packages; two new tables. Test results: backend unit 629 passed · shared 186 · coming-soon 72 · all 23 backend test files ·
+  shop browser tests 22 (Cloudflare's robot check imitated) · scripts, pins, audit, format OK · backend build OK · coupon made in admin and used in the shop's cart in a
+  real browser.
 
 ### Phase 5, Task 5.4 · Cash on delivery, PAN and orders to check (23 Dec 2026)
 ADR 0021. CO-07, CO-16, AD-17 (reasons), PD-09 (COD), T13 at API level.
@@ -559,7 +577,7 @@ Full phase-by-phase checklist (done, paused, left, and the information needed fr
 2. Owner: run `pnpm tunnel:up` and `pnpm alert:test` once on your computer (they can't run from the build sandbox).
 3. Owner: try the import and the admin pages (`pnpm dev:up`, then admin → Import catalogue).
 4. Owner: download the pincode file and load it once (`docs/pincode-list.md`).
-5. Phase 5, Task 5.5 (offers), then 5.6 (totals).
+5. Phase 5, Task 5.6 (totals): short plan first.
 
 ## Open questions for the owner
 Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.

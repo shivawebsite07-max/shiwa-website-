@@ -70,12 +70,12 @@ Last updated: 23 Dec 2026 (Phase 4, fixes after the gate). Paths without a folde
 | PD-13 | Accordions: Description · Care instructions · Shipping and delivery · Returns and exchange. (§14.5) | Must | P1 | 13 (UI) | todo | | |
 | PD-14 | Reviews: star breakdown, photo reviews first, "Verified buyer" badge, sort by newest or with photos. (§14.5) | Should | P2 | 13 (UI), 16 | todo | | |
 | PD-15 | Structured data for Google (price, stock, rating) so search results can show stars and price. (§14.5) | Must | P1 | 13 (UI) | todo | | |
-| PD-16 | Offers box: applicable coupons and the prepaid saving. (§14.5) | Should | P1 | 5, 13 (UI) | todo | | |
+| PD-16 | Offers box: applicable coupons and the prepaid saving. (§14.5) | Should | P1 | 5, 13 (UI) | in progress (API; box on the page in 13) | `src/offers`, `GET /store/offers` | `offers.spec.ts`: "CT-03, CO-13: shows what fits" |
 | PD-17 | "Complete the look" (matching earrings or bangles) and "You may also like". (§14.5) | Should | P1 | 13 (UI) | todo | | |
 | PD-18 | "Notify me when back in stock" for sold-out items. (§14.5) | Could | P2 | 16 | todo | | |
 | CT-01 | Slide-out mini cart after Add to cart, with "View cart" and "Checkout". (§14.6) | Must | P1 | 13 (UI) | todo | | |
 | CT-02 | Cart page: image, name, variant, code, price, quantity stepper, remove, move to wishlist. (§14.6) | Must | P1 | 13 (UI) | todo | | |
-| CT-03 | Coupon field plus a list of coupons the customer qualifies for. (§14.6) | Must | P1 | 5, 13 (UI) | todo | | |
+| CT-03 | Coupon field plus a list of coupons the customer qualifies for. (§14.6) | Must | P1 | 5, 13 (UI) | in progress (API and a simple coupon field; list on the page in 13) | `src/offers`, `/store/carts/:id/coupon`, `/offers` | `offers.spec.ts`: "T08", "CT-03, CO-13" |
 | CT-04 | Price summary: subtotal, discount, shipping estimate, total, "Inclusive of GST". (§14.6) | Must | P1 | 5, 13 (UI) | todo | | |
 | CT-05 | Stock is re-checked at checkout, with a clear message if an item sold out meanwhile. (§14.6) | Must | P1 | 5 (re-check), 13 (UI) | todo | | |
 | CT-06 | Free-shipping progress bar ("Add ₹230 more for free shipping"). (§14.6) | Should | P1 | 5, 13 (UI) | in progress (amount and “unlocked” served; the bar in Phase 13) | `src/shipping/options.ts`, `GET /store/carts/:id/delivery` | `options.test.ts`, `delivery.spec.ts`: "CO-05, CT-06: …" |
@@ -93,7 +93,7 @@ Last updated: 23 Dec 2026 (Phase 4, fixes after the gate). Paths without a folde
 | CO-10 | Payment failure: order stays "Pending payment" with Retry and Change method. (§14.7) | Must | P1 | 6, 13 (UI) | todo | | |
 | CO-11 | Orders are confirmed only after Razorpay's signed webhook. (§14.7) | Must | P1 | 6, 13 (UI) | todo | | |
 | CO-12 | Checkout page loads in under 2 seconds on 4G. (§14.7) | Must | P1 | 13 (UI) | todo | | |
-| CO-13 | Prepaid incentive message ("Save ₹50 with UPI"). (§14.7) | Should | P1 | 5, 13 (UI) | todo | | |
+| CO-13 | Prepaid incentive message ("Save ₹50 with UPI"). (§14.7) | Should | P1 | 5, 13 (UI) | in progress (API; message on the page in 13) | `src/offers/rules.ts` `onlineSaving` | `src/offers/__tests__/rules.test.ts`, `offers.spec.ts` |
 | CO-14 | One-click checkout with saved addresses across stores and COD risk scoring (Razorpay Magic Checkout, … (§14.7) | Could | P2 | 13 (UI), 16 | todo | | |
 | CO-15 | The server recalculates every amount (prices, discounts, tax, shipping, COD fee) before creating the payment, … (§14.7) | Must | P1 | 5, 13 (UI) | todo | | |
 | CO-16 | Orders above ₹2 lakh ask for the buyer's PAN, or Form 97 if they have none (Rule 159, Income-tax Rules 2026). (§14.7) | Must | P1 | 5, 13 (UI) | in progress (PAN works and payment waits for it; Form 97 by staff until the CA answers Q16; field at checkout in Phase 13) | `src/checkout/rules.ts`, `facts.ts`, `tax-identity.ts`, `POST /store/carts/:id/tax-identity`, ADR 0021, `docs/secret-keys.md` | `tax-identity.test.ts`, `checkout-rules.spec.ts`: "T13: above ₹2 lakh …" |
@@ -121,9 +121,9 @@ Last updated: 23 Dec 2026 (Phase 4, fixes after the gate). Paths without a folde
 | RV-01 | Automatic review request 3 days after delivery (WhatsApp and email) with a one-tap link. (§14.12) | Should | P2 | 16 | todo | | |
 | RV-02 | Star rating, text, up to 5 photos. (§14.12) | Should | P2 | 16 | todo | | |
 | WL-01 | Wishlist available to guests on the device; saved to the account after login. (§14.12) | Should | P2 | 16 | todo | | |
-| OF-01 | Coupon types: % off, flat ₹ off, free shipping, buy X get Y, first order, prepaid only, category-specific, … (§14.12) | Must | P1 | 5 | todo | | |
-| OF-02 | Scheduled sale prices with start and end times, without a code. (§14.12) | Must | P1 | 5 | in progress (scheduled price lists, history and MRP warning; offers UI in Phase 5) | `src/jobs/scheduled-sales.ts`, `widgets/sale-mrp-warning.tsx` | `prices.spec.ts`: "notices a scheduled sale starting and ending", "warns about a sale" |
-| OF-03 | Countdown timers only when the sale really ends at that time. (§14.12) | Must | P1 | 5 | todo | | |
+| OF-01 | Coupon types: % off, flat ₹ off, free shipping, buy X get Y, first order, prepaid only, category-specific, … (§14.12) | Must | P1 | 5 | done + tested | `src/offers`, admin page Coupons, ADR 0022 | `offers.spec.ts`: "OF-01: …" (4 tests), `rules.test.ts` |
+| OF-02 | Scheduled sale prices with start and end times, without a code. (§14.12) | Must | P1 | 5 | done + tested (price lists; MRP warning, prior price) | `src/jobs/scheduled-sales.ts`, `widgets/sale-mrp-warning.tsx` | `prices.spec.ts`: "notices a scheduled sale starting and ending", "warns about a sale" |
+| OF-03 | Countdown timers only when the sale really ends at that time. (§14.12) | Must | P1 | 5 | in progress (the API gives an end only if it is real; the countdown itself in 13) | `showCoupon`, `changeCoupon`, `src/catalogue/detail.ts` | `offers.spec.ts`: "OF-03: a sale price says when it ends", "AD-08: … can't move an end to later" |
 | RV-03 | Small reward (for example a ₹50 coupon) for a review with photos, whatever the rating. (§14.12) | Could | P2 | 16 | todo | | |
 | OF-04 | Referral: "Give ₹100, get ₹100". (§14.12) | Could | P2 | 16 | todo | | |
 | CP-01 | About us: story, family, years in business, real store photos. (§14.13) | Must | P1 | 13 | todo | | |
@@ -141,7 +141,7 @@ Last updated: 23 Dec 2026 (Phase 4, fixes after the gate). Paths without a folde
 | AD-05 | GST invoices and credit notes: sequential numbering per financial year with no gaps, GSTIN, HSN code, place … (§17) | Must | P1 | 8 | in progress (tax per line, CGST + SGST or IGST, HSN code; invoices in Phase 8) | `src/tax/gst.ts`, `src/modules/gst/`, ADR 0019 | `gst.test.ts`, `gst.spec.ts` |
 | AD-06 | Returns: request queue, approve or reject with a reason, reverse pickup, QC (AD-20), then refund, replacement … (§17) | Must | P1 | 7 | todo | | |
 | AD-07 | Customers: list, order history, total spent, tags (VIP, RTO risk, reseller), notes, block COD for a customer. (§17) | Must | P1 | 11 | todo | | |
-| AD-08 | Coupons and sales: every type in OF-01 and OF-02, with usage reports. (§17) | Must | P1 | 5 | todo | | |
+| AD-08 | Coupons and sales: every type in OF-01 and OF-02, with usage reports. (§17) | Must | P1 | 5 | in progress (coupons with number of uses; reports in 11) | `routes/coupons`, `/admin/coupons` | `offers.spec.ts`: "AD-08: staff add coupons" |
 | AD-09 | Store content: a simple page with fixed slots for hero slides, announcement bar, home-section order and menu … (§17) | Must | P1 | 11 | todo | | |
 | AD-10 | Reports: daily and weekly sales; orders by status; prepaid vs COD; RTO %; top products and categories; low … (§17) | Must | P1 | 11 | todo | | |
 | AD-11 | Staff roles and two-factor login. (§17) | Must | P1 | 11 | todo | | |
@@ -169,7 +169,7 @@ Last updated: 23 Dec 2026 (Phase 4, fixes after the gate). Paths without a folde
 | T05 | Pincode check: Delhi NCR, another state, unserviceable → Correct date; same-day shown only in NCR; a clear "not deliverable" message | Launch gate | P1 | Task 5.3 (rules), 9.1 (real); again in 13.2, 14 | todo | | |
 | T06 | Tap the product video on 4G → Plays within 3 seconds; the page was fast before the tap | Launch gate | P1 | Task 13.2; again in 13.4, 14 | todo | | |
 | T07 | 50 checkouts fired at the same moment for the last unit → Exactly one order; the other 49 see "sold out" before paying | Launch gate | P1 | Task 6.4; again in 14 (chaos) | todo | | |
-| T08 | Apply an expired, a valid, and a below-minimum coupon → The correct message for each; totals correct | Launch gate | P1 | Task 5.5; again in 13.3, 14 | todo | | |
+| T08 | Apply an expired, a valid, and a below-minimum coupon → The correct message for each; totals correct | Launch gate | P1 | Task 5.5; again in 13.3, 14 | in progress (passes at API level; on the pages in 13.3) | `src/offers/rules.ts` | `offers.spec.ts`: "T08: a valid coupon lowers the total" |
 | T09 | Guest checkout with UPI (test success) → Order confirmed, stock reduced, invoice created, WhatsApp + email within 1 … | Launch gate | P1 | Task 6.5 (API), 10.1 (messages); again in 13.3, 14 | todo | | |
 | T10 | UPI payment failure, then retry with card → One order, one payment; no duplicate | Launch gate | P1 | Task 6.6; again in 13.3, 14 | todo | | |
 | T11 | Close the browser during payment; the payment succeeds → The webhook confirms the order anyway; customer notified | Launch gate | P1 | Task 6.5; again in 14 | todo | | |
@@ -196,7 +196,7 @@ Last updated: 23 Dec 2026 (Phase 4, fixes after the gate). Paths without a folde
 | T32 | Payment arrives after the reservation expired and the piece sold → Automatic full refund and an apology message; no second order | Launch gate | P1 | Task 6.6; again in 14 | todo | | |
 | T33 | Browser sends a lowered price or total → Ignored; the Razorpay order has the correct amount; attempt logged | Launch gate | P1 | Task 5.6, 6.5; again in 14 | todo | | |
 | T34 | Customer A changes the ID in the URL to open customer B's order, invoice or … → "Not found"; attempt logged | Launch gate | P1 | Task 4.3; again in 12.1, 14 | in progress (passes at API level for orders, carts, payments and addresses; invoices and reviews when they exist) | `src/api/_guards/` | `ownership.spec.ts`: "T34: …"; `review-cart.spec.ts`; `apps/storefront/e2e/cart-links.spec.ts` |
-| T35 | A single-use coupon used from two tabs at once → Exactly one succeeds | Launch gate | P1 | Task 5.5; again in 14 | todo | | |
+| T35 | A single-use coupon used from two tabs at once → Exactly one succeeds | Launch gate | P1 | Task 5.5; again in 14 | in progress (passes at API level; again in 14) | `holdCoupon` | `offers.spec.ts`: "T35: one single-use coupon" |
 | T36 | Refund double-clicked, retried after a timeout, and an over-refund attempted → Exactly one refund; the over-refund is rejected by the database | Launch gate | P1 | Task 7.2; again in 14 (chaos) | todo | | |
 | T37 | OTP requested 50 times from one IP for different numbers → Blocked; Turnstile challenge; alert sent | Launch gate | P1 | Task 4.2; again in 14 | in progress (passes at API level; again later) | `src/auth/codes.ts`, `src/lib/turnstile.ts` | `login.spec.ts`: "T37: …" (2) |
 | T38 | Admin or staging opened without a Cloudflare Access login → Blocked before reaching the server | Launch gate | P1 | Task 2B.3; again in 14 | todo | | |

@@ -23,6 +23,8 @@ export type ProductDetail = Card & {
     colour: string | null
     weight_g: string
     stock: StockInfo
+    /** Only while a sale price is shown that really ends then; the only thing a countdown may use (OF-03) */
+    sale_ends_at?: Date
   })[]
   details: Record<string, unknown>
   categories: { name: string; path: string }[]
@@ -73,12 +75,17 @@ export async function productDetail(
       mrp: number
       prior: number | null
       weight_dg: number | null
+      sale_ends_at: Date | null
       real_units: number
       can_sell: number
     }>(
       `select s.*, (${sellable("s.real_units", "s.stock_buffer")})::int as can_sell from (
          select v.variant_id, v.sku, v.size, v.colour, v.rank, v.price_paise::float8 as price,
                 v.mrp_paise::float8 as mrp, v.prior_price_paise::float8 as prior, d.weight_dg, c.stock_buffer,
+                (select l.ends_at from price_history h join price_list l on l.id = h.price_list_id
+                 where h.variant_id = v.variant_id and h.price_type = 'sale' and h.valid_from <= now()
+                   and coalesce(h.valid_to > now(), true) and h.deleted_at is null and l.ends_at > now()
+                 limit 1) as sale_ends_at,
                 case when v.manage_inventory then greatest(coalesce((
                   select sum(l.stocked_quantity - l.reserved_quantity) from inventory_level l
                   where l.inventory_item_id = v.inventory_item_id and l.deleted_at is null and l.location_id in (
@@ -143,6 +150,7 @@ export async function productDetail(
       weight_g: decigramsToGrams(v.weight_dg ?? weight_dg),
       ...priceBlock(v.price, v.mrp, v.prior),
       stock: stockInfo(v.real_units, v.can_sell, row.made_to_order_days, low_stock_threshold),
+      ...(v.sale_ends_at ? { sale_ends_at: v.sale_ends_at } : {}),
     })),
     details: { ...details, weight_g: decigramsToGrams(weight_dg) },
     categories: category

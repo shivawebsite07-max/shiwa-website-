@@ -18,11 +18,15 @@ import {
   checkReopenedPriceList,
   checkSavedAddress,
   limitPerMinute,
+  holdCouponForOrder,
+  holdCouponForPayment,
   noteOrderAttempt,
   noteWhoChangedPrices,
+  refusePromoCodes,
   refuseUnprovenContact,
   refuseWhilePaymentIsOff,
   refuseWithoutPan,
+  useCouponsPage,
   receiveImportFiles,
 } from "./_middlewares"
 
@@ -83,9 +87,27 @@ export default defineMiddlewares({
     {
       method: ["POST"],
       matcher: "/store/payment-collections/:id/payment-sessions",
-      middlewares: [refuseWithoutPan],
+      middlewares: [refuseWithoutPan, holdCouponForPayment],
     },
-    { method: ["POST"], matcher: "/store/carts/:id/complete", middlewares: [noteOrderAttempt] },
+    {
+      method: ["POST"],
+      matcher: "/store/carts/:id/complete",
+      middlewares: [holdCouponForOrder, noteOrderAttempt],
+    },
+    // Coupons (Task 5.5, ADR 0022): only our own routes and our own admin page, and nobody can guess codes for long
+    ...["/store/carts", "/store/carts/:id"].map((matcher) => ({
+      method: ["POST" as const],
+      matcher,
+      middlewares: [refusePromoCodes],
+    })),
+    { method: ["POST"], matcher: "/store/carts/:id/coupon", middlewares: [limitPerMinute(30)] },
+    ...["promotions", "campaigns"].flatMap((name) =>
+      [`/admin/${name}`, `/admin/${name}/{*splat}`].map((matcher) => ({
+        // Without "method" it runs before Medusa's own check of the form
+        matcher,
+        middlewares: [useCouponsPage],
+      })),
+    ),
     {
       method: ["POST"],
       matcher: "/store/carts/:id/tax-identity",

@@ -9,7 +9,9 @@ import {
   fromPaise,
   gstFromInclusive,
   halves,
+  percentOf,
   roundMedusaAmount,
+  roundTogether,
   splitInclusive,
   toMedusaAmount,
   toPaise,
@@ -256,5 +258,67 @@ describe("roundMedusaAmount (percentage discounts)", () => {
 
   it.each(["", "abc", "1,000", "1e3"])("refuses %j", (wrong) => {
     expect(() => roundMedusaAmount(wrong)).toThrow(MoneyError)
+  })
+})
+
+describe("roundTogether (one discount over several lines)", () => {
+  const third = "33.333333333333333333"
+  it.each([
+    [
+      [third, third, third],
+      [3334, 3333, 3333],
+    ],
+    [["0.005"], [1]],
+    [["0.004"], [0]],
+    // Each alone would round up: together they are ₹0.01
+    [
+      ["0.005", "0.005"],
+      [1, 0],
+    ],
+    [
+      ["0.006", "0.007", "0.007"],
+      [0, 1, 1],
+    ],
+    [
+      ["10", "0", "2.5"],
+      [1000, 0, 250],
+    ],
+    [
+      ["0.002", "0.007", "0.004"],
+      [0, 1, 0],
+    ],
+    [
+      ["0.007", "0.004", "0.002"],
+      [1, 0, 0],
+    ],
+    [[], []],
+  ])("%j is %j", (parts, paise) => {
+    expect(roundTogether(parts)).toEqual(paise)
+  })
+
+  it.each(["", "abc", "-1", "1e3", ".5"])("refuses %j", (wrong) => {
+    expect(() => roundTogether([wrong])).toThrow(MoneyError)
+  })
+})
+
+describe("percentOf", () => {
+  it.each([
+    [10_000, 500, 500],
+    [99_900, 1_000, 9_990],
+    [5, 1_000, 1],
+    [4, 1_000, 0],
+    [0, 500, 0],
+    [MAX_PAISE, 10_000, MAX_PAISE],
+  ])("%d at %d is %d", (amount, bp, paise) => {
+    expect(percentOf(amount, bp)).toBe(paise)
+  })
+
+  it.each([
+    [-1, 500],
+    [100, -1],
+    [100, 0.5],
+    [0.5, 100],
+  ])("refuses %d at %d", (amount, bp) => {
+    expect(() => percentOf(amount, bp)).toThrow(MoneyError)
   })
 })

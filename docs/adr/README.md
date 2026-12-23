@@ -27,6 +27,7 @@ number, keep it to one page. Never rewrite an accepted ADR: write a new one that
 | [0019](0019-gst.md) | GST on every line: CGST + SGST or IGST, rounding, extra charges | accepted (Task 5.2), CA to confirm |
 | [0020](0020-delivery.md) | Delivery options, fees and dates | accepted (Task 5.3) |
 | [0021](0021-cod-and-pan-rules.md) | Cash on delivery, PAN and orders to check by hand | accepted (Task 5.4), CA to confirm Form 97 |
+| [0022](0022-offers.md) | Coupons and the saving for paying online | accepted (Task 5.5) |
 
 Note: the Prompt Book names these "ADR-001 stack" and "ADR-002 money". Because 0001 was already used in Phase 0,
 the stack ADR is 0002 and the money ADR (Task 1.4) will be 0003 and the test-runner ADR 0004.

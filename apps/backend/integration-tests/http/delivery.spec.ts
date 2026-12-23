@@ -1,8 +1,8 @@
 /// <reference types="jest" />
 /** Delivery options, fees and dates on real carts (Task 5.3; CO-05, CT-06, PD-09; docs/adr/0020). */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
-import { createPromotionsWorkflow } from "@medusajs/medusa/core-flows"
 
+import { createCoupon, newCouponSchema } from "../../src/offers/coupons"
 import { SETTINGS, saveSetting, type Setting } from "../../src/settings"
 import { addWorkingDays, istDay, nextDay, showDay, workingDayFrom } from "../../src/shipping/dates"
 import { saveProduct, sheetProduct, variantIds } from "../helpers/shop"
@@ -113,30 +113,20 @@ medusaIntegrationTestRunner({
       expect((await deliveryOf(cart.id)).free_shipping.unlocked).toBe(true)
 
       // ₹1,000 minus 7.77% is ₹922.30, so below ₹999 again (Q1: after coupons)
-      await createPromotionsWorkflow(getContainer()).run({
-        input: {
-          promotionsData: [
-            {
-              code: "TEST777",
-              type: "standard",
-              status: "active",
-              is_tax_inclusive: true,
-              application_method: {
-                type: "percentage",
-                target_type: "items",
-                allocation: "across",
-                value: 7.77,
-                currency_code: "inr",
-              },
-            },
-          ],
-        },
-      })
-      const codesUrl = `/store/carts/${cart.id}/promotions`
-      expect((await send(`POST ${codesUrl}`, {}, { promo_codes: ["TEST777"] })).status).toBe(200)
+      await createCoupon(
+        getContainer(),
+        newCouponSchema.parse({
+          code: "TEST777",
+          title: "Test coupon",
+          offer: { kind: "percent", value_bp: 777 },
+        }),
+        "test",
+      )
+      const couponUrl = `/store/carts/${cart.id}/coupon`
+      expect((await send(`POST ${couponUrl}`, {}, { code: "test777" })).status).toBe(200)
       expect((await deliveryOf(cart.id)).free_shipping.remaining_paise).toBe(99_900 - 92_230)
       expect(await chosen(cart.id)).toEqual([["Standard delivery", 79, {}]])
-      await send(`DELETE ${codesUrl}`, {}, { promo_codes: ["TEST777"] })
+      await send(`DELETE ${couponUrl}`)
       expect(await chosen(cart.id)).toEqual([["Standard delivery", 0, {}]])
     })
 

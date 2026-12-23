@@ -862,6 +862,7 @@ medusaIntegrationTestRunner({
           { details: { rule: "message_log", deleted: 1 } },
           { details: { rule: "guest_orders_after_deletion", deleted: 0 } },
           { details: { rule: "order_checks", deleted: 0 } },
+          { details: { rule: "cart_coupons", deleted: 0 } },
         ])
 
         await runRetention(getContainer(), [
@@ -869,7 +870,7 @@ medusaIntegrationTestRunner({
           { name: "waiting", about: "Test", waitsFor: "Phase 8" },
           { name: "fine", about: "Test", run: async () => 3 },
         ])
-        expect((await runs())[3]).toEqual({ details: { rule: "fine", deleted: 3 } })
+        expect((await runs()).at(-1)).toEqual({ details: { rule: "fine", deleted: 3 } })
         expect(alerts()).toHaveBeenCalledWith(expect.objectContaining({ key: "retention:broken" }))
       })
     })

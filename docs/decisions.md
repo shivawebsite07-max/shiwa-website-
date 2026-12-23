@@ -236,8 +236,8 @@ The draft answers were agreed on 21 Dec 2026. The blanks (Q6, Q7, Q10) still nee
 
 | # | Question | Answer | Needed by |
 |---|---|---|---|
-| Q1 | Is the free-shipping threshold checked before or after coupon discounts? | After discounts | Phase 5 |
-| Q2 | Can a coupon be combined with the prepaid saving? | Yes, one coupon + prepaid saving; no coupon stacking | Phase 5 |
+| Q1 | Is the free-shipping threshold checked before or after coupon discounts? | After discounts. The saving for paying online isn't counted (ADR 0020) | Built (5.3, 5.5) |
+| Q2 | Can a coupon be combined with the prepaid saving? | Yes, one coupon + prepaid saving; no coupon stacking (owner approved the plan of Task 5.5, 23 Dec 2026) | Built (5.5) |
 | Q3 | Does store credit expire? | No expiry | Phase 7 |
 | Q4 | How is shipping, the COD fee and gift wrap taxed (HSN/SAC and rate)? | Same rate as the jewellery (3%) until the CA says otherwise | Phase 5 (CA) |
 | Q5 | Invoice number format | `SJ/26-27/000001` (16 characters max) | Phase 8 (CA) |

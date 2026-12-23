@@ -62,8 +62,7 @@ medusaIntegrationTestRunner({
       "POST /store/carts/:id/consent": { marketing_email: true, notice_version: CURRENT_NOTICE },
       "POST /store/carts/:id/line-items/:line_id": { quantity: 2 },
       "POST /store/carts/:id/tax-identity": { kind: "form97", no_pan: true },
-      "POST /store/carts/:id/promotions": { promo_codes: [] },
-      "DELETE /store/carts/:id/promotions": { promo_codes: [] },
+      "POST /store/carts/:id/coupon": { code: "UNKNOWN" },
       "POST /store/payment-collections/:id/payment-sessions": { provider_id: "pp_system_default" },
       "POST /store/payment-collections/:id/payment-sessions/:session_id": { client_data: {} },
     }

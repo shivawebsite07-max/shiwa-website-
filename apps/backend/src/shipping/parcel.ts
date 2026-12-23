@@ -1,7 +1,8 @@
 /** What is in a parcel, from the database (Task 5.3, docs/adr/0020). */
 import { sellable } from "../catalogue/listing"
 import type { Sql } from "../lib/db"
-import { fromMedusaAmount, roundMedusaAmount } from "../lib/money"
+import { chosenCoupon } from "../offers/cart-coupon"
+import { cartLines } from "../offers/facts"
 import { readSetting } from "../settings"
 import { deliveryOptions, freeShipping, type DeliveryOption, type FreeShipping } from "./options"
 import type { Parcel } from "./options"
@@ -56,34 +57,26 @@ export async function findPieces(
 type CartParcel = Parcel & { weight_g: number; pincode: string | null; empty: boolean }
 
 export async function cartParcel(sql: Sql, cartId: string): Promise<CartParcel | null> {
-  const [[cart], lines] = await Promise.all([
+  const [[cart], lines, coupon] = await Promise.all([
     sql<{ channel: string | null; pincode: string | null }>(
       `select c.sales_channel_id as channel, a.postal_code as pincode
        from cart c left join cart_address a on a.id = c.shipping_address_id where c.id = ?`,
       [cartId],
     ),
-    sql<{ variant_id: string | null; quantity: number; price: string; discount: string }>(
-      `select i.variant_id, i.quantity::float8 as quantity, i.unit_price::text as price,
-              coalesce((select sum(a.amount) from cart_line_item_adjustment a
-                        where a.item_id = i.id and a.deleted_at is null), 0)::text as discount
-       from cart_line_item i where i.cart_id = ? and i.deleted_at is null`,
-      [cartId],
-    ),
+    cartLines(sql, cartId),
+    chosenCoupon(sql, cartId, null),
   ])
   if (!cart) return null
   const wanted = new Map<string, number>()
-  let subtotal = 0
   for (const line of lines) {
-    const gross = fromMedusaAmount(line.price) * line.quantity
-    // A percentage can end in a part of a paisa
-    subtotal += Math.max(gross - roundMedusaAmount(line.discount), 0)
     const key = line.variant_id ?? ""
     wanted.set(key, (wanted.get(key) ?? 0) + line.quantity)
   }
   const pieces = await findPieces(sql, cart.channel ? [cart.channel] : [], wanted)
   const found = [...pieces.values()]
   return {
-    subtotal_paise: subtotal,
+    subtotal_paise: lines.reduce((sum, l) => sum + l.gross_paise - l.discount_paise, 0),
+    free_by_coupon: coupon?.coupon.kind === "free_shipping" && coupon.problem === null,
     empty: lines.length === 0,
     // Something we don't know is never promised for today
     ready: lines.length > 0 && pieces.size === wanted.size && found.every((piece) => piece.ready),
@@ -113,6 +106,6 @@ export async function deliveryOf(
     pincode,
     deliverable: pincode === null ? null : courier.deliverable,
     options: deliveryOptions(parcel, pincode, courier, rules, now),
-    free_shipping: freeShipping(parcel.subtotal_paise, rules),
+    free_shipping: freeShipping(parcel.subtotal_paise, rules, parcel.free_by_coupon),
   }
 }

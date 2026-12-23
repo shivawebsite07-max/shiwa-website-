@@ -43,6 +43,12 @@ describe("delivery fee and free shipping (CO-05, CT-06)", () => {
     })
     expect(deliveryFee("same_day", subtotal, rules)).toBe(14_900)
   })
+
+  it("a free-delivery coupon is for standard delivery only", () => {
+    expect(deliveryFee("standard", 50_000, rules, true)).toBe(0)
+    expect(deliveryFee("same_day", 50_000, rules, true)).toBe(14_900)
+    expect(freeShipping(50_000, rules, true)).toMatchObject({ remaining_paise: 0, unlocked: true })
+  })
 })
 
 describe("standard delivery", () => {

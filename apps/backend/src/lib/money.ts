@@ -175,3 +175,39 @@ export function roundMedusaAmount(rupees: string): Paise {
 export function toMedusaAmount(paise: Paise): string {
   return fromPaise(paise)
 }
+
+const HAS_DECIMALS = /^(\d+)(?:\.(\d+))?$/
+
+/**
+ * Rounds parts of one discount, as Medusa works them out per line ("33.3333…" three times for ₹100), so that together
+ * they are exactly the rounded whole: ₹33.34 + ₹33.33 + ₹33.33. A missing paisa goes to the largest cut-off part.
+ */
+export function roundTogether(rupees: readonly string[]): Paise[] {
+  const DIGITS = 30
+  const exact = rupees.map((text) => {
+    const [, whole = "", fraction = ""] = HAS_DECIMALS.exec(text.trim()) ?? []
+    if (whole === "") throw new MoneyError(`Not a rupee amount: ${JSON.stringify(text)}`)
+    return BigInt(whole + fraction.slice(0, DIGITS).padEnd(DIGITS, "0"))
+  })
+  const paisa = 10n ** BigInt(DIGITS - 2)
+  const total = exact.reduce((sum, value) => sum + value, 0n)
+  const parts = exact.map((value) => value / paisa)
+  let missing = (total + paisa / 2n) / paisa - parts.reduce((sum, value) => sum + value, 0n)
+  const largestFirst = exact
+    .map((value, index) => ({ index, rest: value % paisa }))
+    .sort((a, b) => (a.rest === b.rest ? a.index - b.index : a.rest > b.rest ? -1 : 1))
+  for (const { index } of largestFirst) {
+    if (missing <= 0n) break
+    parts[index] = (parts[index] as bigint) + 1n
+    missing -= 1n
+  }
+  return parts.map((value) => assertPaise(Number(value)))
+}
+
+/** A percentage of an amount, in hundredths of a percent (500 = 5%), rounded to the nearest paisa. */
+export function percentOf(amountPaise: Paise, basisPoints: number): Paise {
+  if (assertPaise(amountPaise) < 0 || !Number.isInteger(basisPoints) || basisPoints < 0) {
+    throw new MoneyError(`Not a percentage of an amount: ${basisPoints} of ${amountPaise}`)
+  }
+  return assertPaise(Number((BigInt(amountPaise) * BigInt(basisPoints) + 5_000n) / 10_000n))
+}

@@ -1,0 +1,189 @@
+/** What the coupon rules need to know about a cart and its customer, from the database (Task 5.5, docs/adr/0022). */
+import { phoneHash } from "../checkout/signals"
+import type { Sql } from "../lib/db"
+import { fromMedusaAmount, roundTogether, type Paise } from "../lib/money"
+import { readSetting } from "../settings"
+import { freeShipping } from "../shipping/options"
+import type { Coupon, CouponFacts } from "./rules"
+
+export type Line = {
+  id: string
+  product_id: string | null
+  variant_id: string | null
+  quantity: number
+  /** All pieces of the line, GST included, before discounts */
+  gross_paise: Paise
+  discount_paise: Paise
+}
+
+/** The lines of a cart, with the discount in whole paise that add up exactly. */
+export async function cartLines(sql: Sql, cartId: string): Promise<Line[]> {
+  const rows = await sql<{
+    id: string
+    product_id: string | null
+    variant_id: string | null
+    quantity: number
+    price: string
+    discount: string
+  }>(
+    `select i.id, i.product_id, i.variant_id, i.quantity::float8 as quantity, i.unit_price::text as price,
+            coalesce((select sum(a.amount) from cart_line_item_adjustment a
+                      where a.item_id = i.id and a.deleted_at is null), 0)::text as discount
+     from cart_line_item i where i.cart_id = ? and i.deleted_at is null order by i.created_at, i.id`,
+    [cartId],
+  )
+  const discounts = roundTogether(rows.map(({ discount }) => discount))
+  return rows.map(({ price, discount: _, ...row }, index) => {
+    const gross = fromMedusaAmount(price) * row.quantity
+    return {
+      ...row,
+      gross_paise: gross,
+      discount_paise: Math.min(discounts[index] as number, gross),
+    }
+  })
+}
+
+/** Products in the coupon's categories or anything below them. Null = the coupon is for every piece. */
+async function productsFor(
+  sql: Sql,
+  coupon: Coupon,
+  productIds: string[],
+): Promise<Set<string> | null> {
+  if (coupon.category_ids.length === 0) return null
+  const rows = await sql<{ product_id: string }>(
+    `with recursive wanted as (
+       select id from product_category where id = any(?) and deleted_at is null
+       union select c.id from product_category c join wanted w on c.parent_category_id = w.id
+         where c.deleted_at is null)
+     select distinct product_id from product_category_product
+     where product_id = any(?) and product_category_id in (select id from wanted)`,
+    [coupon.category_ids, productIds],
+  )
+  return new Set(rows.map(({ product_id }) => product_id))
+}
+
+/** The ids of the lines a coupon is for */
+export async function linesFor(sql: Sql, coupon: Coupon, lines: Line[]): Promise<Set<string>> {
+  const products = await productsFor(
+    sql,
+    coupon,
+    lines.flatMap(({ product_id }) => (product_id ? [product_id] : [])),
+  )
+  const fits = lines.filter((l) => !products || products.has(l.product_id ?? ""))
+  return new Set(fits.map(({ id }) => id))
+}
+
+export type Buyer = {
+  customer_id: string | null
+  email: string | null
+  /** Of the delivery address. Without it nobody can order. */
+  phone: string | null
+  phones: string[]
+}
+
+export async function buyerOf(sql: Sql, cartId: string): Promise<Buyer> {
+  const [row] = await sql<Omit<Buyer, "phones"> & { account_phone: string | null }>(
+    `select c.customer_id, c.email, a.phone, u.phone as account_phone from cart c
+     left join cart_address a on a.id = c.shipping_address_id
+     left join customer u on u.id = c.customer_id and u.has_account where c.id = ?`,
+    [cartId],
+  )
+  if (!row) return { customer_id: null, email: null, phone: null, phones: [] }
+  const { account_phone, ...buyer } = row
+  return { ...buyer, phones: [row.phone, account_phone].flatMap((p) => (p ? [p] : [])) }
+}
+
+/** `h` is a row of cart_coupon. The order may be found through its cart or, once that is deleted, by its own id. */
+const ORDER_OF = `left join order_cart l on l.cart_id = h.cart_id and l.deleted_at is null
+  left join "order" o on o.id = coalesce(h.order_id, l.order_id)`
+/** A cart uses its coupon while it is held for a payment, and for good once it is an order that wasn't cancelled. */
+const IS_USE = `case when o.id is null then coalesce(h.held_until > now(), false) else o.status <> 'canceled' end`
+
+/** Answers for one coupon. What is the same for all coupons is read once by `cartFacts`. */
+export async function couponFacts(
+  sql: Sql,
+  cartId: string,
+  coupon: Coupon,
+  { lines, buyer, ...cart }: CartFacts,
+): Promise<CouponFacts> {
+  const [fits, [uses]] = await Promise.all([
+    linesFor(sql, coupon, lines),
+    sql<{ uses: number; own: number; first: number }>(
+      `select count(*) filter (where h.promotion_id = ?)::int as uses,
+              count(*) filter (where h.promotion_id = ? and mine)::int as own,
+              count(*) filter (where o.id is null and mine and first_order_only)::int as first
+       from (select h.*, (h.customer_id = ? or h.phone_hash = any(?)) as mine, t.first_order_only
+             from cart_coupon h join coupon_terms t on t.promotion_id = h.promotion_id
+             where h.cart_id <> ? and (h.promotion_id = ? or t.first_order_only)) h
+       ${ORDER_OF} where ${IS_USE}`,
+      [
+        coupon.promotion_id,
+        coupon.promotion_id,
+        buyer.customer_id,
+        buyer.phones.map(phoneHash),
+        cartId,
+        coupon.promotion_id,
+      ],
+    ),
+  ])
+  return {
+    pieces_paise: cart.pieces_paise,
+    delivery_is_free: cart.delivery_is_free,
+    ordered_before: cart.ordered_before || (uses?.first ?? 0) > 0,
+    payment: cart.payment,
+    now: cart.now,
+    matching_pieces: lines.filter(({ id }) => fits.has(id)).reduce((n, l) => n + l.quantity, 0),
+    uses: uses?.uses ?? 0,
+    own_uses: uses?.own ?? 0,
+  }
+}
+
+export type CartFacts = {
+  lines: Line[]
+  buyer: Buyer
+  pieces_paise: Paise
+  delivery_is_free: boolean
+  ordered_before: boolean
+  payment: CouponFacts["payment"]
+  now: Date
+}
+
+export async function cartFacts(
+  sql: Sql,
+  cartId: string,
+  payment: CouponFacts["payment"],
+): Promise<CartFacts> {
+  const [lines, buyer, shipping] = await Promise.all([
+    cartLines(sql, cartId),
+    buyerOf(sql, cartId),
+    readSetting(sql, "shipping"),
+  ])
+  // By account, by phone number and by email: a guest is the same person as before
+  const orders = await sql(
+    `select 1 from "order" o left join order_address a on a.id = o.shipping_address_id
+     where o.status <> 'canceled' and o.deleted_at is null
+       and (o.customer_id = ? or lower(o.email) = lower(?) or a.phone = any(?)) limit 1`,
+    [buyer.customer_id, buyer.email, buyer.phones],
+  )
+  const pieces_paise = lines.reduce((sum, { gross_paise }) => sum + gross_paise, 0)
+  return {
+    lines,
+    buyer,
+    pieces_paise,
+    delivery_is_free: freeShipping(pieces_paise, shipping).unlocked,
+    ordered_before: orders.length > 0,
+    payment,
+    now: new Date(),
+  }
+}
+
+/** How often each coupon was used, for staff: orders, and carts that are paying right now */
+export async function couponUses(
+  sql: Sql,
+): Promise<Map<string, { orders: number; paying: number }>> {
+  const rows = await sql<{ promotion_id: string; orders: number; paying: number }>(
+    `select h.promotion_id, count(o.id)::int as orders, count(*) filter (where o.id is null)::int as paying
+     from cart_coupon h ${ORDER_OF} where ${IS_USE} group by h.promotion_id`,
+  )
+  return new Map(rows.map(({ promotion_id, ...counts }) => [promotion_id, counts]))
+}

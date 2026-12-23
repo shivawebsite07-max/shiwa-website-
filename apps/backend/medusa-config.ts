@@ -63,6 +63,7 @@ module.exports = defineConfig({
     { resolve: "./src/modules/privacy" },
     { resolve: "./src/modules/pincodes" },
     { resolve: "./src/modules/order-checks" },
+    { resolve: "./src/modules/offers" },
     {
       resolve: "@medusajs/medusa/auth",
       options: {
