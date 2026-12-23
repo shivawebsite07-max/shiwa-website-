@@ -94,10 +94,16 @@ async function pricesNow(
 /**
  * Medusa keeps the price at which a piece went into the cart, and the discount as it was at the last change. If either
  * is out of date, Medusa works out the cart again. The price the customer knew is remembered first, so they can be told.
+ * The answer names the lines without a price now: their old price must never be charged.
  */
-async function bringUpToDate(container: MedusaContainer, sql: Sql, cart: Cart): Promise<void> {
+async function bringUpToDate(
+  container: MedusaContainer,
+  sql: Sql,
+  cart: Cart,
+  triesLeft = 3,
+): Promise<Set<string>> {
   const lines = await savedLines(sql, cart.id)
-  if (lines.length === 0) return
+  if (lines.length === 0) return new Set()
   const unknown = lines.filter(({ shown_paise }) => shown_paise === null)
   for (const line of unknown) {
     await sql(
@@ -113,17 +119,27 @@ async function bringUpToDate(container: MedusaContainer, sql: Sql, cart: Cart): 
     cartLines(sql, cart.id),
   ])
   // Medusa refuses to work out a cart with a deleted piece. The customer is asked to remove it.
-  if (lines.some(({ variant_id }) => !prices.has(variant_id ?? ""))) return
+  const unpriced = lines.filter(({ variant_id }) => !prices.has(variant_id ?? ""))
+  if (unpriced.length > 0) return new Set(unpriced.map(({ id }) => id))
   const priceChanged = lines.some(
     (line) => prices.get(line.variant_id ?? "") !== fromMedusaAmount(line.price),
   )
   const discounted = withDiscount.some(({ discount_paise }) => discount_paise > 0)
   const expected =
     coupon !== null && coupon.problem === null && coupon.coupon.kind !== "free_shipping"
-  if (!priceChanged && discounted === expected) return
-  await refreshCartItemsWorkflow(container).run({
-    input: { cart_id: cart.id, force_refresh: true },
-  })
+  if (!priceChanged && discounted === expected) return new Set()
+  try {
+    await refreshCartItemsWorkflow(container).run({
+      input: { cart_id: cart.id, force_refresh: true },
+    })
+  } catch (error) {
+    // Medusa waits only 2 seconds for another change of this cart, such as the same look in a second tab. Look again:
+    // that one has usually done the work already.
+    const busy = (error as { type?: string }).type === MedusaError.Types.CONFLICT
+    if (!busy || triesLeft <= 1) throw error
+    return bringUpToDate(container, sql, cart, triesLeft - 1)
+  }
+  return new Set()
 }
 
 type ChosenDelivery = {
@@ -177,11 +193,12 @@ function pieceWarnings(
   lines: SavedLine[],
   pieces: Map<string, Piece>,
   wanted: Map<string, number>,
+  unpriced: Set<string>,
 ): Warning[] {
   return lines.flatMap((line): Warning[] => {
     const piece = pieces.get(line.variant_id ?? "")
     const about = { line_id: line.id }
-    if (!piece) {
+    if (!piece || unpriced.has(line.id)) {
       const text = `${line.title} isn't available any more. Please remove it from your cart.`
       return [{ code: "unavailable", text, blocking: true, ...about }]
     }
@@ -236,14 +253,15 @@ export async function computeCheckoutTotals(
   if (cart.done) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "This order has already been placed.")
   }
-  await bringUpToDate(container, sql, cart)
-  return readTotals(sql, cartId, options)
+  const unpriced = await bringUpToDate(container, sql, cart)
+  return readTotals(sql, cartId, options, unpriced)
 }
 
 async function readTotals(
   sql: Sql,
   cartId: string,
   { paymentMethod: payment, shippingOptionId, ip }: TotalsOptions,
+  unpriced: Set<string>,
 ): Promise<CheckoutTotals> {
   const [parcel, saved, saving, shipping, cod, charges, wrapRules, switches, wrap, [address]] =
     await Promise.all([
@@ -307,7 +325,7 @@ async function readTotals(
   )
 
   const { coupon } = parcel
-  const warnings: Warning[] = pieceWarnings(saved, parcel.pieces, parcel.wanted)
+  const warnings: Warning[] = pieceWarnings(saved, parcel.pieces, parcel.wanted, unpriced)
   const warn = (code: Warning["code"], text: string, blocking: boolean) =>
     warnings.push({ code, text, blocking })
   if (coupon?.problem) {

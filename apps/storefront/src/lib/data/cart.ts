@@ -1,6 +1,7 @@
 "use server"
 
 import { sdk } from "@lib/config"
+import { visitorHeaders } from "@lib/util/backend-call"
 import { addressFromForm } from "@lib/util/address-form"
 import medusaError from "@lib/util/medusa-error"
 import { HttpTypes } from "@medusajs/types"
@@ -236,6 +237,9 @@ export async function setShippingMethod({
     .catch(medusaError)
 }
 
+/** The login, and the visitor's address: for the backend's limits and the checks of an order (AD-17) */
+const callerHeaders = async () => ({ ...(await getAuthHeaders()), ...(await visitorHeaders()) })
+
 /** Everything a cart costs, worked out by the server in whole paise (docs/pricing.md in the project's root). */
 export type CheckoutTotals = {
   version: string
@@ -260,7 +264,7 @@ export async function getTotals(payment?: "online" | "cod"): Promise<CheckoutTot
   return sdk.client
     .fetch<{ totals: CheckoutTotals }>(`/store/carts/${cartId}/totals`, {
       query: payment ? { payment } : {},
-      headers: { ...(await getAuthHeaders()) },
+      headers: await callerHeaders(),
       cache: "no-store",
     })
     .then(({ totals }) => totals)
@@ -276,7 +280,7 @@ export async function initiatePaymentSession(
   data: HttpTypes.StoreInitializePaymentSession,
   totalVersion: string,
 ): Promise<{ error: string | null }> {
-  const headers = { ...(await getAuthHeaders()), "x-total-version": totalVersion }
+  const headers = { ...(await callerHeaders()), "x-total-version": totalVersion }
   let error: string | null = null
   try {
     await sdk.store.payment.initiatePaymentSession(cart, data, {}, headers)
@@ -312,7 +316,7 @@ async function askOffers(
       {
         method,
         ...(body ? { body } : {}),
-        headers: { ...(await getAuthHeaders()) },
+        headers: await callerHeaders(),
         cache: "no-store",
       },
     )
@@ -378,7 +382,7 @@ export async function placeOrder(cartId?: string) {
   }
 
   const headers = {
-    ...(await getAuthHeaders()),
+    ...(await callerHeaders()),
   }
 
   const cartRes = await sdk.store.cart

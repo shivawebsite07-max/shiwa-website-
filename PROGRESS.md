@@ -71,8 +71,14 @@ ADR 0023, formula with three examples for the owner and CA: `docs/pricing.md`. C
 - Coupons: one that ends while a customer is paying still counts for them. Trying again doesn't make it last longer.
 - **For Phase 6:** the Razorpay order is made for `grand_total_paise`, not Medusa's own total; list in ADR 0023.
 - Test helper repaired: it could read an older login code when a message arrived exactly on a whole second. The login was right.
+- **Found and fixed when closing the task:** (1) the small cart in the header showed Medusa's amount without GST; now ours,
+  inclusive of GST. (2) The shop didn't pass on the visitor's address for coupons, totals and orders, so on the live server all
+  customers would have shared one limit and looked like one buyer to the order checks. (3) A piece whose price was just deleted
+  could still be paid at the old price for a moment; now it can't be bought. (4) Several looks at a cart at
+  the same moment (two tabs) could answer with an error on a busy server, because Medusa waits only 2 seconds for its lock; now
+  we look again. Each fix has a test, except (1) and (2), which were tried in a browser.
 - One small test tool added (fast-check, approved), two new tables. Test results: backend unit 650 passed · shared 186 ·
-  coming-soon 72 · database 3 · all 24 backend test files (255) · shop browser tests 22 (Cloudflare's robot check imitated) ·
+  coming-soon 72 · database 3 · all 24 backend test files (256) · shop browser tests 22 (Cloudflare's robot check imitated) ·
   scripts, pins, audit, format OK · backend build OK · price changed during a checkout in a real browser: refused, shown, then paid.
 
 ### Phase 5, Task 5.5 · Coupons and the saving for paying online (23 Dec 2026)
@@ -606,7 +612,9 @@ None of them blocks Phase 1.
 | Before the coming-soon site goes live | Q6 GSTIN / legal name / entity type · Q7 grievance officer · Q11 support hours (dummy values for now, owner 21 Dec 2026) |
 | Before the policies go live | May the privacy policy say "registered email or phone number" instead of "registered phone number" for the identity code? |
 | Any time (Phase 4 defaults) | Fine that a deletion starts at once, without days to change one's mind? |
-| Start of Phase 5 | Q13 CA confirmation of GST (final before Phase 8) |
+| Start of Phase 5 | Q13 CA confirmation of GST (final before Phase 8): show the CA `docs/pricing.md`, four points at its end |
+| Any time (before Phase 13) | Price for gift wrap with a card, one price per order? Until then it isn't offered |
+| Any time (before Phase 9) | Which pincodes get same-day delivery? Until then only standard delivery is offered |
 | Any time (Phase 3 defaults) | Are these fine: "New" for 30 days, "Bestselling" over 90 days, popular search from 3 visitors? |
 | When Meta verifies the business (by Phase 10) | Submit the WhatsApp templates in `docs/whatsapp-templates.md` |
 | Start of Phase 11 | Q10 backup person and role |

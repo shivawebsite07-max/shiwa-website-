@@ -14,10 +14,11 @@ could pay an old price, or see one total and be charged another.
    function, `priceOrder`. It adds up in two ways, and throws if they differ: then nobody is charged.
 2. **The cart is brought up to date first.** We compare each line with Medusa's price of this moment, and the discount with
    the state of the coupon. Only if something is old do we run Medusa's own `refreshCartItemsWorkflow` with `force_refresh`.
-   So reading the totals can change the cart. That is wanted: Medusa's cart and ours never show different prices.
+   If another change holds Medusa's lock on the cart for too long, we look again, up to three times. So reading the totals can
+   change the cart. That is wanted: Medusa's cart and ours never show different prices.
 3. **Changes are said, not hidden.** `cart_shown_price` keeps the price the customer knew, until they start to pay with the new
-   one. Each warning says if it stops the payment (sold out, less stock, not sold any more, no delivery, COD not possible,
-   switches) or not (price changed, coupon ended).
+   one. Each warning says if it stops the payment (sold out, less stock, not sold any more or without a price, no delivery, COD
+   not possible, switches) or not (price changed, coupon ended).
 4. **Nobody pays a total they haven't seen.** `version` is a short hash of all amounts. The payment must send the one from the
    page (`x-total-version`). If it is missing or another one is right by now, the answer is 409 with the new totals. The browser
    never sends an amount, so there is none to trust.
@@ -44,7 +45,10 @@ could pay an old price, or see one total and be charged another.
 ## Consequences
 - A new shop page must ask for the totals and send their version when it starts a payment.
 - **For Phase 6:** the Razorpay order is made for `grand_total_paise`, never for the amount of Medusa's payment collection.
-  Stock and prices stay fixed while a payment is held. "Complete" must check the paid amount against the totals. The order
-  keeps a copy of all amounts, gift wrap and card included. For a COD order, Medusa's discount of a coupon that is only for
-  online payment must be removed.
+  Pieces, stock and prices stay fixed while a payment is held: today a second tab can still change the cart between the check
+  of the total and the start of the payment. "Complete" must check the paid amount against the totals. The order keeps a copy
+  of all amounts, gift wrap and card included. For a COD order, Medusa's discount of a coupon that is only for online payment
+  must be removed.
+- The shop passes the visitor's address on (`callerHeaders` in the storefront's `cart.ts`). Without it, all customers would
+  share one limit and look like one buyer to the order checks (AD-17).
 - Until then Medusa's order total differs from ours (no saving, COD fee or gift wrap). No real order can be made before Phase 6.

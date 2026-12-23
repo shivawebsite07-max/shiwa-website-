@@ -124,6 +124,7 @@
   from `couponProblem()`. A payment that starts must call `holdCoupon()`. Amounts per line only from `cartLines()`.
 - Totals (ADR 0023, `docs/pricing.md`): what a cart costs comes only from `computeCheckoutTotals()` in `src/checkout/totals.ts`, never
   from Medusa's cart. A payment starts only with the `version` of the total that the customer has seen (`x-total-version`).
+  Storefront: coupon, totals, payment and order calls send `callerHeaders()` (login + visitor's address).
 - New `/store` route (ADR 0015): add it to `src/api/_guards/access.ts`, or it answers 404 and `ownership.spec.ts` fails.
   New kind of personal data: add its check to `ownership.ts` in the same folder.
 - Personal data (ADR 0017): `src/privacy`. A new table with personal data must be handled in `erase.ts` (T25 searches every table) and

@@ -227,6 +227,39 @@ medusaIntegrationTestRunner({
       expect((await totalsOf(cart, "?payment=online")).warnings).toEqual([])
     })
 
+    it("CO-15: many looks at the same moment all give the new total, and a piece without a price can't be bought", async () => {
+      const { variant } = await piece("SJ-NS-1225", 1_800)
+      const cart = await newCart([[variant, 1]])
+      await totalsOf(cart)
+      await setPrice(variant, 1_750)
+      const looks = await Promise.all(
+        Array.from({ length: 8 }, () => send(`GET /store/carts/${cart}/totals?payment=online`)),
+      )
+      expect(looks.map(({ status }) => status)).toEqual(Array(8).fill(200))
+      expect(new Set(looks.map(({ data }) => data.totals.version)).size).toBe(1)
+      expect(looks[0]?.data.totals).toMatchObject({ subtotal_paise: 175_000 })
+      expect(looks.every(({ data }) => codes(data.totals)[0] === "price_changed")).toBe(true)
+
+      // Another change of the same cart takes longer than Medusa waits (2 seconds)
+      const locking = getContainer().resolve(Modules.LOCKING)
+      await locking.acquire(cart, { ownerId: "test", expire: 60 })
+      await setPrice(variant, 1_700)
+      const slow = totalsOf(cart)
+      await new Promise((done) => setTimeout(done, 3_000))
+      await locking.release(cart, { ownerId: "test" })
+      expect((await slow).subtotal_paise).toBe(170_000)
+
+      // Taken away in the database, so the shop's list doesn't know it yet
+      await sql(
+        `update price set deleted_at = now() where price_set_id in
+           (select price_set_id from product_variant_price_set where variant_id = ?)`,
+        [variant],
+      )
+      const gone = await totalsOf(cart, "?payment=online")
+      expect([codes(gone), gone.can_pay]).toEqual([["unavailable"], false])
+      expect((await startPaying(cart)).status).toBe(409)
+    })
+
     it("CO-15: a coupon that ends is taken off and said so; one that is being paid with stays", async () => {
       const { variant } = await piece("SJ-NS-1231", 800)
       await coupon("SHORT", PERCENT)
