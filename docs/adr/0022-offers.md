@@ -34,6 +34,9 @@ last use, and one paid order would then be refused. The same happens when a coup
     counted for the free-delivery limit, and is a line of its own. The server gives it only for online payment.
 11. **Sales without a code** (OF-02) are Medusa price lists (Task 3.4). `ends_at` and `sale_ends_at` are only in an answer
     when there is a real end. The end of a coupon can be moved to earlier, never to later (OF-03, PRD §16).
+12. **Apology coupon** (added after the Phase 5 gate; PRD §10, T32): `giveApologyCoupon(container, paymentId)` in `apology.ts` makes a secret
+    code that works once, for the amount in the settings (0 = none), from ₹1 above that amount, without an end date. The column
+    `given_for` is unique, so one payment never gets two, also when a job runs twice at the same moment. Task 6.6 calls it.
 
 ## Alternatives
 - Medusa's usage limits and campaigns: counted after the payment, see above.

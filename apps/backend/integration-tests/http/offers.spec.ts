@@ -12,6 +12,7 @@ import {
   holdCoupon,
   releaseCoupon,
 } from "../../src/offers/cart-coupon"
+import { giveApologyCoupon } from "../../src/offers/apology"
 import { createCoupon, newCouponSchema } from "../../src/offers/coupons"
 import { exportData } from "../../src/privacy/export"
 import { SETTINGS, saveSetting } from "../../src/settings"
@@ -494,6 +495,48 @@ medusaIntegrationTestRunner({
       expect(await forgetOldCartCoupons(db)).toBe(0)
       await sql("update cart_coupon set updated_at = now() - interval '31 days'")
       expect(await forgetOldCartCoupons(db)).toBe(1)
+    })
+
+    it("T32: one apology coupon per late payment, also when the job runs many times at once", async () => {
+      const { fulfilled, rejected } = await runConcurrently(6, () =>
+        giveApologyCoupon(getContainer(), "pay_A"),
+      )
+      expect(rejected).toEqual([])
+      const code = fulfilled[0]?.code as string
+      expect(code).toMatch(/^SORRY[2-9A-HJKMNP-Z]{10}$/)
+      expect(fulfilled).toEqual(Array(6).fill({ code, value_paise: 10_000 }))
+      const [left] = await sql<{ terms: number; codes: number }>(
+        `select (select count(*)::int from coupon_terms) as terms,
+           (select count(*)::int from promotion where deleted_at is null) as codes`,
+      )
+      expect(left).toEqual({ terms: 1, codes: 1 })
+      expect((await giveApologyCoupon(getContainer(), "pay_B"))?.code).not.toBe(code)
+
+      // The owner's amount counts for the next ones, never for one already sent
+      const amount = (apology_coupon_paise: number) =>
+        saveSetting(
+          getContainer(),
+          "payment",
+          SETTINGS.payment.parse({ apology_coupon_paise }),
+          "test",
+        )
+      await amount(25_000)
+      expect((await giveApologyCoupon(getContainer(), "pay_A"))?.value_paise).toBe(10_000)
+      expect((await giveApologyCoupon(getContainer(), "pay_C"))?.value_paise).toBe(25_000)
+      await amount(0)
+      expect(await giveApologyCoupon(getContainer(), "pay_D")).toBeNull()
+
+      // It works once, isn't in the public list, and says its conditions
+      const { variant } = await piece("SJ-NS-1090", 700)
+      const cart = await newCart([[variant, 1]])
+      const listed = await send(`GET /store/carts/${cart}/coupons`)
+      expect(JSON.stringify(listed.data)).not.toContain("SORRY")
+      expect((await use(cart, code)).status).toBe(200)
+      expect(await totalOf(cart)).toBe(60_000)
+      await choose(cart)
+      expect((await startPaying(cart)).status).toBe(200)
+      const second = await newCart([[variant, 1]], { email: "b@example.com" })
+      expect((await use(second, code)).data.code).toBe("limit_reached")
     })
 
     it("the database refuses impossible coupons and open phone numbers", async () => {

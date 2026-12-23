@@ -36,5 +36,5 @@ The owner changes fees, limits and switches without a new release. Task 4.2 alre
 - One more small query for each listing page.
 - The announcement bar is free text. It does not follow the free-shipping amount or the COD switch; the page says so.
 - The policy pages contain the same numbers as text; the page reminds the owner to change both.
-- Still to come: tax rates (5.2), dispatch time and holidays (5.3), what the COD switch does at checkout (5.4), gift wrap
-  price (5.6), the apology coupon (6).
+- Complete since the Phase 5 gate: `decisions.test.ts` compares the settings with `docs/decisions.md` Part 3, so a new line there
+  fails the tests until it has a setting, or a written reason why it can't have one.

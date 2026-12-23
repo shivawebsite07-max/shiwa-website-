@@ -456,6 +456,22 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "given_for": {
+          "name": "given_for",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamptz",
@@ -516,6 +532,15 @@
           "primary": false,
           "unique": false,
           "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_coupon_terms_promotion_id_unique\" ON \"coupon_terms\" (\"promotion_id\") WHERE deleted_at IS NULL"
+        },
+        {
+          "keyName": "IDX_coupon_terms_given_for_unique",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE UNIQUE INDEX IF NOT EXISTS \"IDX_coupon_terms_given_for_unique\" ON \"coupon_terms\" (\"given_for\") WHERE deleted_at IS NULL"
         },
         {
           "keyName": "IDX_coupon_terms_deleted_at",

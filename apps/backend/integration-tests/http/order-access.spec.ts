@@ -39,8 +39,18 @@ medusaIntegrationTestRunner({
         expect((await open(data.order_id, {})).status).toBe(404)
         const forged = { "x-order-token": data.token.replace(data.order_id, other.orderId) }
         expect((await open(other.orderId, forged)).status).toBe(404)
-        const old = orderAccess(data.order_id, Date.now() - 31 * 60_000).token
+        const old = orderAccess(data.order_id, 30, Date.now() - 31 * 60_000).token
         expect((await open(data.order_id, { "x-order-token": old })).status).toBe(404)
+      })
+
+      it("sees the order as long as the owner set in admin", async () => {
+        const on = SETTINGS.login_codes.parse({ order_details_minutes: 10 })
+        await saveSetting(getContainer(), "login_codes", on, "test")
+        const { cartId } = await buy(getContainer(), shop(), guest())
+        const { data } = await send(`POST /store/carts/${cartId}/order-access`, {}, {})
+        const minutes = (Date.parse(data.expires_at) - Date.now()) / 60_000
+        expect(minutes).toBeGreaterThan(9.5)
+        expect(minutes).toBeLessThanOrEqual(10)
       })
 
       it("keeps a cart by its id until 30 minutes after buying", async () => {

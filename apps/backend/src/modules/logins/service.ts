@@ -15,7 +15,6 @@ type SqlManager = { execute: <T = unknown>(sql: string, values?: unknown[]) => P
 const sqlOf = (context: Context) => context.transactionManager as unknown as SqlManager
 
 export type CodePurpose = (typeof CODE_PURPOSES)[number]
-export const MAX_CODE_ATTEMPTS = 5
 
 export type CodeLimits = {
   per_receiver_10_min: number
@@ -130,13 +129,14 @@ class LoginsModuleService extends MedusaService({ LoginCode, CustomerSession, Fo
   @InjectTransactionManager()
   async takeAttempt(
     id: string,
+    max: number,
     @MedusaContext() context: Context = {},
   ): Promise<{ code_hash: string; attempts_left: number } | null> {
     const [row] = await sqlOf(context).execute<{ code_hash: string; attempts_left: number }[]>(
       `update login_code set attempts = attempts + 1, updated_at = now()
-       where id = ? and used_at is null and expires_at > now() and attempts < ${MAX_CODE_ATTEMPTS}
-       returning code_hash, ${MAX_CODE_ATTEMPTS} - attempts as attempts_left`,
-      [id],
+       where id = ? and used_at is null and expires_at > now() and attempts < ?
+       returning code_hash, ?::int - attempts as attempts_left`,
+      [id, max, max],
     )
     return row ?? null
   }

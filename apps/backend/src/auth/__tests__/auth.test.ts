@@ -106,5 +106,22 @@ it("has the owner's limits as defaults, and WhatsApp login off", () => {
     email_per_day: 300,
     whatsapp_per_day: 500,
     whatsapp_login: false,
+    code_valid_minutes: 5,
+    code_max_attempts: 5,
+    stay_logged_in_days: 30,
+    order_details_minutes: 30,
   })
+})
+
+it.each([
+  ["code_valid_minutes", 2, 15],
+  ["code_max_attempts", 3, 10],
+  ["stay_logged_in_days", 1, 90],
+  ["order_details_minutes", 5, 120],
+])("%s can't be set to something unsafe", (name, least, most) => {
+  const ok = (value: unknown) => SETTINGS.login_codes.safeParse({ [name]: value }).success
+  expect([least, most].map(ok)).toEqual([true, true])
+  expect([least - 1, most + 1, least + 0.5, String(least), null].map(ok)).toEqual(
+    Array(5).fill(false),
+  )
 })

@@ -51,7 +51,7 @@ Authentication templates use **Meta's fixed text**. You don't write the body; yo
 | Code delivery | **Copy code** button. Button text: "Copy code" |
 | Body (fixed by Meta) | `{{1}} is your verification code.` |
 | Security recommendation | **On**, which adds "For your security, do not share this code." |
-| Expiration warning | **On**, set to **5 minutes** (matches PRD §12: OTP valid for 5 minutes) |
+| Expiration warning | **On**, set to **5 minutes** (matches PRD §12: OTP valid for 5 minutes). Fixed text at Meta: when the owner changes "A code works for" in admin (Login codes), change it here too |
 | Sample | `{{1}}` = `482913` |
 
 **Notes:**

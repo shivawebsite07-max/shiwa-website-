@@ -64,7 +64,10 @@ medusaIntegrationTestRunner({
 
     async function askAndRead(who: Who, nth = 1) {
       const { status, data } = await ask(who)
-      expect([status, data]).toEqual([200, { request_id: expect.any(String) }])
+      expect([status, data]).toEqual([
+        200,
+        { request_id: expect.any(String), valid_minutes: expect.any(Number) },
+      ])
       return { request_id: data.request_id as string, code: await codeFor(who, nth) }
     }
     async function logIn(who: Who, nth = 1, more: object = {}) {
@@ -718,6 +721,42 @@ medusaIntegrationTestRunner({
         ]) {
           expect(await refusal(sql(change))).toContain("can not be changed or deleted")
         }
+      })
+
+      it("decides how long a code and a login last, and how many tries a code allows", async () => {
+        const email = newEmail()
+        expect((await ask({ email })).data.valid_minutes).toBe(5)
+        await settings({ code_valid_minutes: 2, code_max_attempts: 3, stay_logged_in_days: 1 })
+        const asked = await ask({ email })
+        expect(asked.data.valid_minutes).toBe(2)
+        const lives = await sql<{ minutes: number }>(
+          `select round(extract(epoch from expires_at - created_at) / 60)::int as minutes
+           from login_code order by created_at`,
+        )
+        expect(lives.map(({ minutes }) => minutes)).toEqual([5, 2])
+
+        const code = await codeFor({ email }, 2)
+        const body = { email, request_id: asked.data.request_id }
+        // At the same moment: the maximum also holds then
+        const { fulfilled } = await runConcurrently<{ data: Record<string, unknown> }>(6, () =>
+          verify({ ...body, code: otherCode(code) }),
+        )
+        const wrong = fulfilled.filter(({ data }) => data.type === "wrong_code")
+        expect(wrong.map(({ data }) => data.attempts_left).sort()).toEqual([1, 2])
+        expect((await verify({ ...body, code })).data.type).toBe("code_expired")
+
+        const { token } = await logIn({ email }, 3)
+        const { exp } = JSON.parse(
+          Buffer.from(token.split(".")[1] as string, "base64url").toString(),
+        ) as { exp: number }
+        const [session] = await sql<{ days: number }>(
+          "select extract(epoch from expires_at - now())::float / 86400 as days from customer_session",
+        )
+        for (const days of [exp / 86_400 - Date.now() / 86_400_000, session?.days]) {
+          expect(days).toBeGreaterThan(0.99)
+          expect(days).toBeLessThanOrEqual(1.001)
+        }
+        expect((await me(token)).status).toBe(200)
       })
 
       it("tells the login page which ways are open", async () => {

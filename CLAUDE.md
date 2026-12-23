@@ -115,7 +115,8 @@
   Locally email and WhatsApp land in the test inbox, http://localhost:8025. Real WhatsApp comes in Phase 10.
 - Customer login (ADR 0014): `src/auth`. Customers never use Medusa's `/auth` routes. Admin page Login codes. In tests: `integration-tests/helpers/login.ts`.
 - Shop settings (ADR 0018): `src/settings`; admin page Shop settings. To decide something use `getSetting()` (database), never
-  `cachedSettings()` (Redis, only for showing). A new value needs a field in `src/admin/lib/settings-form.ts` (a test checks).
+  `cachedSettings()` (Redis, only for showing). A new value needs a field in `src/admin/lib/settings-form.ts` or `login-numbers.ts`, and a
+  new line in `docs/decisions.md` Part 3 needs a setting (tests check both).
 - GST (ADR 0019): amounts only from `gstBreakdown()` in `src/tax/gst.ts` (whole paise). Never show, charge or print Medusa's
   own tax totals: they aren't rounded. The provider `src/modules/gst` only gives Medusa the rates.
 - Delivery (ADR 0020): fees, dates and which options are possible only from `src/shipping`. Medusa's shipping options have no

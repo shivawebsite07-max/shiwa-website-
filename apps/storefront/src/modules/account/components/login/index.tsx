@@ -21,7 +21,7 @@ const Login = ({ methods }: { methods: LoginMethods }) => {
         ? verifyLoginCode(current, formData)
         : requestLoginCode(current, formData)
     },
-    { step: "contact", contact: "", requestId: "", error: null },
+    { step: "contact", contact: "", requestId: "", validMinutes: 0, error: null },
   )
   const label = methods.whatsapp
     ? methods.email
@@ -56,8 +56,9 @@ const Login = ({ methods }: { methods: LoginMethods }) => {
         <>
           <form action={action} key="code">
             <p className="text-base-regular mb-6">
-              We sent a 6-digit code to <strong>{state.contact}</strong>. It works for 5 minutes. If
-              you don&apos;t see the email, please check your spam folder.
+              We sent a 6-digit code to <strong>{state.contact}</strong>. It works for{" "}
+              {state.validMinutes} minutes. If you don&apos;t see the email, please check your spam
+              folder.
             </p>
             <input type="hidden" name="contact" value={state.contact} />
             <input type="hidden" name="request_id" value={state.requestId} />

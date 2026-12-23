@@ -151,6 +151,12 @@ export const GROUPS: Group[] = [
         kind: "number",
         hint: "Normally 60",
       },
+      {
+        name: "apology_coupon_paise",
+        label: "Apology coupon (₹)",
+        kind: "rupees",
+        hint: "For a customer whose late payment is sent back because the piece is sold. Normally 100. 0: no coupon.",
+      },
     ],
   },
   {

@@ -198,6 +198,7 @@ export async function createCoupon(
   container: MedusaContainer,
   coupon: NewCoupon,
   staffId: string,
+  givenFor: string | null = null,
 ): Promise<void> {
   const sql = sqlFrom(container)
   await check(sql, coupon)
@@ -208,8 +209,8 @@ export async function createCoupon(
   try {
     await sql(
       `insert into coupon_terms (id, promotion_id, title, listed, starts_at, ends_at, min_order_paise,
-         first_order_only, online_only, per_customer_limit, total_limit, category_ids, created_by)
-       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         first_order_only, online_only, per_customer_limit, total_limit, category_ids, created_by, given_for)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         letterId("coup"),
         promotionId,
@@ -224,6 +225,7 @@ export async function createCoupon(
         coupon.total_limit,
         [...new Set(coupon.category_ids)],
         staffId,
+        givenFor,
       ],
     )
   } catch (error) {

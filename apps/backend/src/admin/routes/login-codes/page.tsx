@@ -4,23 +4,8 @@ import { useEffect, useState } from "react"
 
 import { api, messageOf, useLoad } from "../../lib/api"
 import { Problem, TextField } from "../../lib/fields"
+import { LOGIN_NUMBERS as NUMBERS, type LoginNumber as NumberName } from "../../lib/login-numbers"
 
-const NUMBERS = [
-  ["per_receiver_10_min", "Codes for one customer in 10 minutes", "Normally 3"],
-  ["per_receiver_day", "Codes for one customer in a day", "Normally 10"],
-  ["per_ip_hour", "Codes for one internet address in an hour", "Normally 20"],
-  [
-    "email_per_day",
-    "Codes by email in a day, all customers",
-    "Normally 300. Gmail sends about 500 emails a day.",
-  ],
-  [
-    "whatsapp_per_day",
-    "Codes on WhatsApp in a day, all customers",
-    "Normally 500. Each code costs money.",
-  ],
-] as const
-type NumberName = (typeof NUMBERS)[number][0]
 type Settings = Record<NumberName, number> & { whatsapp_login: boolean }
 type Answer = {
   settings: Settings

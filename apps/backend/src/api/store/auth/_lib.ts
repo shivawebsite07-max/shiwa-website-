@@ -99,7 +99,8 @@ export async function answerCodeRequest(
     })
     return
   }
-  res.status(200).json({ request_id: result.request_id, ...more })
+  const { request_id, valid_minutes } = result
+  res.status(200).json({ request_id, valid_minutes, ...more })
 }
 
 /** True when the code is right. Otherwise the answer has been sent. */

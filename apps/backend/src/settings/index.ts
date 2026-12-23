@@ -56,6 +56,13 @@ export const SETTINGS = {
       per_ip_hour: count(1000, 20),
       email_per_day: z.number().int().min(0).max(10_000).default(300),
       whatsapp_per_day: z.number().int().min(0).max(10_000).default(500),
+      /** Narrow on purpose: a long life or many tries would make a 6-digit code easy to guess */
+      code_valid_minutes: z.number().int().min(2).max(15).default(5),
+      code_max_attempts: z.number().int().min(3).max(10).default(5),
+      /** For new logins; the ones that are open keep the end they were given */
+      stay_logged_in_days: count(90, 30),
+      /** How long a guest sees an order after a tracking code, or after buying */
+      order_details_minutes: z.number().int().min(5).max(120).default(30),
       /** Off until the shop's WhatsApp is connected (Phase 10) */
       whatsapp_login: z.boolean().default(false),
     })
@@ -139,6 +146,14 @@ export const SETTINGS = {
       reservation_minutes: count(60, 15),
       pay_now_reminder_minutes: count(1440, 15),
       unpaid_order_close_minutes: count(1440, 60),
+      /** PRD §10, T32: for a customer whose late payment is sent back because the piece is sold. 0 = no coupon */
+      apology_coupon_paise: z
+        .number()
+        .int()
+        .min(0)
+        .max(10_000_00)
+        .refine((value) => value === 0 || value >= 100, "must be 0 or at least ₹1")
+        .default(100_00),
     })
     .strict(),
 

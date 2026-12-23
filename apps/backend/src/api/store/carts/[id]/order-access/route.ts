@@ -5,7 +5,7 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { z } from "@medusajs/framework/zod"
 
-import { orderAccess } from "../../../../../auth/order-access"
+import { giveOrderAccess } from "../../../../../auth/order-access"
 import { sqlFrom } from "../../../../../lib/db"
 import { notFound, parse } from "../../../../_lib"
 
@@ -16,5 +16,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
     [String(req.params.id)],
   )
   if (!link) throw notFound("The order")
-  res.status(200).json({ order_id: link.order_id, ...orderAccess(link.order_id) })
+  res
+    .status(200)
+    .json({ order_id: link.order_id, ...(await giveOrderAccess(req.scope, link.order_id)) })
 }

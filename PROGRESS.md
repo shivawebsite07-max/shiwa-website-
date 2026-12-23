@@ -58,7 +58,18 @@ Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026
 
 ## Done
 
-### Phase 5 gate (23 Dec 2026): FAILED on one point
+### Phase 5 · Fixes after the gate (23 Dec 2026)
+AD-13, AC-01, TR-01, T32 (coupon part). ADRs 0014, 0015, 0018, 0022.
+- **Now in admin → Login codes:** how long a code works (5 minutes), tries per code (5), days logged in (30), how long a guest
+  sees an order (30 minutes). Each has a safe lowest and highest value.
+- **Now in admin → Shop settings → Online payment:** the apology coupon (₹100; 0 = none). The coupon itself is ready: secret code,
+  works once, never two for one payment. **Nobody gets one yet:** late payments are recognised in Task 6.6, which sends it.
+- A new test compares the settings with `docs/decisions.md` Part 3, so no value can be forgotten again.
+- Found in the review and fixed: the text "5 minutes" on the login page, and the lifetimes of the login and order cookies, now
+  follow the settings. **For Phase 10:** Meta's WhatsApp template names 5 minutes as fixed text; admin says so.
+- One new column (`coupon_terms.given_for`), migration tried forward, back and forward. No new packages.
+
+### Phase 5 gate (23 Dec 2026): first run FAILED on one point
 `docs/reviews/phase-5-gate.md`. Everything that decides a rupee passes. Open: five values of `docs/decisions.md` Part 3 aren't settings
 (four login values, the apology coupon). The owner decides: accept in writing, or build them now. Nothing was fixed in the audit.
 

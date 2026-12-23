@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { SETTINGS, type SettingName } from "../../../settings"
+import { LOGIN_NUMBERS } from "../login-numbers"
 import {
   GROUPS,
   describeChange,
@@ -33,6 +34,11 @@ describe("shop settings page", () => {
       const all = Object.keys(standard(g.name as SettingName)).filter((n) => n !== "prepaid_saving")
       expect(shown.sort()).toEqual(all.sort())
     }
+  })
+
+  it("shows every number of the login codes on their own page", () => {
+    const numbers = Object.keys(standard("login_codes")).filter((n) => n !== "whatsapp_login")
+    expect(LOGIN_NUMBERS.map(([name]) => name).sort()).toEqual(numbers.sort())
   })
 
   it("reads amounts, weights and pincodes the way people type them", () => {

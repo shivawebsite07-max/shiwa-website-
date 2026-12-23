@@ -19,8 +19,6 @@ import { getSetting, type Setting } from "../settings"
 import { keyedHash } from "./keyed-hash"
 import type { Receiver } from "./receiver"
 
-export const CODE_MINUTES = 5
-
 export const loginsOf = (container: MedusaContainer): LoginsModuleService =>
   container.resolve(LOGINS_MODULE)
 
@@ -124,7 +122,7 @@ export async function takePlace(
 }
 
 export type CodeRequestResult =
-  { ok: true; request_id: string } | Extract<AddCodeResult, { ok: false }>
+  { ok: true; request_id: string; valid_minutes: number } | Extract<AddCodeResult, { ok: false }>
 
 export async function requestCode(
   container: MedusaContainer,
@@ -134,9 +132,10 @@ export async function requestCode(
   const { purpose, receiver } = use
   const id = letterId("code")
   const code = String(randomInt(0, 1_000_000)).padStart(6, "0")
+  const { code_valid_minutes: minutes } = await getSetting(container, "login_codes")
   const added = await takePlace(
     container,
-    { id, purpose, receiver, code_hash: codeHash(id, use, code), valid_minutes: CODE_MINUTES },
+    { id, purpose, receiver, code_hash: codeHash(id, use, code), valid_minutes: minutes },
     ip,
   )
   if (!added.ok) return added
@@ -145,12 +144,12 @@ export async function requestCode(
     channel: receiver.channel,
     to: receiver.to,
     template: TEMPLATE_FOR[purpose],
-    params: { code, minutes: CODE_MINUTES },
+    params: { code, minutes },
     idempotencyKey: `login-code:${id}`,
-    expiresAt: new Date(Date.now() + CODE_MINUTES * 60_000),
+    expiresAt: new Date(Date.now() + minutes * 60_000),
     ...(purpose === "order_details" && use.about ? { orderId: use.about } : {}),
   })
-  return { ok: true, request_id: id }
+  return { ok: true, request_id: id, valid_minutes: minutes }
 }
 
 /** Reported when the last allowed code goes out, so exactly once each time a limit fills up. */
@@ -199,7 +198,8 @@ export async function checkCode(
   code: string,
 ): Promise<CodeCheck> {
   const logins = loginsOf(container)
-  const attempt = await logins.takeAttempt(requestId)
+  const { code_max_attempts } = await getSetting(container, "login_codes")
+  const attempt = await logins.takeAttempt(requestId, code_max_attempts)
   const given = Buffer.from(codeHash(requestId, use, code), "hex")
   // Compared also when there is nothing to compare with, so both take the same time
   const same = timingSafeEqual(

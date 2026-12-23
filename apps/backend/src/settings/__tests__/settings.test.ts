@@ -35,6 +35,7 @@ describe("settings (Task 5.1, AD-13, AD-22)", () => {
       reservation_minutes: 15,
       pay_now_reminder_minutes: 15,
       unpaid_order_close_minutes: 60,
+      apology_coupon_paise: 10_000,
     })
     expect(SETTINGS.returns.parse({})).toEqual({
       return_window_days: 7,
@@ -103,12 +104,18 @@ describe("settings (Task 5.1, AD-13, AD-22)", () => {
     ["payment", { prepaid_saving: { type: "percent", value_bp: 500 } }],
     ["payment", { prepaid_saving: { type: "percent", value_bp: 5001, cap_paise: 100 } }],
     ["payment", { prepaid_saving: { type: "flat", value_paise: 5000, cap_paise: 1 } }],
+    ["payment", { apology_coupon_paise: 99 }],
+    ["payment", { apology_coupon_paise: -1 }],
     ["tax", { shipping_gst_rate_bp: 3.5 }],
     ["tax", { shipping_gst_rate_bp: 4001 }],
     ["tax", { shipping_hsn_sac: "71178" }],
     ["storefront", { announcement_bar: "x".repeat(121) }],
   ])("refuses a wrong value in %s: %j", (name, change) => {
     expect(accepts(name, change)).toBe(false)
+  })
+
+  it("accepts no apology coupon at all", () => {
+    expect(accepts("payment", { apology_coupon_paise: 0 })).toBe(true)
   })
 
   it("accepts holidays for one day and for every year", () => {

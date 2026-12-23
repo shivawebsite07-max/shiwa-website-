@@ -24,6 +24,8 @@ export const CouponTerms = model.define(
     /** Empty = every piece. Subcategories count too. */
     category_ids: model.array(),
     created_by: model.text(),
+    /** What a coupon for one person was given for, e.g. a payment. Unique: never a second one for the same thing. */
+    given_for: model.text().unique().nullable(),
   },
 )
 
