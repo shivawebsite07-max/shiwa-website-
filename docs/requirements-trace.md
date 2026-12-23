@@ -21,7 +21,7 @@ Last updated: 23 Dec 2026 (Phase 4, fixes after the gate). Paths without a folde
 | ID | Short description | Priority | PRD phase | Build phase | Status | Implementation | Tests |
 |---|---|---|---|---|---|---|---|
 | GL-01 | Sticky header with logo, search, account and cart icon showing the item count (wishlist icon added in P2). (§14.1) | Must | P1 | 13 | todo | | |
-| GL-02 | Announcement bar editable from admin, for example "Free shipping above ₹999 · COD available". (§14.1) | Must | P1 | 13 | todo | | |
+| GL-02 | Announcement bar editable from admin, for example "Free shipping above ₹999 · COD available". (§14.1) | Must | P1 | 13 | in progress (text editable in admin and served; the bar itself in Phase 13) | `src/settings/index.ts`, `src/api/store/settings/route.ts` | `settings.spec.ts`: "shows only what customers may know" |
 | GL-03 | Navigation: mega menu on desktop; slide-in drawer on mobile with categories, occasions, styles, Track order … (§14.1) | Must | P1 | 13 | todo | | |
 | GL-04 | Floating WhatsApp button. (§14.1) | Must | P1 | 13 | todo | | |
 | GL-05 | Footer: about, policies, contact, store address with map link, hours, social links, payment icons, GSTIN and … (§14.1) | Must | P1 | 13 | in progress (coming-soon site footer done; storefront in Phase 13) | `apps/coming-soon/src/render.ts` (footer), `content/site.json` | `apps/coming-soon/src/__tests__/build.test.ts` |
@@ -146,7 +146,7 @@ Last updated: 23 Dec 2026 (Phase 4, fixes after the gate). Paths without a folde
 | AD-10 | Reports: daily and weekly sales; orders by status; prepaid vs COD; RTO %; top products and categories; low … (§17) | Must | P1 | 11 | todo | | |
 | AD-11 | Staff roles and two-factor login. (§17) | Must | P1 | 11 | todo | | |
 | AD-12 | On the phone: admin and staff screens work in a phone browser. (§17) | Must | P1 | 10 (alerts), 11 | in progress (Telegram alert client, Phase 2A; the alert events come in Phase 10) | `apps/backend/src/lib/telegram.ts` | `apps/backend/src/lib/__tests__/telegram.test.ts` |
-| AD-13 | Settings: shipping zones and rates, COD rules, tax, payment methods, email and WhatsApp templates. (§17) | Must | P1 | 5 | todo | | |
+| AD-13 | Settings: shipping zones and rates, COD rules, tax, payment methods, email and WhatsApp templates. (§17) | Must | P1 | 5 | in progress (shipping, COD, payment, returns, checks and catalogue values; tax rates in 5.2, holidays in 5.3, templates in Phase 10) | `src/settings/`, `src/modules/shop-settings/`, admin page Shop settings, ADR 0018 | `settings.spec.ts`, `settings.test.ts`, `settings-form.test.ts` |
 | AD-15 | Audit log: every admin action, recording who, what, the old and new values, the time and the IP address. (§17) | Must | P1 | 11 | todo | | |
 | AD-16 | Refund approvals: request, then approve, with the two-person rule and the limit from section 11. (§17) | Must | P1 | 7, 11 (screens) | todo | | |
 | AD-17 | Review queue: some orders are held before packing for a manual check. (§17) | Must | P1 | 6 (lean hold), 11 (screens) | todo | | |
@@ -154,7 +154,7 @@ Last updated: 23 Dec 2026 (Phase 4, fixes after the gate). Paths without a folde
 | AD-19 | Packing screen: open the order, enter the tag number for each piece, the weight and photos (video above … (§17) | Must | P1 | 7, 11 (screens) | todo | | |
 | AD-20 | Returns QC screen: check the tag number, weight and condition photos, and record the result. (§17) | Must | P1 | 7 (APIs), 11 (screens) | todo | | |
 | AD-21 | "Sold in store" screen: type or scan the product code, enter the quantity, done in 10 seconds on a phone at … (§17) | Must | P1 | 6 (API), 11 (screens) | todo | | |
-| AD-22 | Switches: turn COD off, pause checkout with a message, hide a payment method, or (P2) switch to the backup … (§17) | Must | P1 | 5 (settings), 11 (screens) | todo | | |
+| AD-22 | Switches: turn COD off, pause checkout with a message, hide a payment method, or (P2) switch to the backup … (§17) | Must | P1 | 5 (settings), 11 (screens) | in progress (pausing checkout and online payment work on the server; COD and hidden methods are saved, enforced in 5.4 and Phase 6) | `src/settings/index.ts`, `refuseWhilePaymentIsOff` in `src/api/_middlewares.ts`, admin page Shop settings | `settings.spec.ts`: "AD-22: the switches stop payments on the server" |
 | AD-14 | In-store POS linked to the same stock. (§17) | Could | P3 | 17 | todo | | |
 | AD-23 | Metal-rate pricing panel, only if real gold or silver is added (section 13). (§17) | Could | P3 | 17 | todo | | |
 

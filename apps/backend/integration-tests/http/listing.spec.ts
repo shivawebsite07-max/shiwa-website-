@@ -399,7 +399,8 @@ medusaIntegrationTestRunner({
         await countFacets(counting, scope, {})
         return queries
       }
-      expect([await count(1), await count(48)]).toEqual([3, 3])
+      // Products, two for the filters, and the shop's settings (since Task 5.1)
+      expect([await count(1), await count(48)]).toEqual([4, 4])
       await refreshSalesCounts(container)
     })
   },

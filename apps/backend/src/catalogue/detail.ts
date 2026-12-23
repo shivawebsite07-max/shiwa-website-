@@ -1,6 +1,7 @@
 /** One product for its page: details, sizes with live stock, price block, photos and sister colours (Task 3.5). */
 import { categoryPath, decigramsToGrams, youtubeVideoId } from "../lib/catalogue"
 import type { Sql } from "../lib/db"
+import { readSetting } from "../settings"
 import {
   listProducts,
   priceBlock,
@@ -126,6 +127,7 @@ export async function productDetail(
     )
     siblings = page.products
   }
+  const { low_stock_threshold } = await readSetting(sql, "catalogue")
   const [category] = categories
   const text = description ?? ""
   return {
@@ -140,7 +142,7 @@ export async function productDetail(
       colour: v.colour,
       weight_g: decigramsToGrams(v.weight_dg ?? weight_dg),
       ...priceBlock(v.price, v.mrp, v.prior),
-      stock: stockInfo(v.real_units, v.can_sell, row.made_to_order_days),
+      stock: stockInfo(v.real_units, v.can_sell, row.made_to_order_days, low_stock_threshold),
     })),
     details: { ...details, weight_g: decigramsToGrams(weight_dg) },
     categories: category

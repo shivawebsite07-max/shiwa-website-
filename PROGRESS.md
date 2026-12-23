@@ -1,6 +1,12 @@
 # Progress log
 
 ## Current phase
+**Phase 5 · Cart, pricing, GST, promotions, shipping and COD.** Started on 23 Dec 2026.
+- [x] 5.1 Settings and switches · [ ] 5.2 GST · [ ] 5.3 Shipping · [ ] 5.4 COD and PAN · [ ] 5.5 Offers · [ ] 5.6 Totals
+
+Placeholders until the owner answers: GST 3% everywhere (CA, Q13) · same-day pincodes empty, so same-day isn't offered ·
+no gift wrap price, so it isn't offered · the prepaid saving doesn't count against the free-shipping amount (to confirm).
+
 **Phase 4 · Customer identity and privacy.** Plan approved by the owner on 22 Dec 2026, with email login first and
 WhatsApp from Phase 10 (`docs/decisions.md` Part 0, item 8).
 - [x] 4.1 Message sender · [x] 4.2 Login with a code · [x] 4.3 Ownership · [x] 4.4 Addresses · [x] 4.5 Privacy
@@ -50,6 +56,23 @@ Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026
   (guide parts 6 and 7) and runs `pnpm alert:test`
 
 ## Done
+
+### Phase 5, Task 5.1 · Shop settings and emergency switches (23 Dec 2026)
+ADR 0018. AD-13, AD-22, GL-02 (API); T41 follows in Phase 11.
+- **New admin page Shop settings:** emergency switches, announcement bar, shipping, COD, online payment, returns, order
+  checks, catalogue. Defaults from `docs/decisions.md` Part 3. "Last changes" shows who changed what, old → new.
+- **Works on the server now:** closing checkout or online payment refuses new payments at once, with a plain message.
+  **Saved, but not used yet:** COD and its rules (5.4), shipping fees (5.3), prepaid saving (5.5), hidden ways to pay (6),
+  return and order-check values (their own phases).
+- **The law can't be switched off:** COD stays below ₹2,00,000, PAN above ₹2,00,000 is fixed. Two people can't overwrite
+  each other's changes.
+- `GET /store/settings` for the shop's pages (from Redis, dropped at once after a change). Pincode lists and fraud limits
+  are not shown. The Phase 3 catalogue values (stock buffer, "Only N left", New, Bestselling) are now changed here too.
+- Every staff login can use the page until roles exist (Phase 11).
+- Test changed on purpose: `listing.spec.ts` counts 4 queries instead of 3 (the settings), still the same for 1 and 48 pieces.
+- Migration tried forward, back and forward. Page tried in a real browser, also at phone width. No new packages.
+- Test results: backend unit 442 passed · shared 186 · coming-soon 72 · all 19 integration files (9 new tests) · scripts,
+  pins, audit OK · backend build OK. Not run: the storefront's browser tests (no storefront change).
 
 ### Phase 4 · Fixes after the gate (23 Dec 2026)
 All 16 findings of `docs/reviews/phase-4-gate.md`. AC-01, AC-04, AC-05, CO-02, CO-09, TR-01, T21, T25, T34, T37. ADRs 0002, 0014, 0017.

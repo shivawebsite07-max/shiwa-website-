@@ -3,7 +3,7 @@ import { generateEntityId } from "@medusajs/framework/utils"
 
 import type { Sql } from "../lib/db"
 import { isLoggable, queryWords } from "./search-text"
-import { CATALOGUE_SETTINGS } from "./settings"
+import { readSetting } from "../settings"
 
 /** Returns the id with which a later click can be added, or null when the text wasn't stored. */
 export async function logSearch(
@@ -35,12 +35,13 @@ export async function logClick(sql: Sql, searchId: string, productId: string): P
 
 /** Searches several different visitors made and that found something. One person can't put words on the site. */
 export async function popularSearches(sql: Sql, limit: number): Promise<string[]> {
+  const settings = await readSetting(sql, "catalogue")
   const rows = await sql<{ query: string }>(
     `select query from search_log
      where created_at > now() - make_interval(days => ?) and results_count > 0
      group by query having count(distinct session_hash) >= ?
      order by count(distinct session_hash) desc, query limit ?`,
-    [CATALOGUE_SETTINGS.popularSearchDays, CATALOGUE_SETTINGS.popularSearchMinSessions, limit],
+    [settings.popular_search_days, settings.popular_search_min_visitors, limit],
   )
   return rows.map((row) => row.query)
 }

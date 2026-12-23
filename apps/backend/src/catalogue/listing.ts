@@ -13,7 +13,7 @@ import {
   productPath,
 } from "../lib/catalogue"
 import type { Sql, SqlValue } from "../lib/db"
-import { CATALOGUE_SETTINGS } from "./settings"
+import { readSetting, type Setting } from "../settings"
 
 export const SORTS = [
   "featured",
@@ -208,13 +208,14 @@ export function stockInfo(
   real: number,
   canSell: number,
   madeToOrderDays: number | null,
+  lowStockThreshold: number,
 ): StockInfo {
   if (canSell <= 0) {
     return madeToOrderDays
       ? { status: "made_to_order", label: `Made to order in ${madeToOrderDays} days` }
       : { status: "out_of_stock", label: "Sold out" }
   }
-  if (real < UNTRACKED && real <= CATALOGUE_SETTINGS.lowStockThreshold) {
+  if (real < UNTRACKED && real <= lowStockThreshold) {
     // A unit kept back for the shop counter is still a unit, so the words say what the number means
     const label = canSell === real ? `Only ${real} left` : `Only ${canSell} left online`
     return { status: "low_stock", left: canSell, label }
@@ -260,11 +261,16 @@ export type Card = PriceBlock & {
   variant_group: string | null
 }
 
-export function toCard(row: CardRow, now = new Date()): Card {
-  const stock = stockInfo(row.real_units, row.sellable, row.made_to_order_days)
+export function toCard(row: CardRow, settings: Setting<"catalogue">, now = new Date()): Card {
+  const stock = stockInfo(
+    row.real_units,
+    row.sellable,
+    row.made_to_order_days,
+    settings.low_stock_threshold,
+  )
   const badges: Card["badges"] = []
   if (stock.status === "low_stock") badges.push({ type: "low_stock", label: stock.label })
-  if (now.getTime() - row.created_at.getTime() < CATALOGUE_SETTINGS.newForDays * 86_400_000) {
+  if (now.getTime() - row.created_at.getTime() < settings.new_for_days * 86_400_000) {
     badges.push({ type: "new", label: "New" })
   }
   if (row.is_bestseller) badges.push({ type: "bestseller", label: "Bestseller" })
@@ -321,7 +327,8 @@ export async function listProducts(
     )
     total = count?.total ?? 0
   }
-  return { products: rows.map((row) => toCard(row)), total }
+  const settings = await readSetting(sql, "catalogue")
+  return { products: rows.map((row) => toCard(row, settings)), total }
 }
 
 export type FacetValue = { value: string; count: number }

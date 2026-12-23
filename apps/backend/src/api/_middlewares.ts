@@ -18,6 +18,7 @@ import { recordPriceChange, variantsOfPriceLists } from "../catalogue/price-hist
 import { sqlFrom } from "../lib/db"
 import { RateLimiter } from "../lib/rate-limit"
 import { checkAddress } from "../pincodes/check-address"
+import { getSetting } from "../settings"
 import { adminId, clientIp } from "./_lib"
 
 const refuse = (message: string) => new MedusaError(MedusaError.Types.INVALID_DATA, message)
@@ -240,4 +241,29 @@ export function receiveImportFiles(
       ),
     )
   })
+}
+
+/**
+ * The emergency switches, enforced on the server (rule 13, AD-22). Read from the database, never from the cache.
+ * Only starting a payment is refused: a payment already made must still become an order (Phase 6).
+ */
+export async function refuseWhilePaymentIsOff(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction,
+): Promise<void> {
+  const switches = await getSetting(req.scope, "switches")
+  if (switches.checkout_paused) {
+    res.status(503).json({ type: "checkout_paused", message: switches.checkout_paused_message })
+    return
+  }
+  // TODO(Phase 6): cash on delivery starts here too, and must then stay possible (T41)
+  if (!switches.online_payment_enabled) {
+    res.status(503).json({
+      type: "online_payment_off",
+      message: "Online payment isn't available right now. Please try again later.",
+    })
+    return
+  }
+  next()
 }

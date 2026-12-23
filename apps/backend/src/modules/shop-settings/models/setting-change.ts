@@ -12,6 +12,8 @@ const SettingChange = model.define(
     position: model.autoincrement(),
     key: model.text(),
     value: model.json(),
+    /** The value before, or the default at that time. Empty only for changes made before Task 5.1. */
+    previous: model.json().nullable(),
     changed_by: model.text(),
   },
 )

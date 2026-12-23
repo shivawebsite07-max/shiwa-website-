@@ -11,6 +11,7 @@ import * as Sentry from "@sentry/node"
 import { guardCustomerSession, staffLoginOnly } from "../auth/session"
 import { reportRequestError } from "../lib/sentry"
 import { guardOwnership } from "./_guards/ownership"
+import { ownerOnly } from "./_guards/owner-only"
 import {
   checkCartAddresses,
   checkPriceListPrices,
@@ -19,6 +20,7 @@ import {
   limitPerMinute,
   noteWhoChangedPrices,
   refuseUnprovenContact,
+  refuseWhilePaymentIsOff,
   receiveImportFiles,
 } from "./_middlewares"
 
@@ -71,6 +73,12 @@ export default defineMiddlewares({
       matcher,
       middlewares: [checkCartAddresses],
     })),
+    // Emergency switches (Task 5.1, AD-22): nobody can start paying while checkout or online payment is off
+    ...["/store/payment-collections", "/store/payment-collections/:id/payment-sessions"].map(
+      (matcher) => ({ method: ["POST" as const], matcher, middlewares: [refuseWhilePaymentIsOff] }),
+    ),
+    { matcher: "/admin/shop-settings", middlewares: [ownerOnly] },
+    { matcher: "/admin/shop-settings/{*splat}", middlewares: [ownerOnly] },
     // Privacy (Task 4.5). Many phones in India share one address, so the banner's limit is generous.
     { method: ["POST"], matcher: "/store/consent", middlewares: [limitPerMinute(120)] },
     { method: ["POST"], matcher: "/store/consent/email", middlewares: [limitPerMinute(30)] },

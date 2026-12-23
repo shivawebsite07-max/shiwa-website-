@@ -1,0 +1,366 @@
+/** What the shop settings page shows and how typed text becomes the API's values. No React, so it is tested. */
+import { fromPaise, toPaise } from "../../lib/money"
+
+type Kind = "rupees" | "number" | "grams" | "text" | "long" | "pincodes"
+export type SettingField = { name: string; label: string; kind: Kind; hint?: string }
+export type Group = { name: string; title: string; note?: string; fields: SettingField[] }
+
+/** Emergency switches and the prepaid saving have their own controls on the page. */
+export const GROUPS: Group[] = [
+  {
+    name: "storefront",
+    title: "Announcement bar",
+    fields: [
+      {
+        name: "announcement_bar",
+        label: "Text at the top of every page",
+        kind: "text",
+        hint: "Change it too when you change the free-shipping amount or switch COD off. Empty: no bar.",
+      },
+    ],
+  },
+  {
+    name: "shipping",
+    title: "Shipping",
+    fields: [
+      {
+        name: "free_shipping_threshold_paise",
+        label: "Free shipping from (₹)",
+        kind: "rupees",
+        hint: "Checked after coupons. Normally 999",
+      },
+      {
+        name: "standard_shipping_fee_paise",
+        label: "Shipping fee below that (₹)",
+        kind: "rupees",
+        hint: "Normally 79",
+      },
+      {
+        name: "same_day_fee_paise",
+        label: "Same-day delivery fee (₹)",
+        kind: "rupees",
+        hint: "Normally 149",
+      },
+      {
+        name: "same_day_cutoff_ist",
+        label: "Same-day orders until (Indian time)",
+        kind: "text",
+        hint: "Normally 13:00",
+      },
+      {
+        name: "same_day_pincodes",
+        label: "Pincodes with same-day delivery",
+        kind: "pincodes",
+        hint: "One per line, or a range such as 122001-122018. Empty: same-day delivery isn't offered.",
+      },
+    ],
+  },
+  {
+    name: "cod",
+    title: "Cash on delivery",
+    note: "To stop COD at once, use the switch at the top.",
+    fields: [
+      {
+        name: "cod_max_order_paise",
+        label: "Highest order value (₹)",
+        kind: "rupees",
+        hint: "Normally 5000. By law always below ₹2,00,000",
+      },
+      { name: "cod_fee_paise", label: "COD fee (₹)", kind: "rupees", hint: "Normally 49" },
+      {
+        name: "cod_blocked_pincodes",
+        label: "Pincodes without COD",
+        kind: "pincodes",
+        hint: "One per line, or a range",
+      },
+      {
+        name: "cod_max_refusals",
+        label: "Refused parcels until COD is blocked",
+        kind: "number",
+        hint: "Normally 2",
+      },
+      {
+        name: "cod_confirm_call_after_hours",
+        label: "Call the customer after (hours)",
+        kind: "number",
+        hint: "If nobody confirmed. Normally 12",
+      },
+      {
+        name: "cod_auto_cancel_hours",
+        label: "Cancel without confirmation after (hours)",
+        kind: "number",
+        hint: "Normally 24",
+      },
+    ],
+  },
+  {
+    name: "payment",
+    title: "Online payment",
+    fields: [
+      {
+        name: "reservation_minutes",
+        label: "Stock is held during payment (minutes)",
+        kind: "number",
+        hint: "Normally 15",
+      },
+      {
+        name: "pay_now_reminder_minutes",
+        label: "Reminder to pay after (minutes)",
+        kind: "number",
+        hint: "Normally 15",
+      },
+      {
+        name: "unpaid_order_close_minutes",
+        label: "Unpaid orders close after (minutes)",
+        kind: "number",
+        hint: "Normally 60",
+      },
+    ],
+  },
+  {
+    name: "returns",
+    title: "Returns and refunds",
+    note: "The policy pages name these numbers too. Change both together.",
+    fields: [
+      {
+        name: "return_window_days",
+        label: "Returns possible for (days after delivery)",
+        kind: "number",
+        hint: "Normally 7",
+      },
+      {
+        name: "damage_report_hours",
+        label: "Report damage within (hours)",
+        kind: "number",
+        hint: "Normally 48",
+      },
+      {
+        name: "reverse_pickup_fee_paise",
+        label: "Pickup fee for a change of mind (₹)",
+        kind: "rupees",
+        hint: "Normally 99",
+      },
+      {
+        name: "refund_single_approver_limit_paise",
+        label: "One person may approve refunds up to (₹)",
+        kind: "rupees",
+        hint: "Normally 2500. Above it, two people",
+      },
+      {
+        name: "packing_video_above_paise",
+        label: "Packing video for orders above (₹)",
+        kind: "rupees",
+        hint: "Normally 2000. Never more than the refund limit above",
+      },
+    ],
+  },
+  {
+    name: "order_checks",
+    title: "Order checks",
+    fields: [
+      {
+        name: "high_value_review_paise",
+        label: "Check orders by hand from (₹)",
+        kind: "rupees",
+        hint: "Normally 10000",
+      },
+      {
+        name: "first_cod_review_paise",
+        label: "Check a customer's first COD order above (₹)",
+        kind: "rupees",
+        hint: "Normally 3000",
+      },
+      {
+        name: "velocity_orders_24h",
+        label: "Check when one phone, address or network orders this often in 24 hours",
+        kind: "number",
+        hint: "Normally 3",
+      },
+      {
+        name: "shipment_protection_from_paise",
+        label: "Insure parcels from (₹)",
+        kind: "rupees",
+        hint: "Normally 2500",
+      },
+      {
+        name: "eway_bill_threshold_paise",
+        label: "E-way bill reminder above (₹)",
+        kind: "rupees",
+        hint: "50000 is the highest allowed",
+      },
+      {
+        name: "qc_weight_tolerance_dg",
+        label: "Weight may differ by (grams)",
+        kind: "grams",
+        hint: "Normally 0.5",
+      },
+    ],
+  },
+  {
+    name: "catalogue",
+    title: "Catalogue",
+    note: "The shop needs a moment to update all products after a change.",
+    fields: [
+      {
+        name: "bestseller_buffer_default",
+        label: "Units of a bestseller kept for the shop counter",
+        kind: "number",
+        hint: "Normally 1. Only when there is more than one",
+      },
+      {
+        name: "low_stock_threshold",
+        label: "Show “Only N left” from this many units",
+        kind: "number",
+        hint: "Normally 2",
+      },
+      { name: "new_for_days", label: "“New” for (days)", kind: "number", hint: "Normally 30" },
+      {
+        name: "bestselling_days",
+        label: "“Bestselling” counts the last (days)",
+        kind: "number",
+        hint: "Normally 90",
+      },
+      {
+        name: "popular_search_days",
+        label: "Popular searches of the last (days)",
+        kind: "number",
+        hint: "Normally 30",
+      },
+      {
+        name: "popular_search_min_visitors",
+        label: "Popular when searched by (visitors)",
+        kind: "number",
+        hint: "Normally 3",
+      },
+    ],
+  },
+]
+
+export type Values = Record<string, unknown>
+export type Texts = Record<string, string>
+
+/** "₹1,499.50" and "1499.5" are the same to a person. */
+export function readRupees(text: string, label: string): number {
+  const clean = text.replace(/[₹,\s]/g, "")
+  try {
+    return toPaise(clean)
+  } catch {
+    throw new Error(`${label}: please type an amount such as 999 or 49.50.`)
+  }
+}
+
+export const showRupees = (paise: unknown): string => fromPaise(Number(paise)).replace(/\.00$/, "")
+
+function readWhole(text: string, label: string): number {
+  if (!/^\d{1,9}$/.test(text.trim())) throw new Error(`${label}: please type a whole number.`)
+  return Number(text)
+}
+
+function show(kind: Kind, value: unknown): string {
+  if (kind === "rupees") return showRupees(value)
+  if (kind === "grams") return `${Math.floor(Number(value) / 10)}.${Number(value) % 10}`
+  if (kind === "pincodes") return (value as string[]).join("\n")
+  return String(value)
+}
+
+function read({ kind, label }: SettingField, text: string): unknown {
+  if (kind === "rupees") return readRupees(text, label)
+  if (kind === "number") return readWhole(text, label)
+  if (kind === "grams") {
+    const [, whole = "", tenth = "0"] = /^(\d{1,3})(?:\.(\d))?$/.exec(text.trim()) ?? []
+    if (!whole) throw new Error(`${label}: please type grams such as 0.5.`)
+    return Number(whole) * 10 + Number(tenth)
+  }
+  if (kind === "pincodes") {
+    const entries = text
+      .replace(/(\d)\s*[-–]\s*(\d)/g, "$1-$2")
+      .split(/[\s,;]+/)
+      .filter(Boolean)
+    return [...new Set(entries)]
+  }
+  return text.trim()
+}
+
+export const toTexts = (group: Group, value: Values): Texts =>
+  Object.fromEntries(group.fields.map(({ name, kind }) => [name, show(kind, value[name])]))
+
+/** Starts from the loaded values, so what this page doesn't show is sent back unchanged. */
+export const toValues = (group: Group, loaded: Values, texts: Texts): Values => ({
+  ...loaded,
+  ...Object.fromEntries(group.fields.map((f) => [f.name, read(f, texts[f.name] ?? "")])),
+})
+
+export type Saving =
+  { type: "flat"; value_paise: number } | { type: "percent"; value_bp: number; cap_paise: number }
+export type SavingTexts = { type: "flat" | "percent"; amount: string; percent: string; cap: string }
+
+export const toSavingTexts = (saving: Saving): SavingTexts =>
+  saving.type === "flat"
+    ? { type: "flat", amount: showRupees(saving.value_paise), percent: "", cap: "" }
+    : {
+        type: "percent",
+        amount: "",
+        // Hundredths of a percent have the same shape as paise: 550 is 5.5
+        percent: showRupees(saving.value_bp),
+        cap: showRupees(saving.cap_paise),
+      }
+
+export const toSaving = (texts: SavingTexts): Saving =>
+  texts.type === "flat"
+    ? { type: "flat", value_paise: readRupees(texts.amount, "Saving") }
+    : {
+        type: "percent",
+        value_bp: readRupees(texts.percent, "Saving in percent"),
+        cap_paise: readRupees(texts.cap, "Highest saving"),
+      }
+
+const LABELS = new Map<string, string>([
+  ...GROUPS.flatMap((g) => g.fields.map((f) => [f.name, f.label] as const)),
+  ["checkout_paused", "Checkout closed"],
+  ["checkout_paused_message", "Message while checkout is closed"],
+  ["online_payment_enabled", "Online payment"],
+  ["cod_enabled", "Cash on delivery"],
+  ["payment_methods_hidden", "Hidden ways to pay"],
+  ["prepaid_saving", "Saving for paying online"],
+])
+const labelOf = (name: string): string => LABELS.get(name) ?? name.replace(/_/g, " ")
+
+/** The server names a value the way it is stored; people know it by its label on the page. */
+export const withLabels = (message: string): string =>
+  message.replace(
+    /\bvalue\.([a-z0-9_]+)(?:\.[a-z0-9_]+)*:/g,
+    (_, name: string) => `${labelOf(name)}:`,
+  )
+
+/** One line per changed value, for the list of changes. */
+export function describeChange(previous: Values | null, value: Values): string[] {
+  const text = (v: unknown): string =>
+    v === undefined || v === null || v === ""
+      ? "empty"
+      : Array.isArray(v)
+        ? v.length > 5
+          ? `${v.length} entries`
+          : v.join(", ") || "empty"
+        : typeof v === "boolean"
+          ? v
+            ? "on"
+            : "off"
+          : typeof v === "object"
+            ? Object.entries(v)
+                .map(([k, part]) => amount(k, part))
+                .join(" ")
+            : String(v)
+  const amount = (name: string, v: unknown): string =>
+    name.endsWith("_paise") && typeof v === "number"
+      ? `₹${showRupees(v)}`
+      : name.endsWith("_bp") && typeof v === "number"
+        ? `${showRupees(v)}%`
+        : text(v)
+  return Object.keys(value)
+    .filter((name) => JSON.stringify(previous?.[name]) !== JSON.stringify(value[name]))
+    .map((name) => {
+      const label = labelOf(name)
+      const now = amount(name, value[name])
+      return previous ? `${label}: ${amount(name, previous[name])} → ${now}` : `${label}: ${now}`
+    })
+}

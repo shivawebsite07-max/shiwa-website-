@@ -90,6 +90,7 @@ export const STORE_ACCESS: Record<string, Access> = {
   "GET /store/return-reasons": SHOP,
   "GET /store/return-reasons/:id": SHOP,
   "GET /store/redirects/resolve": SHOP,
+  "GET /store/settings": SHOP,
   "GET /store/pincode/:pin": { open: "India Post's list, the same for every visitor" },
 
   "GET /store/auth/methods": CODES,

@@ -111,8 +111,9 @@
 - Catalogue rules: edit packages/shared/src/catalogue.ts, then copy it to apps/backend/src/lib/ (a test checks)
 - Messages to customers: always `queueMessage()` (`apps/backend/src/messaging/queue.ts`, ADR 0013), never a channel directly.
   Locally email and WhatsApp land in the test inbox, http://localhost:8025. Real WhatsApp comes in Phase 10.
-- Customer login (ADR 0014): `src/auth`. Customers never use Medusa's `/auth` routes. Shop settings: `getSetting()` in
-  `src/settings`; admin page Login codes. In tests: `integration-tests/helpers/login.ts`.
+- Customer login (ADR 0014): `src/auth`. Customers never use Medusa's `/auth` routes. Admin page Login codes. In tests: `integration-tests/helpers/login.ts`.
+- Shop settings (ADR 0018): `src/settings`; admin page Shop settings. To decide something use `getSetting()` (database), never
+  `cachedSettings()` (Redis, only for showing). A new value needs a field in `src/admin/lib/settings-form.ts` (a test checks).
 - New `/store` route (ADR 0015): add it to `src/api/_guards/access.ts`, or it answers 404 and `ownership.spec.ts` fails.
   New kind of personal data: add its check to `ownership.ts` in the same folder.
 - Personal data (ADR 0017): `src/privacy`. A new table with personal data must be handled in `erase.ts` (T25 searches every table) and
