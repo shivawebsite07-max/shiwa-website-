@@ -1,4 +1,44 @@
-# Phase 4 gate and independent review (23 Dec 2026, commit `0014c3f`)
+# Phase 4 gate and independent review
+
+# Second run (23 Dec 2026, commit `bfeed66`)
+
+**Verdict: GATE PASSED.** All 16 findings of the first run are fixed. Audit only: no code changed in this run.
+
+| Item | Result | Evidence |
+|---|---|---|
+| Codes: hashed, 5 minutes, 5 tries, Indian numbers only | PASS | Walk: only hashes in the database, valid 00:05:00, right code refused after 5 wrong ones, 3 non-Indian numbers refused. `login.spec.ts` |
+| Limits per number, address and day; Turnstile; daily cap with alert (T21, T37) | PASS | Walk: 200, 200, 200, 429; no Turnstile token → 400. `login.spec.ts` "T21", "T37"; `review-login.spec.ts` L3, L6, L7 |
+| Phone as login ID; guest cart; guest becomes customer; addresses with pincode | PASS / NOT TESTABLE YET: real WhatsApp (Phase 10) | Walk: guest cart moved to the account; unknown pincode refused; wrong state corrected to Delhi. Phone login passes against the test inbox. L1, L2, L4 |
+| Ownership guard on every route, with a sweep test (T34) | PASS | `ownership.spec.ts`, now also with `fields=`; C1–C3; browser tests `cart-links`, `account` |
+| Consent records with history; preferences API (AC-04) | PASS | Walk: a guest's tick records nothing, the emailed yes "given", the emailed no "withdrawn". `privacy.spec.ts`; P2, P3 |
+| "Delete my data" (T25) | PASS / NOT TESTABLE YET: keeping invoices (Phase 8) | Walk: account with two emails deleted, 0 of 177 tables hold either one, confirmation sent. `privacy.spec.ts` "T25"; P1, P4–P7 |
+| Independent review run | DONE for the first run | Its 17 tests pass now. The fixes themselves were checked by their author only, see debt |
+
+Checks: integration 200 + 3 passed (43 + 28 + 33 + 47 + 32 + 17); unit 394 / 186 / 72, `money.ts` 100%; browser 22 of 22 (phone and
+desktop size); repo scripts 21; `pnpm check`, format, pins, audit (0 blocking, 22 accepted) and trace OK; both apps build;
+migrations tried forward, back and forward.
+
+**What fixed each finding:** 1 `cart/resume` and the UCP pages removed, `payment-return` takes only the visitor's own cart · 2 `no-store` ·
+3 `erasePayments` · 4 `unlinkedAccount` · 5 code to the present contact, notice, other devices logged out · 6 emailed link and
+`/offers` · 7 `ordersOf` (email **and** phone proven) · 8, 11 `former_contact` · 9 limits per purpose, reserved daily part · 10 `networkOf`
+· 12 `openSession` in one statement · 13 `message_log.order_id` · 14 `mailboxOf` · 15 `signout` · 16 tests above. ADRs 0002, 0014, 0017.
+
+**Not yet "done + tested":** GL-06, HM-11, PD-09, CO-02, CO-03, CO-04, CO-09, AC-01, AC-04, AC-05, TR-01, T21, T25, T34, T37. Their Phase 4
+part is done; they wait for screens (13), WhatsApp (10), invoices (8), delivery and COD (5, 9) and the launch run (14).
+
+**Debt:** the table at the end still holds, except the flaky alert test, which did not fail again. New:
+
+| Risk | Item | Planned |
+|---|---|---|
+| Medium | The fixes changed login and deletion code and had no second, independent review | Offered to the owner; at the latest Phase 12 |
+| Medium | Someone who lost their only email or phone can't change it alone; staff need a checked way | Phase 11 |
+| Low | A guest order that is never closed keeps the parcel's address after an account deletion | Phase 7 |
+| Low | Anybody can still block one person's **login** codes for 10 minutes; T21 asks for exactly this limit | Accepted |
+| Low | `updatePaymentSessions` is missing in Medusa's types; check at every Medusa update | Each update |
+
+---
+
+# First run (23 Dec 2026, commit `0014c3f`)
 
 **Verdict: GATE FAILED.** One critical and seven major problems must be fixed first. Audit only: no shop code changed.
 

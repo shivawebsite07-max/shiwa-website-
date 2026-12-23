@@ -6,7 +6,8 @@ WhatsApp from Phase 10 (`docs/decisions.md` Part 0, item 8).
 - [x] 4.1 Message sender · [x] 4.2 Login with a code · [x] 4.3 Ownership · [x] 4.4 Addresses · [x] 4.5 Privacy
 
 **First gate run on 23 Dec 2026: GATE FAILED** (1 critical, 7 major, 8 minor findings). All 16 are fixed, see "Fixes after the
-gate" below. Second run: `docs/reviews/phase-4-gate.md`.
+gate" below. **Second run the same day (commit `bfeed66`): GATE PASSED.** Real WhatsApp and kept invoices can be tested only in
+Phases 10 and 8. Evidence and debt: `docs/reviews/phase-4-gate.md`.
 
 **Must be done before launch (moved out of Phase 4):** real WhatsApp sending and Meta's delivery reports (Phase 10), a
 working email account for the shop (the Gmail app password is on hold), and India Post's full pincode list loaded
@@ -483,7 +484,7 @@ Full phase-by-phase checklist (done, paused, left, and the information needed fr
 2. Owner: run `pnpm tunnel:up` and `pnpm alert:test` once on your computer (they can't run from the build sandbox).
 3. Owner: try the import and the admin pages (`pnpm dev:up`, then admin → Import catalogue).
 4. Owner: download the pincode file and load it once (`docs/pincode-list.md`).
-5. Fix the Phase 4 review findings (`docs/reviews/phase-4-gate.md`), run the gate again; then Phase 5.
+5. Phase 5 (cart, pricing, GST, shipping and COD), Task 5.1.
 
 ## Open questions for the owner
 Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.
@@ -492,6 +493,8 @@ None of them blocks Phase 1.
 | Ask at | Question |
 |---|---|
 | Before the coming-soon site goes live | Q6 GSTIN / legal name / entity type · Q7 grievance officer · Q11 support hours (dummy values for now, owner 21 Dec 2026) |
+| Before the policies go live | May the privacy policy say "registered email or phone number" instead of "registered phone number" for the identity code? |
+| Any time (Phase 4 defaults) | Fine that a deletion starts at once, without days to change one's mind? |
 | Start of Phase 5 | Q13 CA confirmation of GST (final before Phase 8) |
 | Any time (Phase 3 defaults) | Are these fine: "New" for 30 days, "Bestselling" over 90 days, popular search from 3 visitors? |
 | When Meta verifies the business (by Phase 10) | Submit the WhatsApp templates in `docs/whatsapp-templates.md` |

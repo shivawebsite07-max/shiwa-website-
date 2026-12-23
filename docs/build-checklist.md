@@ -127,11 +127,11 @@ Gate
 Gate
 - [x] OTP: hashed codes, 5-minute validity, 5 attempts, Indian numbers only
 - [x] Limits per number, IP and day; Turnstile checked on the server; daily OTP spend cap (T21, T37)
-- [ ] Phone login; guest carts; guest becomes customer after OTP; addresses with pincode lookup
+- [x] Phone login (real WhatsApp in Phase 10); guest carts; guest becomes customer after OTP; addresses with pincode lookup
 - [x] Ownership guard on every customer-data route, with a sweep test (T34)
-- [ ] Consent records with history; preferences API
-- [ ] "Delete my data" keeps invoices as tax law requires (T25)
-- [x] Independent reviewer run on auth and ownership (findings open: `docs/reviews/phase-4-gate.md`)
+- [x] Consent records with history; preferences API
+- [x] "Delete my data" (T25); keeping invoices is tested again in Phase 8, when they exist
+- [x] Independent reviewer run on auth and ownership (findings fixed: `docs/reviews/phase-4-gate.md`)
 
 ## Phase 5 · Cart, pricing, GST, promotions, shipping and COD
 
