@@ -58,6 +58,10 @@ Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026
 
 ## Done
 
+### Phase 5 gate (23 Dec 2026): FAILED on one point
+`docs/reviews/phase-5-gate.md`. Everything that decides a rupee passes. Open: five values of `docs/decisions.md` Part 3 aren't settings
+(four login values, the apology coupon). The owner decides: accept in writing, or build them now. Nothing was fixed in the audit.
+
 ### Phase 5, Task 5.6 · One correct total (23 Dec 2026)
 ADR 0023, formula with three examples for the owner and CA: `docs/pricing.md`. CO-08, CO-15, CT-04, CT-05, CT-08, T33 at API level.
 - **One calculation on the server** for pieces, coupon, online saving, delivery, gift wrap, COD fee and the GST inside. The cart, the
