@@ -12,7 +12,7 @@
  * - Text goes through scrubText(): no phone numbers, emails, tokens or PIN codes in a chat app.
  * - Never throws: an alert problem must not break the work that raised it. The bot token never appears in a
  *   result or a log.
- * - The limits live in this process's memory. TODO(Phase 5, BullMQ queue): send alerts through the queue with
+ * - The limits live in this process's memory. TODO(Task 10.1): send alerts through the queue with
  *   the limits kept in Redis, so several processes share them and a failed send is retried (rule 9).
  *
  * Telegram Bot API (CLAUDE.md rule 14): core.telegram.org could not be opened from the build machine on

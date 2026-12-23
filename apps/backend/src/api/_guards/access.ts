@@ -182,7 +182,8 @@ export const STORE_ACCESS: Record<string, Access> = {
   "POST /store/orders/:id/transfer/decline": NO_TRANSFER,
   "POST /store/orders/:id/transfer/cancel": NO_TRANSFER,
   "POST /store/returns": {
-    closed: "In Medusa's route the browser chooses the price. Our own returns come in Phase 8.",
+    closed:
+      "In Medusa's route the browser chooses the price. Our own returns come in Phase 7 (Task 7.4).",
   },
 }
 

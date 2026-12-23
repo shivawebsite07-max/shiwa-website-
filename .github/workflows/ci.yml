@@ -47,9 +47,10 @@ jobs:
         run: pnpm test
       - name: Tests of the repo scripts
         run: pnpm test:scripts
-      - name: Requirement trace and Python tools
+      - name: Requirement trace, list of postponed work and Python tools
         run: |
           python3 docs/tools/check_trace.py
+          python3 docs/tools/check_later.py
           python3 -m unittest discover -s docs/tools
           python3 -m unittest discover -s catalogue/tools
       - name: Dependency audit (high and critical fail unless in audit-allowlist.json)

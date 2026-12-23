@@ -4,7 +4,7 @@ import { appEnv } from "../live-key-guard"
 
 /**
  * console = messages go to the test inbox (Mailpit) on this computer. off = no WhatsApp at all.
- * TODO(Phase 10): "meta", the real WhatsApp Cloud API (owner, 22 Dec 2026: docs/decisions.md Part 0, item 8).
+ * TODO(Task 10.1): "meta", the real WhatsApp Cloud API (owner, 22 Dec 2026: docs/decisions.md Part 0, item 8).
  */
 export type WhatsAppProvider = "console" | "off"
 

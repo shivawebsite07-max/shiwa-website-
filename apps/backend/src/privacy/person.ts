@@ -59,7 +59,7 @@ export type OrderOfPerson = {
   number: string
   /**
    * Still needs the buyer's name and address (AC-05): not cancelled, and a piece is not delivered yet or on its way
-   * back. TODO(Phase 5): use our own order status (PRD §10). TODO(Phases 7, 8): also open refunds and return requests.
+   * back. TODO(Task 6.5): use our own order status (PRD §10). TODO(Task 7.4): also open refunds and return requests.
    */
   open: boolean
   /**

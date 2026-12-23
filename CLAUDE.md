@@ -6,6 +6,8 @@
   Requirement IDs (GL-, HM-, PL-, SR-, PD-, CT-, CO-, OP-, AC-, TR-, RX-, RV-, WL-, OF-, CP-, AD-)
   and tests (T01-T42) come from the PRD. Always cite the IDs you implement.
 - Progress log: PROGRESS.md. Requirement tracker: docs/requirements-trace.md. Decisions: docs/adr/.
+- What was postponed, sorted by the task that must do it, and what the owner has already answered: docs/later.md.
+  Every task runs in a new chat; this list is its memory.
 - Business decisions and setting defaults agreed by the owner: docs/decisions.md. Read it whenever a task
   touches settings, policies, prices, COD, refunds or hosting.
 - The owner builds this store with Claude, following the Prompt Book. The owner is not a developer.
@@ -71,17 +73,22 @@
 19. HONEST LABELS: never describe a product as "gold" or "silver"; imitation pieces carry the disclosure line.
 
 ## How to work
-- Start every task by reading CLAUDE.md, PROGRESS.md, the PRD sections named in the task, and the existing
-  code you will touch. Then present a short plan (files, data changes, tests, risks, open questions)
+- Start every task by reading CLAUDE.md, PROGRESS.md, docs/later.md (parts 1 and 2, and your task in part 3), the PRD
+  sections named in the task, and the existing code you will touch. What docs/later.md lists for your task belongs to the
+  task: name each line in your plan, also when the task's own text doesn't mention it. Then present a short plan (files, data changes, tests, risks, open questions)
   and WAIT for approval before writing code, unless the prompt says "no plan needed".
 - Work in small steps. Run typecheck, lint and tests after each step. Show the real output.
 - If something in the PRD is ambiguous or seems wrong, stop and ask; record the answer in PROGRESS.md.
-- Open owner questions live in docs/decisions.md Part 4 with a "Needed by" phase. Ask one only when the
-  current task truly needs it; otherwise use the placeholder and carry on. Don't ask early.
+- Never ask the owner what docs/later.md part 1 or docs/decisions.md already answers, even if the task's text says "ask me".
+  Open questions are in docs/later.md part 2. Ask one only when it is due for the current task; otherwise use the
+  placeholder and carry on. Don't ask early. Write every answer in docs/decisions.md the same day.
 - Write an ADR for every non-obvious technical decision (one page: context, decision, alternatives, consequences).
 - After every push, look at the CI run of that commit (`gh api repos/<owner>/<repo>/actions/runs?branch=<branch>`). A task isn't done
   while it is red. Locally `apps/backend/.medusa/types` can hide a type error that CI finds: move it away to check.
-- End every task by updating PROGRESS.md and docs/requirements-trace.md, then commit with a
+- Anything postponed to a later task goes into docs/later.md under that task, before the task is closed. A TODO in the code
+  names its task, `TODO(Task 6.5): …`. Never leave it only in the chat, PROGRESS.md or an ADR: the next chat won't look there.
+- End every task by updating PROGRESS.md, docs/requirements-trace.md, docs/build-checklist.md and docs/later.md (remove what is
+  done, add what is postponed, move answered questions to part 1), then commit with a
   conventional commit message (feat:, fix:, test:, chore:, docs:) that lists the requirement IDs.
 - Explain things to the owner in plain language when asked; the owner is not a developer.
 
@@ -142,4 +149,5 @@
   its tests: `python3 -m unittest discover -s catalogue/tools`
 - Requirement trace check (every PRD ID and T01-T42 listed once): `python3 docs/tools/check_trace.py`;
   its tests: `python3 -m unittest discover -s docs/tools`
+- Postponed work check (every TODO in the code is in docs/later.md under its task): `python3 docs/tools/check_later.py`
 - PRD text copies for searching: `grep -rn "<ID or words>" docs/prd` (the PDF is the source of truth)

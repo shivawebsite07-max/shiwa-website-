@@ -168,7 +168,7 @@ export async function isHeld(sql: Sql, cartId: string): Promise<boolean> {
   return held.length > 0
 }
 
-/** After a failed payment (TODO Phase 6). The cart keeps the coupon, but others can use it now. */
+/** After a failed payment (TODO(Task 6.4): nobody calls this yet). The cart keeps the coupon, but others can use it now. */
 export async function releaseCoupon(sql: Sql, cartId: string): Promise<void> {
   await sql("update cart_coupon set held_until = null, updated_at = now() where cart_id = ?", [
     cartId,

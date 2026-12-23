@@ -22,7 +22,7 @@ const isCode = (id: unknown): id is DeliveryCode => DELIVERY_CODES.includes(id a
 
 /**
  * Tells Medusa what delivery costs, from the shop's settings (Task 5.3, docs/adr/0020). Sending parcels works as with
- * Medusa's manual provider: nothing is booked by itself. TODO(Phase 9): Shiprocket.
+ * Medusa's manual provider: nothing is booked by itself. TODO(Task 9.2): Shiprocket.
  */
 class DeliveryProvider extends AbstractFulfillmentProviderService {
   static override identifier = "shop"

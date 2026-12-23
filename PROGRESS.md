@@ -1,5 +1,7 @@
 # Progress log
 
+**New chat? Read `docs/later.md` too:** what earlier tasks left for your task, and what the owner has already answered.
+
 ## Current phase
 **Phase 5 · Cart, pricing, GST, promotions, shipping and COD.** Started on 23 Dec 2026.
 - [x] 5.1 Settings and switches · [x] 5.2 GST · [x] 5.3 Shipping · [x] 5.4 COD and PAN · [x] 5.5 Offers · [x] 5.6 Totals
@@ -8,6 +10,11 @@
 
 Placeholders until the owner answers: GST 3% everywhere (CA, Q13) · same-day pincodes empty, so same-day isn't offered ·
 no gift wrap price, so it isn't offered · the prepaid saving doesn't count against the free-shipping amount (told to the owner, ADR 0020).
+
+**Hand-over for new chats (23 Dec 2026, asked for by the owner).** Everything postponed was collected from the code, the ADRs, the
+gate reports and this file into `docs/later.md`, sorted by task. CLAUDE.md and the prompts C.2, C.3 and C.4 now use it, and
+`docs/tools/check_later.py` (also on GitHub) fails when a TODO in the code isn't listed there. Outdated open questions
+(Q6, Q7, Q11, already answered) are gone.
 
 **Phase 4 · Customer identity and privacy.** Plan approved by the owner on 22 Dec 2026, with email login first and
 WhatsApp from Phase 10 (`docs/decisions.md` Part 0, item 8).
@@ -622,23 +629,8 @@ Full phase-by-phase checklist (done, paused, left, and the information needed fr
 5. Phase 6 (payments), Task 6.1.
 
 ## Open questions for the owner
-Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.
-None of them blocks Phase 1.
-
-| Ask at | Question |
-|---|---|
-| Before the coming-soon site goes live | Q6 GSTIN / legal name / entity type · Q7 grievance officer · Q11 support hours (dummy values for now, owner 21 Dec 2026) |
-| Before the policies go live | May the privacy policy say "registered email or phone number" instead of "registered phone number" for the identity code? |
-| Any time (Phase 4 defaults) | Fine that a deletion starts at once, without days to change one's mind? |
-| Start of Phase 5 | Q13 CA confirmation of GST (final before Phase 8): show the CA `docs/pricing.md`, four points at its end |
-| Any time (before Phase 13) | Price for gift wrap with a card, one price per order? Until then it isn't offered |
-| Any time (before Phase 9) | Which pincodes get same-day delivery? Until then only standard delivery is offered |
-| Any time (Phase 3 defaults) | Are these fine: "New" for 30 days, "Bestselling" over 90 days, popular search from 3 visitors? |
-| When Meta verifies the business (by Phase 10) | Submit the WhatsApp templates in `docs/whatsapp-templates.md` |
-| Start of Phase 11 | Q10 backup person and role |
-| Phase 12 | Q12 book the independent security review date |
-| Before Phase 13 | Real first 20 products replace the dummy ones |
-| Before Phase 15 | Q14 partner signature on decisions |
+They are in **`docs/later.md` part 2**, with the task that needs each one and the placeholder until then. Asked only when due
+(owner instruction, 21 Dec 2026). What is already answered is in part 1 there and in `docs/decisions.md`: don't ask it again.
 
 ## Owner actions outside code
 | Action | When | Status |

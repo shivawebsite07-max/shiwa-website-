@@ -239,7 +239,7 @@ The draft answers were agreed on 21 Dec 2026. The blanks (Q6, Q7, Q10) still nee
 | Q1 | Is the free-shipping threshold checked before or after coupon discounts? | After discounts. The saving for paying online isn't counted (ADR 0020) | Built (5.3, 5.5) |
 | Q2 | Can a coupon be combined with the prepaid saving? | Yes, one coupon + prepaid saving; no coupon stacking (owner approved the plan of Task 5.5, 23 Dec 2026) | Built (5.5) |
 | Q3 | Does store credit expire? | No expiry | Phase 7 |
-| Q4 | How is shipping, the COD fee and gift wrap taxed (HSN/SAC and rate)? | Same rate as the jewellery (3%) until the CA says otherwise | Phase 5 (CA) |
+| Q4 | How is shipping, the COD fee and gift wrap taxed (HSN/SAC and rate)? | Same rate as the jewellery (3%) until the CA says otherwise | Before Phase 8 (CA) |
 | Q5 | Invoice number format | `SJ/26-27/000001` (16 characters max) | Phase 8 (CA) |
 | Q6 | GSTIN, legal business name and entity type | GSTIN 07AHFPM2872A1ZM (check digit verified; PAN type P = individual), name "Shiva Jewel's", Proprietorship; address 324, Ground Floor, Nawada Bazar, Najafgarh, New Delhi 110043 (owner, 22 Dec 2026). Owner confirmed the GST certificate's "Legal Name" is the same | Phase 2A (policy pages, payment KYC) |
 | Q7 | Grievance officer: name, email, phone | Shubham, Manager, +91 79821 23506, email shivawebsite07@gmail.com (owner, 22 Dec 2026) | Phase 2A (policy pages) |
@@ -248,12 +248,12 @@ The draft answers were agreed on 21 Dec 2026. The blanks (Q6, Q7, Q10) still nee
 | Q10 | Which staff need admin logins at launch, and with which role (owner / staff)? | Owner (me) as owner; backup person as staff: ________ | Phase 11 |
 | Q11 | Support hours (shown on policy pages, contact page and messages) | 11:00 am – 7:00 pm, every day, support and shop (owner, 22 Dec 2026). Support email shivawebsite07@gmail.com | Phase 2A (policy pages) |
 | Q12 | Date for the independent security review (conflict C2) | ________ | Book during Phase 12; review in Phase 14 |
-| Q13 | CA confirms GSTIN, HSN 7117 at 3%, and the tax on shipping / COD fee / gift wrap (Q4). Also: when the tax of a line is an odd number of paise, CGST gets the extra paisa (ADR 0019) | ________ | Phase 5 (tax code), final before Phase 8 |
+| Q13 | CA confirms GSTIN, HSN 7117 at 3%, and the tax on shipping / COD fee / gift wrap (Q4). Also: when the tax of a line is an odd number of paise, CGST gets the extra paisa (ADR 0019) | ________ | Before Phase 8 (moved by the owner; 3% until then) |
 | Q14 | Partner signature on this file | ________ | Before launch (Phase 15) |
 | Q15 | OTP by email as well as WhatsApp? | Both: email first, WhatsApp from Phase 10 (owner, 22 Dec 2026; Part 0, item 8) | Answered |
 | Q16 | CA: how the shop completes and files Form 97 when a buyer above ₹2 lakh has no PAN, and how long PANs and forms must be kept (ADR 0021) | ________ (until then such orders are held for staff) | Before launch (Phase 15) |
 
-**Owner instruction (21 Dec 2026):** ask these only when the phase in "Needed by" actually needs them, not before.
+**Owner instruction (21 Dec 2026):** ask these only when the phase in "Needed by" actually needs them, not before. The list per task, and what is already answered: `docs/later.md`.
 
 ---
 

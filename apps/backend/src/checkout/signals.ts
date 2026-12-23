@@ -100,7 +100,7 @@ export async function triedBlockedPincode(sql: Sql, phone: string): Promise<bool
 
 /**
  * Notes that the customer refused the parcel of a cash order. The same order counts once.
- * TODO(Phase 9): call this when Shiprocket reports the parcel as returned (RTO).
+ * TODO(Task 9.3): call this when Shiprocket reports the parcel as returned (RTO).
  */
 export async function recordRefusal(sql: Sql, orderId: string): Promise<void> {
   const [order] = await sql<{ customer_id: string | null; phone: string | null }>(

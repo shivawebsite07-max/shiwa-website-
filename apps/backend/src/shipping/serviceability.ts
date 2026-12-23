@@ -1,6 +1,6 @@
 /**
  * Can a courier bring a parcel to this pincode, and how long does it take? (Task 5.3, docs/adr/0020)
- * TODO(Phase 9): a provider that asks Shiprocket. Until then our own rules answer.
+ * TODO(Task 9.1): a provider that asks Shiprocket. Until then our own rules answer.
  */
 import type { Setting } from "../settings"
 import { coversPincode } from "../settings/pincode-list"

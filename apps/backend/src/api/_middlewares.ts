@@ -153,7 +153,7 @@ async function withoutStopping(
   }
 }
 
-/** From which phone number, address and connection an order comes (AD-17). TODO(Phase 6): also for cash orders. */
+/** From which phone number, address and connection an order comes (AD-17). TODO(Task 6.8): also for cash orders. */
 export async function noteOrderAttempt(
   req: MedusaRequest,
   _res: MedusaResponse,
@@ -293,7 +293,7 @@ export async function refuseWhilePaymentIsOff(
     res.status(503).json({ type: "checkout_paused", message: switches.checkout_paused_message })
     return
   }
-  // TODO(Phase 6): cash on delivery starts here too, and must then stay possible (T41)
+  // TODO(Task 6.8): cash on delivery starts here too, and must then stay possible (T41)
   if (!switches.online_payment_enabled) {
     res.status(503).json({
       type: "online_payment_off",
@@ -350,7 +350,7 @@ export const TOTAL_VERSION_HEADER = "x-total-version"
 /**
  * The last look before a payment (Task 5.6; CO-15, CT-05, CO-16, T13, T33): the PAN is there, every piece can still be
  * bought, and the total is the one the customer has seen. The answer has the new totals, for the page to show.
- * TODO(Phase 6): the payment is made for `grand_total_paise` of these totals, not for Medusa's total.
+ * TODO(Task 6.2): the payment is made for `grand_total_paise` of these totals, not for Medusa's total.
  */
 export async function checkTotalBeforePayment(
   req: MedusaRequest,
@@ -418,7 +418,7 @@ export function refusePrices(
   throw refuse("Prices and totals are worked out by the shop and can't be sent.")
 }
 
-/** TODO(Phase 6): an order that is already paid must never be refused here. Until then nothing can be paid. */
+/** TODO(Task 6.5): an order that is already paid must never be refused here. Until then nothing can be paid. */
 export async function holdCouponForOrder(
   req: MedusaRequest,
   res: MedusaResponse,

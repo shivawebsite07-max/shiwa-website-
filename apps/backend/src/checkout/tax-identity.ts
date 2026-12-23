@@ -27,7 +27,7 @@ export const panSchema = z
   )
 
 /**
- * TODO(CA, Q16): Form 97 itself isn't built, because its official fields could not be checked. The customer only
+ * TODO(Task 14.4, CA: Q16): Form 97 itself isn't built, because its official fields could not be checked. The customer only
  * states that they have no PAN, and the order is held until the shop has completed the form with them.
  */
 export const taxIdentitySchema = z.discriminatedUnion("kind", [
