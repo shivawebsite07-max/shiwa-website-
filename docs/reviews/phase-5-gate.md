@@ -1,6 +1,43 @@
 # Phase 5 gate: cart, pricing, GST, promotions, shipping and COD
 
-23 Dec 2026, commit `4e8409a`. Audit only: no shop code changed in this run.
+# Second run (23 Dec 2026, commit `d508f46`)
+
+**Verdict: GATE PASSED.** The one failed point of the first run (1b) is fixed. Audit only: no code changed in this run.
+
+"Walk" = the real server on a new, empty database, driven by a script: 34 of 34 checks pass (27 as in the first run, 7 new).
+Cloudflare's robot check was imitated, because this machine can't reach it.
+
+| # | Item | Result | Evidence |
+|---|---|---|---|
+| 1 | Every configurable value of `docs/decisions.md`, admin page, audit trail | PASS | `decisions.test.ts` compares all lines of Part 3 with the settings. Three have a written reason instead: PAN (law), soft-launch coupon (made on the Coupons page), plating promise (none yet). Walk: code 3 minutes in the database, on the page and in the email; the right code refused after 3 wrong tries; login 7 days in token and database; guest's order 10 minutes; 100 tries refused; change in the history with the person. Browser: saved on the admin page, shop page says "4 minutes", login cookie ends in 12.00 days. Apology coupon: four calls at once for one payment give one code; ₹150 after a change; none at ₹0; a second one refused by the database |
+| 2 | GST | PASS / NOT TESTABLE YET: "CA confirmed" (before Phase 8, decision 0-e) | Walk, as in the first run |
+| 3 | Shipping options | PASS / NOT TESTABLE YET: the real pincode list | Walk |
+| 4 | COD rules and fee | PASS / NOT TESTABLE YET: a real cash order (Phase 6) | Walk |
+| 5 | Online saving | PASS | Walk: ₹428 online, ₹527 cash |
+| 6 | Coupons, T35, T08 | PASS | Walk: 200, 409 × 5; four clear messages |
+| 7 | One total, T33, T13 | PASS / NOT TESTABLE YET: the Razorpay amount (6.5) | Walk: three made-up prices refused, 3 log lines |
+| 8 | Gift wrap, free-delivery data | PASS | Walk |
+
+**Checks:** integration 24 files, 259 passed (59 + 116 + 84); unit 660 / 186 / 72; database 3; `money.ts` 100%; browser 22 of 22; repo
+scripts 21; types (also on a clean copy, like GitHub), lint (0 errors), format, pins, audit (0 blocking, 22 accepted), trace OK;
+backend builds; migration forward, back, forward. GitHub was green on the commit before (`885621d`, all three jobs).
+
+**Requirements not yet "done + tested":** the same 24 as in the first run, each waiting for a later phase.
+
+**Debt:** the table of the first run still holds. New:
+
+| Risk | Item | Planned |
+|---|---|---|
+| Medium | The apology coupon is made but nobody receives it until late payments are recognised | Task 6.6 |
+| Low | Meta's WhatsApp template names 5 minutes as fixed text | Phase 10; admin says so |
+| Low | On the page Login codes the last person to save wins (Shop settings warns if somebody else saved in between) | Phase 11 |
+| Low | More tries set in admin also count for codes that are already out, for the few minutes they live | Accepted |
+
+---
+
+# First run (23 Dec 2026, commit `4e8409a`)
+
+Audit only: no shop code changed in this run.
 
 **Verdict: GATE FAILED,** on one point: five values that `docs/decisions.md` Part 3 lists as changeable in admin are not in the
 settings. Everything that decides a rupee passes.

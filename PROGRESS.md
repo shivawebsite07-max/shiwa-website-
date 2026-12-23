@@ -3,7 +3,8 @@
 ## Current phase
 **Phase 5 · Cart, pricing, GST, promotions, shipping and COD.** Started on 23 Dec 2026.
 - [x] 5.1 Settings and switches · [x] 5.2 GST · [x] 5.3 Shipping · [x] 5.4 COD and PAN · [x] 5.5 Offers · [x] 5.6 Totals
-- Next: the Phase 5 gate (prompt C.4)
+- **Gate:** first run failed on one point, second run PASSED (`docs/reviews/phase-5-gate.md`)
+- Next: Phase 6, Task 6.1 (design of checkout, stock hold and confirmation; no code). Phase 6 hasn't been started
 
 Placeholders until the owner answers: GST 3% everywhere (CA, Q13) · same-day pincodes empty, so same-day isn't offered ·
 no gift wrap price, so it isn't offered · the prepaid saving doesn't count against the free-shipping amount (told to the owner, ADR 0020).
@@ -71,7 +72,7 @@ AD-13, AC-01, TR-01, T32 (coupon part). ADRs 0014, 0015, 0018, 0022.
 
 ### Phase 5 gate (23 Dec 2026): first run FAILED on one point
 `docs/reviews/phase-5-gate.md`. Everything that decides a rupee passes. Open: five values of `docs/decisions.md` Part 3 aren't settings
-(four login values, the apology coupon). The owner decides: accept in writing, or build them now. Nothing was fixed in the audit.
+(four login values, the apology coupon). The owner asked to build them: see "Fixes after the gate" above.
 
 ### Phase 5, Task 5.6 · One correct total (23 Dec 2026)
 ADR 0023, formula with three examples for the owner and CA: `docs/pricing.md`. CO-08, CO-15, CT-04, CT-05, CT-08, T33 at API level.
@@ -618,7 +619,7 @@ Full phase-by-phase checklist (done, paused, left, and the information needed fr
 2. Owner: run `pnpm tunnel:up` and `pnpm alert:test` once on your computer (they can't run from the build sandbox).
 3. Owner: try the import and the admin pages (`pnpm dev:up`, then admin → Import catalogue).
 4. Owner: download the pincode file and load it once (`docs/pincode-list.md`).
-5. Phase 5 gate (Prompt Book C.4), then Phase 6 (payments).
+5. Phase 6 (payments), Task 6.1.
 
 ## Open questions for the owner
 Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.
