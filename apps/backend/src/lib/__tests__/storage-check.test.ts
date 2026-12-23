@@ -36,6 +36,7 @@ describe("checkStorage", () => {
   })
   it.each([
     [{ name: "SignatureDoesNotMatch" }, "S3_SECRET_ACCESS_KEY is wrong"],
+    [{ name: "InvalidArgument", Code: "InvalidArgument" }, "the two keys aren't swapped"],
     [{ name: "Error", Code: "NoSuchBucket" }, "S3_BUCKET doesn't exist"],
     [{ name: "Error", code: "ENOTFOUND" }, "S3_ENDPOINT can't be found"],
     [{ name: "Strange" }, "The storage answered: Strange."],
