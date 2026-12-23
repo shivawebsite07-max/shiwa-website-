@@ -1,9 +1,7 @@
 # Progress log
 
 ## Current phase
-
 **Phase 5 · Cart, pricing, GST, promotions, shipping and COD.** Started on 23 Dec 2026.
-
 - [x] 5.1 Settings and switches · [ ] 5.2 GST · [ ] 5.3 Shipping · [ ] 5.4 COD and PAN · [ ] 5.5 Offers · [ ] 5.6 Totals
 
 Placeholders until the owner answers: GST 3% everywhere (CA, Q13) · same-day pincodes empty, so same-day isn't offered ·
@@ -11,7 +9,6 @@ no gift wrap price, so it isn't offered · the prepaid saving doesn't count agai
 
 **Phase 4 · Customer identity and privacy.** Plan approved by the owner on 22 Dec 2026, with email login first and
 WhatsApp from Phase 10 (`docs/decisions.md` Part 0, item 8).
-
 - [x] 4.1 Message sender · [x] 4.2 Login with a code · [x] 4.3 Ownership · [x] 4.4 Addresses · [x] 4.5 Privacy
 
 **First gate run on 23 Dec 2026: GATE FAILED** (1 critical, 7 major, 8 minor findings). All 16 are fixed, see "Fixes after the
@@ -27,7 +24,6 @@ owner on their own laptop the same day; the open gate items are settled (see "Ow
 replace the 20 dummy ones before Phase 13.
 
 Phase 3 milestone:
-
 - [x] All Appendix D fields stored, in admin and through the API
 - [~] 20 products imported by CSV: done with the **dummy** products (owner, 21 Dec 2026); the real ones follow
 - [x] Product codes, addresses and 301s work (T26, API level)
@@ -38,7 +34,6 @@ Phase 3 milestone:
 
 **Phase 2A gate run on 22 Dec 2026: GATE FAILED** against the Prompt Book milestone. The owner chose to **keep the
 original gate** (not the adapted one), so Phase 2A stays open until every item below passes:
-
 1. Domain on Cloudflare (nameservers), DNS for apex, www and `dev-api`, SSL settings ready (guide part 10).
 2. Coming-soon site live on the real domain: real Q6/Q7/Q11 details and the lawyer's terms §10, `SITE_MODE`
    removed, URLs sent to Razorpay, Cashfree and Meta.
@@ -47,26 +42,23 @@ original gate** (not the adapted one), so Phase 2A stays open until every item b
 4. R2: scoped tokens for media, private and backups in Bitwarden; a local upload to the dev bucket proven.
 5. Fixed tunnel `dev-api.<domain>` reaching `/hooks/*` only, started and stopped with one command.
 6. On the owner's computer: a Sentry test error received, `pnpm alert:test` delivered on Telegram.
-   Gate evidence and debt list: the gate report in the conversation of 22 Dec 2026 (summarised in "Done" below).
+Gate evidence and debt list: the gate report in the conversation of 22 Dec 2026 (summarised in "Done" below).
 
 Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026):
-
 - [~] ~~Domain on Cloudflare~~ → moved to the last step before launch (guide part 10)
 - [~] Coming-soon site with policy pages on Cloudflare Pages: built and tested; goes live once Q6, Q7 and Q11
   replace the `[DUMMY]` values (the live build refuses them on purpose). Owner connects Pages (guide part 4)
 - [x] ~~Email domain verified~~ → Gmail SMTP works; `pnpm email:test` (domain sender before launch)
 - [~] R2 and Turnstile ready: guide parts 2 and 3 (owner); test keys in `.env.example`
 - [x] Webhook tunnel to your computer, `/hooks/*` only: gate tested; the public quick-tunnel URL could not be
-      reached from the build sandbox (DNS blocked), so the owner runs `pnpm tunnel:up` once on their computer
+  reached from the build sandbox (DNS blocked), so the owner runs `pnpm tunnel:up` once on their computer
 - [~] Sentry and Telegram alerts working: code and tests done; owner creates the Sentry projects and the bot
   (guide parts 6 and 7) and runs `pnpm alert:test`
 
 ## Done
 
 ### Phase 5, Task 5.1 · Shop settings and emergency switches (23 Dec 2026)
-
 ADR 0018. AD-13, AD-22, GL-02 (API); T41 follows in Phase 11.
-
 - **New admin page Shop settings:** emergency switches, announcement bar, shipping, COD, online payment, returns, order
   checks, catalogue. Defaults from `docs/decisions.md` Part 3. "Last changes" shows who changed what, old → new.
 - **Works on the server now:** closing checkout or online payment refuses new payments at once, with a plain message.
@@ -83,9 +75,7 @@ ADR 0018. AD-13, AD-22, GL-02 (API); T41 follows in Phase 11.
   pins, audit OK · backend build OK. Not run: the storefront's browser tests (no storefront change).
 
 ### Phase 4 · Fixes after the gate (23 Dec 2026)
-
 All 16 findings of `docs/reviews/phase-4-gate.md`. AC-01, AC-04, AC-05, CO-02, CO-09, TR-01, T21, T25, T34, T37. ADRs 0002, 0014, 0017.
-
 - **Links can't open a stranger's cart any more.** The starter's pages for shopping robots (UCP) are gone. The storefront no
   longer keeps customer or cart data in its shared cache, and logging out also forgets the last order and the pincode.
 - **Changing the login email or number** needs a code from the present one first. The earlier one gets a message, and all
@@ -101,16 +91,14 @@ All 16 findings of `docs/reviews/phase-4-gate.md`. AC-01, AC-04, AC-05, CO-02, C
   (now one at a time, with a test); one failing clean-up could hold up the others; an unusual email at checkout gave a
   server error.
 - **Tests changed on purpose, because the rule changed:** guest consent (needs the emailed yes), a guest order with the
-  same email (no longer blocks), changing the email (two codes), the shape of the data copy. C1 and C2 look for _any_ storefront
+  same email (no longer blocks), changing the email (two codes), the shape of the data copy. C1 and C2 look for *any* storefront
   page that opens a cart from a link; browser tests check it from outside. Made-up phone numbers no longer repeat in a test file.
 - New setting `STOREFRONT_URL` (`.env.example`). Three migrations, tried forward, back and forward. One more WhatsApp text
   for Meta (`docs/whatsapp-templates.md`, 19).
 - If the shop ran on your computer before: delete the folder `apps/storefront/.next` once; it can hold old test data.
 
 ### Phase 4, Task 4.5 · Consent, preferences and account deletion (22 Dec 2026)
-
 ADR 0017. AC-04, AC-05, GL-06, HM-11, CO-09 (APIs), PRD §18, §19, §20, T25 (API level).
-
 - **Consent:** every yes and no is kept with time, place and version of the privacy notice, and can't be changed later.
   Nothing on record means no. Agreeing needs the notice that was shown; withdrawing needs nothing.
 - **Marketing by email and WhatsApp** is switched per customer; cookie choices belong to the browser; the box at checkout
@@ -138,9 +126,7 @@ ADR 0017. AC-04, AC-05, GL-06, HM-11, CO-09 (APIs), PRD §18, §19, §20, T25 (A
   scripts, pins, audit OK · migrations rolled back and forward · both builds OK.
 
 ### Phase 4, Task 4.4 · Addresses and pincodes (22 Dec 2026)
-
 ADR 0016. CO-03, CO-04, PD-09 (lookup and remembered pincode), PRD §18, §19.
-
 - **Pincode first:** it fills in city and state from India Post's list in our own database; no outside service. The
   state always comes from the pincode, the city can be changed. The pincode is remembered for the visit.
 - **Only a sample of 10 pincodes is loaded.** The owner downloads the full list by hand (data.gov.in asks robots to stay
@@ -159,9 +145,7 @@ ADR 0016. CO-03, CO-04, PD-09 (lookup and remembered pincode), PRD §18, §19.
   scripts, pins, audit OK · both builds OK.
 
 ### Phase 4, Task 4.3 · Ownership checks (22 Dec 2026)
-
 ADR 0015. PRD §12, §10 promise 4, TR-01 (API), T34.
-
 - **Every shop route is closed unless it is in one table** (`src/api/_guards/access.ts`), also Medusa's own. Ids are
   checked before the route runs; "not yours" and "doesn't exist" get the same 404.
 - **Holes found in Medusa and closed** (each tried first): orders and carts opened by id alone; a stranger's address
@@ -177,9 +161,7 @@ ADR 0015. PRD §12, §10 promise 4, TR-01 (API), T34.
   audit OK. The sweep test was also proven by breaking the guard on purpose: it failed at once.
 
 ### Phase 4, Task 4.2 · Login with a code (22 Dec 2026)
-
 ADR 0014. AC-01, CO-02, T21, T37. Customers log in with a 6-digit code instead of a password.
-
 - **Email login works.** WhatsApp login is built and tested, but switched off until Phase 10 (admin, Login codes).
 - **Limits** as decided: 3 codes in 10 minutes and 10 a day per person, 20 an hour per internet address, 300 emails and
   500 WhatsApp codes a day. The owner gets one alert when an address or a day's limit is used up.
@@ -197,9 +179,7 @@ ADR 0014. AC-01, CO-02, T21, T37. Customers log in with a 6-digit code instead o
   and documentation and data.gov.in.
 
 ### Phase 4, Task 4.1 · Message sender (22 Dec 2026)
-
 ADR 0013. Messages to customers go through the queue: `queueMessage()` in `src/messaging/queue.ts`.
-
 - **Email** is real (SMTP settings). **WhatsApp** messages go to the test inbox (http://localhost:8025) until Phase 10.
 - Sent once, also when queued 10 times at the same moment. 3 tries for a temporary problem. If nobody can tell whether a
   message went out, it is not sent again. The owner gets a Telegram alert when a message fails.
@@ -212,10 +192,8 @@ ADR 0013. Messages to customers go through the queue: `queueMessage()` in `src/m
   (Task 4.3); customers can sign up with email and password (closed in Task 4.2).
 
 ### Phase 3 · Tasks 3.1–3.6 (22 Dec 2026)
-
 Branch `claude/blissful-ride-dgmyzm`, commits `0dd7f8c` and `17368c3`, then the records. ADRs 0007–0011. The owner was
 away, so plans and choices are in the ADRs instead of waiting for approval.
-
 - **3.1** Module `jewellery` with database checks; selling price ≤ MRP on every way in; admin box "Jewellery details".
 - **3.2** 8 categories with 33 sub-categories, 19 rule-based collections, code counter, automatic 301s, admin page Redirects.
 - **3.3** Import (CSV + ZIP, storage folder or local folder) with dry run, one undoable workflow per product, progress,
@@ -228,7 +206,6 @@ Import of `catalogue/sample/products-dummy.csv`: check "Create 20, errors 0" wit
 "created 20", then a second run "unchanged 20". All 20 warnings are "no video link".
 
 **Self-review (22 Dec 2026, commit `1edd5ef`)**, faults 1–3 and 5 proven by a failing test before the fix:
-
 1. An import could put back stock sold between the check and the confirmation. Now the live count stays; a real
    conflict refuses the row.
 2. Two workers on one import reported saved pieces as "failed". Now one worker at a time.
@@ -246,7 +223,6 @@ machine's own Chromium). Speed with 2,000 products (p95): listing 65–137 ms, s
 screens were clicked through in a real browser.
 
 **Phase gate, first run (22 Dec 2026, commit `a8c7f09`): failed on one item.** Checked on an empty database with the real server:
-
 - [x] `jewellery` module with all §18 fields, linked to products and variants; real-metal fields exist, 0 rows
 - [x] Categories, styles, occasions and filter values from §13 seeded idempotently
 - [x] Product code generator and validator, URL handles, 301 table
@@ -266,7 +242,6 @@ until Phase 13 (decision 0-g).
 To look at: Dependabot reports `cron-parser` 4.9.0 (moderate, through Medusa's `node-schedule`; older than Phase 3).
 
 **Owner's check (22 Dec 2026, on the owner's Windows laptop, reported by the owner):** all three points are settled.
-
 1. Real R2, **corrected on 23 Dec 2026**: the first note said this had passed, but `.env` still had `FILE_STORAGE=local`
    and all 100 photos were on the laptop. The owner then added the R2 keys and pasted the output: `pnpm storage:test` said
    "Photo storage works … the bucket shiva-jewel-dev, folder /dev/" (save, open, delete); after `pnpm dev:reset` and a
@@ -278,7 +253,6 @@ The owner also confirmed the admin checks: Jewellery details, price change, pric
 Search words and Redirects.
 
 **Local setup, learned on that laptop and on a clean copy:**
-
 - Update in this order: `pnpm dev:down`, `git pull`, `pnpm install`, `pnpm dev:up`. With the shop still running,
   `dev:up` failed after an update (new migrations had not run), and `pnpm install` broke the shop and admin pages.
 - Windows (WSL2, about 8 GB of memory): `.wslconfig` has `memory=5GB`, `swap=8GB` and `networkingMode=mirrored`.
@@ -292,7 +266,6 @@ Not verified: photos from R2's `incoming/` (tested with a stand-in). `pnpm catal
 (clean copy and the owner's laptop, 22 Dec 2026). GitHub CI passed on this branch (run 50924442041).
 
 Left for later phases, on purpose:
-
 - Phase 11: AD-02 low-stock alert (11.4) and stock change history (11.2). Phases 11.4 and 13: PL-06 banner and texts.
 - Phase 5 and 6: cart and reservations must apply the bestseller stock buffer; `src/catalogue/settings.ts` moves to
   the settings module.
@@ -302,23 +275,19 @@ Left for later phases, on purpose:
 - Phase 11: only the owner role may import, export and change prices.
 
 ### Phase 2A · Task closer and self-review (22 Dec 2026)
-
 Fixes from the strict review (each with tests or a hand check):
-
 - `/health/ready` failure logs now go through the scrubber (driver errors can name hosts, users or addresses).
 - Scrubber also removes user:password inside URLs, Telegram bot tokens and IPv4 addresses (62 tests, 100%).
 - Owner-facing times (test alert, test email) shown in IST, "23 Dec 2026, 14:05 IST" (`src/lib/time.ts`, rule 12).
 - Alert rate limiter forgets expired incidents (memory can't grow with order-number keys).
 - Webhook gate refuses bodies over 1 MB (413), checked by hand; gate probe still passes.
 - Tunnel output lists Cashfree too, matching the guide.
-  Checks: `pnpm check` 8/8; unit backend 194, shared 62, coming-soon 72; integration Vitest 3 + Jest 7; E2E 6/6;
-  scripts 21; format, pins, trace, audit OK; gitleaks: no leaks in the Phase 2A commits.
+Checks: `pnpm check` 8/8; unit backend 194, shared 62, coming-soon 72; integration Vitest 3 + Jest 7; E2E 6/6;
+scripts 21; format, pins, trace, audit OK; gitleaks: no leaks in the Phase 2A commits.
 
 ### Phase 2A · Tasks 2A.1–2A.5 (21 Dec 2026)
-
 Commits `604c985` (live-key guard, coming-soon site), `6f6fa80` (Gmail SMTP, tunnel gate, readiness),
 `1dc7179` (Sentry, Telegram, storefront health), then the guides and records. ADR 0006.
-
 - **2A.1** `infra/cloudflare/README-2A.md`: Cloudflare account without a domain, free-plan limits (⚑ = verify),
   R2 buckets `shiva-jewel-{dev,media,private,backups}` with bucket-scoped keys, Turnstile (test keys), Pages,
   Sentry, Telegram, UptimeRobot, final checks, and "Connect the domain (do this last)".
@@ -348,14 +317,13 @@ webhook WAF skip rule; KYC dashboards updated to the domain.
 then move to `p=quarantine` (`infra/email/README.md`).
 
 **Notes**
-
 - The terms policy section "10. Limitation of liability" has no text yet, so the build leaves it out (warning in
   every build). The lawyer should supply it.
 - Sentry source maps for browser errors are deferred to Phase 12 (needs an auth token in the build).
 - Alert rate limits are per process until the BullMQ queue exists (Phase 5).
 
-### Phase 1 · Task closer review of Tasks 1.2–1.5 (21 Dec 2026)
 
+### Phase 1 · Task closer review of Tasks 1.2–1.5 (21 Dec 2026)
 - Full check from a fresh `git clone` of the pushed branch: install, `pnpm check` 6/6, `format:check`, `pnpm test`
   (shared 5, backend 118), script tests 6/6, trace + Python 46 tests, `audit:check` 0 blocking; `dev:reset` +
   `dev:up` in 1 min 28 s; `test:integration` (2 Vitest + 2 Jest) and `test:e2e` (4) all passed.
@@ -376,7 +344,6 @@ then move to `p=quarantine` (`infra/email/README.md`).
 - **Owner decision (21 Dec 2026): no branch protection on `main` for now.** `docs/github-setup.md` stays ready.
 
 ### Phase 1, Task 1.5 · CI on GitHub (21 Dec 2026)
-
 - `.github/workflows/ci.yml`, three jobs: (1) check, formatting, unit tests with coverage, script tests, trace and
   Python checks, dependency audit; (2) gitleaks 8.30.1 secret scan of the new commits (checksum-checked download);
   (3) integration tests with Postgres 17 and Redis 7.4 service containers, both builds (backend started for the
@@ -397,7 +364,6 @@ then move to `p=quarantine` (`infra/email/README.md`).
   failed on a fresh checkout because the starter's config demanded the storefront key; fixed.
 
 ### Phase 1, Task 1.4 · Testing foundation (21 Dec 2026)
-
 - **Money** (`apps/backend/src/lib/money.ts`, written test-first, ADR 0003): whole paise everywhere in our code;
   `toPaise`, `fromPaise`, `formatINR` (₹1,24,999), `gstFromInclusive` (round(price × rate ÷ (100 + rate)), halves
   away from zero, BigInt maths), `splitInclusive`, and converters for Medusa's decimal-rupee `BigNumber`.
@@ -421,7 +387,6 @@ then move to `p=quarantine` (`infra/email/README.md`).
   on SSL unless the database host is `localhost`; the storefront shows the India pages at `/` without redirecting.
 
 ### Phase 1, Task 1.3 · Local Docker environment (21 Dec 2026)
-
 - `docker-compose.dev.yml` + `scripts/dev.mjs`: `pnpm dev:up`, `dev:down`, `dev:reset` (asks for "yes"),
   `db:migrate`, `db:seed`, `logs`. Postgres 17.12 (main + `medusa_test` database), Redis 7.4.12 (appendonly),
   Mailpit 1.35.1, backend with hot reload and migrations on start, storefront with `next dev`. ADR 0005.
@@ -439,7 +404,6 @@ then move to `p=quarantine` (`infra/email/README.md`).
   `docker-compose.dev.override.yml` and is not needed on the owner's computer.
 
 ### Phase 1, Task 1.2 · Monorepo (21 Dec 2026)
-
 - Generated with the official `create-medusa-app@2.25.1` (Medusa backend + Next.js starter), copied in without its
   demo data (the Europe demo seed and demo products are deleted), packages renamed `@shiva/*`.
 - **Versions** (all pinned exactly, ADR 0002): Medusa 2.25.1, Next.js 16.5.1, React 19.3.1, TypeScript 6.0.3,
@@ -464,7 +428,6 @@ then move to `p=quarantine` (`infra/email/README.md`).
   Next 16 asks to rename `middleware.ts` to `proxy.ts`.
 
 ### Phase 1, Task 1.1 · Repository skeleton (21 Dec 2026)
-
 - `docs/prd/`: PRD v2.1 copied into 35 searchable files (cover, sections 01–28, appendices A–F) plus an index
   (`docs/prd/README.md`). Tables are markdown tables; diagrams, wireframes and the timeline are written out as lists.
   Checked: all 137 requirement IDs and T01–T42 are present; a word count against the PDF found nothing missing
@@ -488,15 +451,13 @@ then move to `p=quarantine` (`infra/email/README.md`).
 ### Phase 0 · Groundwork (PRD milestone M1): complete, 21 Dec 2026
 
 #### Milestone checklist (from the Prompt Book)
-
 - [x] Decisions 1–24 recorded in `docs/decisions.md` (Task 0.1). Partner signature still pending.
-- [x] All accounts exist in the business's name; credentials in Bitwarden; 2FA on every account. _(Owner-reported. GitHub stays on the personal account by owner choice.)_
-- [x] Razorpay, Shiprocket and Meta/WhatsApp applications submitted. _(Owner-reported. Razorpay may wait for the Phase 2A coming-soon site.)_
-- [~] Policy drafts sent to the lawyer; ~12 WhatsApp templates plus the OTP template ready to submit. _(Drafts and 16 templates are ready. The lawyer is booked; the owner should confirm the drafts were sent.)_
-- [x] Appendix D sheet filled for the first 20 products, with photos named by code. _(**Dummy** products 9001–9020 by owner choice; real products come later.)_
+- [x] All accounts exist in the business's name; credentials in Bitwarden; 2FA on every account. *(Owner-reported. GitHub stays on the personal account by owner choice.)*
+- [x] Razorpay, Shiprocket and Meta/WhatsApp applications submitted. *(Owner-reported. Razorpay may wait for the Phase 2A coming-soon site.)*
+- [~] Policy drafts sent to the lawyer; ~12 WhatsApp templates plus the OTP template ready to submit. *(Drafts and 16 templates are ready. The lawyer is booked; the owner should confirm the drafts were sent.)*
+- [x] Appendix D sheet filled for the first 20 products, with photos named by code. *(**Dummy** products 9001–9020 by owner choice; real products come later.)*
 
 #### Done
-
 - `docs/decisions.md` (+PDF): all 24 decisions agreed. 3: owner builds; 4: local-first until Phase 2B; 19: owner runs operations.
 - `CLAUDE.md`: project rules for Claude.
 - `content/policies/`: 8 policy drafts (DRAFT, with LAWYER: notes) and a placeholder list.
@@ -506,7 +467,6 @@ then move to `p=quarantine` (`infra/email/README.md`).
 - `docs/requirements-trace.md` and `docs/adr/0001` started.
 
 #### Fix after the merge: Dependabot major upgrades undone (21 Dec 2026)
-
 - After pull request #1, Dependabot pull requests #2–#4 were merged: Postgres 17.12→19.0, Redis 7.4.12→8.12.2,
   Node 22.23.5→26.15.1 (dev Dockerfile). Their CI was green but meaningless: CI still used Postgres 17, Redis 7.4
   and Node 22 from `.nvmrc`. Postgres 19 cannot open a database made by 17, so `pnpm dev:up` would have failed on
@@ -520,13 +480,11 @@ then move to `p=quarantine` (`infra/email/README.md`).
 - Rule for the owner (also in `docs/github-setup.md`): ask Claude to review any Dependabot pull request before merging.
 
 #### Owner choices (21 Dec 2026, after the gate)
-
 - The repo stays **public**, so nothing private is ever committed (CLAUDE.md rule 11).
 - GitHub stays on the owner's **personal account**. There is no organisation.
 - Open questions are asked **only when the phase that needs them starts**.
 
 ## Next
-
 Policy pages (22 Dec 2026): Claude drafted terms §10 "Limitation of liability" and answers to the 18 open policy points;
 the owner approved them all. Applied to `content/policies/` (terms, cancellation, COD, contact, grievance, returns,
 shipping, privacy; details in `docs/decisions.md` Part 0). Five points stay as hidden `LAWYER:` notes for a lawyer's
@@ -560,60 +518,58 @@ Full phase-by-phase checklist (done, paused, left, and the information needed fr
 5. Phase 5, Task 5.2 (GST), then 5.3–5.6.
 
 ## Open questions for the owner
-
 Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.
 None of them blocks Phase 1.
 
-| Ask at                                        | Question                                                                                                                  |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| Before the coming-soon site goes live         | Q6 GSTIN / legal name / entity type · Q7 grievance officer · Q11 support hours (dummy values for now, owner 21 Dec 2026)  |
-| Before the policies go live                   | May the privacy policy say "registered email or phone number" instead of "registered phone number" for the identity code? |
-| Any time (Phase 4 defaults)                   | Fine that a deletion starts at once, without days to change one's mind?                                                   |
-| Start of Phase 5                              | Q13 CA confirmation of GST (final before Phase 8)                                                                         |
-| Any time (Phase 3 defaults)                   | Are these fine: "New" for 30 days, "Bestselling" over 90 days, popular search from 3 visitors?                            |
-| When Meta verifies the business (by Phase 10) | Submit the WhatsApp templates in `docs/whatsapp-templates.md`                                                             |
-| Start of Phase 11                             | Q10 backup person and role                                                                                                |
-| Phase 12                                      | Q12 book the independent security review date                                                                             |
-| Before Phase 13                               | Real first 20 products replace the dummy ones                                                                             |
-| Before Phase 15                               | Q14 partner signature on decisions                                                                                        |
+| Ask at | Question |
+|---|---|
+| Before the coming-soon site goes live | Q6 GSTIN / legal name / entity type · Q7 grievance officer · Q11 support hours (dummy values for now, owner 21 Dec 2026) |
+| Before the policies go live | May the privacy policy say "registered email or phone number" instead of "registered phone number" for the identity code? |
+| Any time (Phase 4 defaults) | Fine that a deletion starts at once, without days to change one's mind? |
+| Start of Phase 5 | Q13 CA confirmation of GST (final before Phase 8) |
+| Any time (Phase 3 defaults) | Are these fine: "New" for 30 days, "Bestselling" over 90 days, popular search from 3 visitors? |
+| When Meta verifies the business (by Phase 10) | Submit the WhatsApp templates in `docs/whatsapp-templates.md` |
+| Start of Phase 11 | Q10 backup person and role |
+| Phase 12 | Q12 book the independent security review date |
+| Before Phase 13 | Real first 20 products replace the dummy ones |
+| Before Phase 15 | Q14 partner signature on decisions |
 
 ## Owner actions outside code
-
-| Action                                                                                                                             | When                                                                              | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Install Git, Node 22, pnpm, Docker (≥ 6 GB memory), GitHub CLI and Claude Code on your computer (Prompt Book Task 1.0)             | Before Task 1.3 runs locally                                                      | Git, Node 22.23.5, pnpm and Docker done 22 Dec 2026 (Ubuntu in WSL2, 5 GB memory); GitHub CLI and Claude Code not confirmed                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Branch protection on `main`, Dependabot alerts, `e2e` label: `docs/github-setup.md`                                                | Owner chose "not now" (21 Dec 2026); before Phase 2B (first deploy) at the latest | Done 22 Dec 2026: ruleset `main` (active, default branch, no bypass): no deletion, no force push, pull request with 0 approvals, the 3 CI checks required and branch up to date. Dependabot security updates on (so alerts on). Actions settings (workflow permissions, fork approval) set by the owner; Claude can't read them from the session to confirm                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| Approve the accepted `tar` audit exception (build tooling only, `audit-allowlist.json`)                                            | Before 21 Mar 2027 review date                                                    | Open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Lawyer: wording next to the prior price ("lowest price in the 30 days before the sale")                                            | Before launch                                                                     | Open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| Confirm the policy drafts reached the lawyer                                                                                       | Start of Phase 2A                                                                 | Done (21 Dec 2026)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| Lawyer: text for terms §10 "Limitation of liability"                                                                               | Before the coming-soon site goes live                                             | Owner approved Claude's draft (22 Dec 2026); lawyer's check of 5 points recommended before launch                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Phase 2A set-up on websites: Cloudflare, R2, Turnstile, Pages, Sentry, Telegram bot, UptimeRobot (`infra/cloudflare/README-2A.md`) | Now (Phase 2A)                                                                    | In progress: Bitwarden + 2FA, Cloudflare + 2FA, R2 done (22 Dec 2026). Backups bucket: lifecycle delete after **36** days, bucket lock **9** days (lock shorter than delete, OK). Dev bucket key saved in Bitwarden. Telegram bot created, token rotated (the first one was shown in a chat), chat id found, both in Bitwarden. Sentry: org `shiva-website`, projects `shiva-backend` (Express) and `shiwa-website` (Next.js storefront), 2FA, data scrubber and no IP storage, both DSNs in Bitwarden. Pages: project `shivajewel`, **https://shivajewel.pages.dev** live as a preview (`SITE_MODE=preview` until Q6/Q7/Q11 are real). Turnstile widget for `shivajewel.pages.dev` + `localhost`, keys in Bitwarden. UptimeRobot terms read: business use allowed (section 3, since 26 May 2026). Gmail app password **on hold** until the owner can pass Google's verification (22 Dec 2026). UptimeRobot: account (Google sign-in), free plan shows 50 monitors, monitor `Coming-soon site` on https://shivajewel.pages.dev/ every 5 min, email alerts: **Up**. Left: Gmail app password (on hold), Pages build watch paths (not confirmed), `pnpm alert:test` and `pnpm tunnel:up` on the owner's computer |
-| Gmail app password for the shop's email (`infra/email/README.md`)                                                                  | Now (Phase 2A)                                                                    | Open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| CA confirmation of GSTIN, HSN 7117 at 3% (Q13), and the GST rounding rule in ADR 0003 (line level, to the paisa, halves up)        | Before Phase 5 (final before Phase 8)                                             | Deferred by owner                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Domain on Cloudflare (decision 4, only a nameserver change; guide part 10)                                                         | Last step before launch                                                           | Deferred by owner                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Submit WhatsApp templates to Meta                                                                                                  | When Meta verifies the business (by Phase 10)                                     | Waiting on Meta; owner works on this in Phase 10                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Partner signature on `docs/decisions.md` (Q14)                                                                                     | Before Phase 15                                                                   | Open                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| Action | When | Status |
+|---|---|---|
+| Install Git, Node 22, pnpm, Docker (≥ 6 GB memory), GitHub CLI and Claude Code on your computer (Prompt Book Task 1.0) | Before Task 1.3 runs locally | Git, Node 22.23.5, pnpm and Docker done 22 Dec 2026 (Ubuntu in WSL2, 5 GB memory); GitHub CLI and Claude Code not confirmed |
+| Branch protection on `main`, Dependabot alerts, `e2e` label: `docs/github-setup.md` | Owner chose "not now" (21 Dec 2026); before Phase 2B (first deploy) at the latest | Done 22 Dec 2026: ruleset `main` (active, default branch, no bypass): no deletion, no force push, pull request with 0 approvals, the 3 CI checks required and branch up to date. Dependabot security updates on (so alerts on). Actions settings (workflow permissions, fork approval) set by the owner; Claude can't read them from the session to confirm |
+| Approve the accepted `tar` audit exception (build tooling only, `audit-allowlist.json`) | Before 21 Mar 2027 review date | Open |
+| Lawyer: wording next to the prior price ("lowest price in the 30 days before the sale") | Before launch | Open |
+| Confirm the policy drafts reached the lawyer | Start of Phase 2A | Done (21 Dec 2026) |
+| Lawyer: text for terms §10 "Limitation of liability" | Before the coming-soon site goes live | Owner approved Claude's draft (22 Dec 2026); lawyer's check of 5 points recommended before launch |
+| Phase 2A set-up on websites: Cloudflare, R2, Turnstile, Pages, Sentry, Telegram bot, UptimeRobot (`infra/cloudflare/README-2A.md`) | Now (Phase 2A) | In progress: Bitwarden + 2FA, Cloudflare + 2FA, R2 done (22 Dec 2026). Backups bucket: lifecycle delete after **36** days, bucket lock **9** days (lock shorter than delete, OK). Dev bucket key saved in Bitwarden. Telegram bot created, token rotated (the first one was shown in a chat), chat id found, both in Bitwarden. Sentry: org `shiva-website`, projects `shiva-backend` (Express) and `shiwa-website` (Next.js storefront), 2FA, data scrubber and no IP storage, both DSNs in Bitwarden. Pages: project `shivajewel`, **https://shivajewel.pages.dev** live as a preview (`SITE_MODE=preview` until Q6/Q7/Q11 are real). Turnstile widget for `shivajewel.pages.dev` + `localhost`, keys in Bitwarden. UptimeRobot terms read: business use allowed (section 3, since 26 May 2026). Gmail app password **on hold** until the owner can pass Google's verification (22 Dec 2026). UptimeRobot: account (Google sign-in), free plan shows 50 monitors, monitor `Coming-soon site` on https://shivajewel.pages.dev/ every 5 min, email alerts: **Up**. Left: Gmail app password (on hold), Pages build watch paths (not confirmed), `pnpm alert:test` and `pnpm tunnel:up` on the owner's computer |
+| Gmail app password for the shop's email (`infra/email/README.md`) | Now (Phase 2A) | Open |
+| CA confirmation of GSTIN, HSN 7117 at 3% (Q13), and the GST rounding rule in ADR 0003 (line level, to the paisa, halves up) | Before Phase 5 (final before Phase 8) | Deferred by owner |
+| Domain on Cloudflare (decision 4, only a nameserver change; guide part 10) | Last step before launch | Deferred by owner |
+| Submit WhatsApp templates to Meta | When Meta verifies the business (by Phase 10) | Waiting on Meta; owner works on this in Phase 10 |
+| Partner signature on `docs/decisions.md` (Q14) | Before Phase 15 | Open |
 
 ## Phase map (from the Prompt Book, Part B)
 
-| Phase | Name                                          | Weeks      | Milestone: the phase is done when…                                                                                                                                                                                                        | PRD tests proven                     |
-| ----- | --------------------------------------------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
-| 0     | Groundwork                                    | 1–2        | Decisions 1–24 recorded; every account applied for in the business's name; policy drafts with the lawyer; WhatsApp templates submitted. **= PRD M1**                                                                                      | —                                    |
-| 1     | Repository and local foundation               | 1–2        | One command starts the whole store locally; CI is green; CLAUDE.md, PRD text and tracker are in the repo                                                                                                                                  | —                                    |
-| 2A    | Cloudflare, coming-soon site, email, tunnel   | 2–3        | Domain on Cloudflare; coming-soon site with policy pages live on Cloudflare Pages (for KYC); email domain verified; R2 and Turnstile ready; webhook tunnel to your computer (`/hooks/*` only); Sentry and Telegram alerts working. **₹0** | —                                    |
-| 3     | Catalogue and data model                      | 3–4        | All Appendix D fields stored; 20 real products imported by CSV; product codes, URLs and 301s work; price history records changes; code and Hinglish search work through the API                                                           | T01, T02, T26 (API level)            |
-| 4     | Identity and privacy                          | 4–5        | WhatsApp OTP login with all limits; guest and customer sessions; ownership guard on every customer route; consent records; "delete my data" works                                                                                         | T21, T25, T34, T37                   |
-| 5     | Cart, pricing, GST, promotions, shipping, COD | 5–6        | The server computes every total, including GST split, shipping, COD fee, prepaid saving and coupons; COD and PAN rules enforced; pincode lookups work                                                                                     | T05 (API), T08, T13, T15, T33, T35   |
-| 6     | Payments and order integrity                  | 6–8        | Razorpay test payments create orders only via verified webhook or server fetch; holds expire; duplicate and out-of-order events are safe; status machine enforced; reconciliation jobs run. **Core of PRD M3**                            | T07, T09–T12, T14, T29–T33, T39, T42 |
-| 7     | Refunds, returns, ledger                      | 8–9        | Refund engine with idempotency, database limits and approvals; ledger append-only; returns flow with packing record and QC; store credit; COD manual payout recording                                                                     | T18, T19, T20, T36                   |
-| 8     | Invoices and compliance data                  | 9          | Gap-free GST invoices and credit notes as PDFs; monthly GST export; e-way-bill flag; retention jobs                                                                                                                                       | T15 (invoice), T25 (invoice kept)    |
-| 9     | Shipping and fulfilment                       | 9–10       | Shiprocket: serviceability, shipment, label, pickup, tracking webhooks, NDR, RTO, reverse pickup; hourly sync                                                                                                                             | T05, T16, T17                        |
-| 10    | Notifications                                 | 10         | WhatsApp templates and email sent from the queue with a message log; COD confirm buttons work; owner alerts on Telegram                                                                                                                   | OP-02 within 1 min, T14 (buttons)    |
-| 11    | Admin, roles, audit, operations               | 10–11      | Two roles (owner, staff) enforced on every admin route; audit log append-only; packing, QC, counter-sale and refund-approval screens; switches; reports and exports. **PRD M3 complete**                                                  | T22, T24, T41                        |
-| 2B    | Server: buy, harden, deploy, back up          | 11–12      | KVM 2 bought and hardened; only Cloudflare can reach it; staging live behind Access; push-to-deploy; continuous backups; first timed restore; webhooks moved to staging                                                                   | T28 (first run), T38                 |
-| 12    | Security hardening and observability          | 11–12      | Headers, CSP, CORS, cookie rules; log redaction proven; Sentry; business alerts fire; ZAP scan and dependency audit in CI clean                                                                                                           | Security rows of §12                 |
-| 13    | Storefront (frontend)                         | 11–14      | All P1 customer pages built on the Medusa starter; Razorpay checkout; SEO; consent-gated analytics; Lighthouse targets met                                                                                                                | T03, T04, T06, T26, T27              |
-| 14    | Launch gate                                   | 13–14      | T01–T42 all pass; k6 at 100 shoppers passes and the breaking point is recorded; restore under 4 h; independent review done; no high or critical issues. **= PRD M4**                                                                      | All                                  |
-| 15    | Soft launch → public launch → hypercare       | 15–18      | 20+ real orders from friendly customers (**M5**); public launch (**M6**); two weeks of daily checks                                                                                                                                       | —                                    |
-| 16    | Phase 2 features                              | Months 1–4 | Reviews, wishlist, back-in-stock, abandoned cart, Cashfree failover, full review queue and exceptions dashboard, SMS fallback if needed                                                                                                   | T23, new tests                       |
-| 17    | Phase 3 features                              | Month 5+   | Built only when the data and the business justify it                                                                                                                                                                                      | New tests                            |
+| Phase | Name | Weeks | Milestone: the phase is done when… | PRD tests proven |
+|---|---|---|---|---|
+| 0 | Groundwork | 1–2 | Decisions 1–24 recorded; every account applied for in the business's name; policy drafts with the lawyer; WhatsApp templates submitted. **= PRD M1** | — |
+| 1 | Repository and local foundation | 1–2 | One command starts the whole store locally; CI is green; CLAUDE.md, PRD text and tracker are in the repo | — |
+| 2A | Cloudflare, coming-soon site, email, tunnel | 2–3 | Domain on Cloudflare; coming-soon site with policy pages live on Cloudflare Pages (for KYC); email domain verified; R2 and Turnstile ready; webhook tunnel to your computer (`/hooks/*` only); Sentry and Telegram alerts working. **₹0** | — |
+| 3 | Catalogue and data model | 3–4 | All Appendix D fields stored; 20 real products imported by CSV; product codes, URLs and 301s work; price history records changes; code and Hinglish search work through the API | T01, T02, T26 (API level) |
+| 4 | Identity and privacy | 4–5 | WhatsApp OTP login with all limits; guest and customer sessions; ownership guard on every customer route; consent records; "delete my data" works | T21, T25, T34, T37 |
+| 5 | Cart, pricing, GST, promotions, shipping, COD | 5–6 | The server computes every total, including GST split, shipping, COD fee, prepaid saving and coupons; COD and PAN rules enforced; pincode lookups work | T05 (API), T08, T13, T15, T33, T35 |
+| 6 | Payments and order integrity | 6–8 | Razorpay test payments create orders only via verified webhook or server fetch; holds expire; duplicate and out-of-order events are safe; status machine enforced; reconciliation jobs run. **Core of PRD M3** | T07, T09–T12, T14, T29–T33, T39, T42 |
+| 7 | Refunds, returns, ledger | 8–9 | Refund engine with idempotency, database limits and approvals; ledger append-only; returns flow with packing record and QC; store credit; COD manual payout recording | T18, T19, T20, T36 |
+| 8 | Invoices and compliance data | 9 | Gap-free GST invoices and credit notes as PDFs; monthly GST export; e-way-bill flag; retention jobs | T15 (invoice), T25 (invoice kept) |
+| 9 | Shipping and fulfilment | 9–10 | Shiprocket: serviceability, shipment, label, pickup, tracking webhooks, NDR, RTO, reverse pickup; hourly sync | T05, T16, T17 |
+| 10 | Notifications | 10 | WhatsApp templates and email sent from the queue with a message log; COD confirm buttons work; owner alerts on Telegram | OP-02 within 1 min, T14 (buttons) |
+| 11 | Admin, roles, audit, operations | 10–11 | Two roles (owner, staff) enforced on every admin route; audit log append-only; packing, QC, counter-sale and refund-approval screens; switches; reports and exports. **PRD M3 complete** | T22, T24, T41 |
+| 2B | Server: buy, harden, deploy, back up | 11–12 | KVM 2 bought and hardened; only Cloudflare can reach it; staging live behind Access; push-to-deploy; continuous backups; first timed restore; webhooks moved to staging | T28 (first run), T38 |
+| 12 | Security hardening and observability | 11–12 | Headers, CSP, CORS, cookie rules; log redaction proven; Sentry; business alerts fire; ZAP scan and dependency audit in CI clean | Security rows of §12 |
+| 13 | Storefront (frontend) | 11–14 | All P1 customer pages built on the Medusa starter; Razorpay checkout; SEO; consent-gated analytics; Lighthouse targets met | T03, T04, T06, T26, T27 |
+| 14 | Launch gate | 13–14 | T01–T42 all pass; k6 at 100 shoppers passes and the breaking point is recorded; restore under 4 h; independent review done; no high or critical issues. **= PRD M4** | All |
+| 15 | Soft launch → public launch → hypercare | 15–18 | 20+ real orders from friendly customers (**M5**); public launch (**M6**); two weeks of daily checks | — |
+| 16 | Phase 2 features | Months 1–4 | Reviews, wishlist, back-in-stock, abandoned cart, Cashfree failover, full review queue and exceptions dashboard, SMS fallback if needed | T23, new tests |
+| 17 | Phase 3 features | Month 5+ | Built only when the data and the business justify it | New tests |
