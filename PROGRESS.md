@@ -77,6 +77,8 @@ ADR 0023, formula with three examples for the owner and CA: `docs/pricing.md`. C
   could still be paid at the old price for a moment; now it can't be bought. (4) Several looks at a cart at
   the same moment (two tabs) could answer with an error on a busy server, because Medusa waits only 2 seconds for its lock; now
   we look again. Each fix has a test, except (1) and (2), which were tried in a browser.
+- **GitHub's check was red from Task 5.2 to here and wasn't noticed:** one missing type in `seed-base.ts`, hidden on machines where
+  Medusa has run. The shop itself worked. Fixed; looking at GitHub after every push is now a rule in CLAUDE.md.
 - One small test tool added (fast-check, approved), two new tables. Test results: backend unit 650 passed · shared 186 ·
   coming-soon 72 · database 3 · all 24 backend test files (256) · shop browser tests 22 (Cloudflare's robot check imitated) ·
   scripts, pins, audit, format OK · backend build OK · price changed during a checkout in a real browser: refused, shown, then paid.

@@ -224,7 +224,9 @@ export default async function seedBase({ container }: ExecArgs): Promise<void> {
     await updateTaxRegionsWorkflow(container).run({
       input: [{ id: india.id, provider_id: GST_PROVIDER_ID }],
     })
-    const placeholder = india.tax_rates?.find((rate) => rate?.name.includes("placeholder"))
+    const placeholder = india.tax_rates?.find((rate: { name: string } | null) =>
+      rate?.name.includes("placeholder"),
+    )
     if (placeholder) {
       await updateTaxRatesWorkflow(container).run({
         input: { selector: { id: placeholder.id }, update: { name: BASE.taxRate.name } },

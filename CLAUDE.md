@@ -79,6 +79,8 @@
 - Open owner questions live in docs/decisions.md Part 4 with a "Needed by" phase. Ask one only when the
   current task truly needs it; otherwise use the placeholder and carry on. Don't ask early.
 - Write an ADR for every non-obvious technical decision (one page: context, decision, alternatives, consequences).
+- After every push, look at the CI run of that commit (`gh api repos/<owner>/<repo>/actions/runs?branch=<branch>`). A task isn't done
+  while it is red. Locally `apps/backend/.medusa/types` can hide a type error that CI finds: move it away to check.
 - End every task by updating PROGRESS.md and docs/requirements-trace.md, then commit with a
   conventional commit message (feat:, fix:, test:, chore:, docs:) that lists the requirement IDs.
 - Explain things to the owner in plain language when asked; the owner is not a developer.
