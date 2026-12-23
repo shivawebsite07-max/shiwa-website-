@@ -19,6 +19,8 @@ gate reports and this file into `docs/later.md`, sorted by task. CLAUDE.md and t
 **GitHub's test run crashed once (23 Dec 2026, run 51423863543), fixed.** All tests ran in one process, which ran out of memory in the
 last file; just before that, the speed test was slow for the same reason. The pull request's own run passed with the same code. The
 tests now run in a process that starts anew before its memory fills up (ADR 0004). No test and no limit was changed.
+The full run after it found a second, older flaw: at some lengths of the email address, a link for offers by email (CO-09) with an
+extra character at the end still opened. Nobody could forge a link with it. `src/lib/seal.ts` now refuses it; unit tests cover every length.
 
 **Phase 4 · Customer identity and privacy.** Plan approved by the owner on 22 Dec 2026, with email login first and
 WhatsApp from Phase 10 (`docs/decisions.md` Part 0, item 8).

@@ -37,6 +37,8 @@ export function unseal(
   purpose = "message-queue",
 ): unknown {
   const bytes = Buffer.from(sealed, "base64url")
+  // Decoding skips characters that don't belong there, so a text with something added could still open
+  if (bytes.toString("base64url") !== sealed) throw new Error("The sealed text was changed")
   if (bytes.length <= IV_BYTES + TAG_BYTES) throw new Error("The sealed text is too short")
   const decipher = createDecipheriv(
     "aes-256-gcm",
