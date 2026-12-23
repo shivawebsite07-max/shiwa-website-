@@ -125,13 +125,13 @@ Gate
 - [x] 4.5 Consent records, preferences and account deletion
 
 Gate
-- [ ] OTP: hashed codes, 5-minute validity, 5 attempts, Indian numbers only
-- [ ] Limits per number, IP and day; Turnstile checked on the server; daily OTP spend cap (T21, T37)
+- [x] OTP: hashed codes, 5-minute validity, 5 attempts, Indian numbers only
+- [x] Limits per number, IP and day; Turnstile checked on the server; daily OTP spend cap (T21, T37)
 - [ ] Phone login; guest carts; guest becomes customer after OTP; addresses with pincode lookup
-- [ ] Ownership guard on every customer-data route, with a sweep test (T34)
+- [x] Ownership guard on every customer-data route, with a sweep test (T34)
 - [ ] Consent records with history; preferences API
 - [ ] "Delete my data" keeps invoices as tax law requires (T25)
-- [ ] Independent reviewer run on auth and ownership
+- [x] Independent reviewer run on auth and ownership (findings open: `docs/reviews/phase-4-gate.md`)
 
 ## Phase 5 · Cart, pricing, GST, promotions, shipping and COD
 

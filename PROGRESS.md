@@ -5,6 +5,10 @@
 WhatsApp from Phase 10 (`docs/decisions.md` Part 0, item 8).
 - [x] 4.1 Message sender · [x] 4.2 Login with a code · [x] 4.3 Ownership · [x] 4.4 Addresses · [x] 4.5 Privacy
 
+**Phase 4 gate run on 23 Dec 2026 (commit `0014c3f`): GATE FAILED.** Independent review done: 1 critical, 7 major, 8 minor
+findings. Evidence, findings and debt: `docs/reviews/phase-4-gate.md`. 17 new tests (`review-*.spec.ts`) show the problems and
+**fail on purpose, so CI is red until they are fixed**. To pass: fix findings 1–8, decide on 9–16, run the gate again.
+
 **Must be done before launch (moved out of Phase 4):** real WhatsApp sending and Meta's delivery reports (Phase 10), a
 working email account for the shop (the Gmail app password is on hold), and India Post's full pincode list loaded
 (`docs/pincode-list.md`; until then only 10 sample pincodes work).
@@ -457,7 +461,7 @@ Full phase-by-phase checklist (done, paused, left, and the information needed fr
 2. Owner: run `pnpm tunnel:up` and `pnpm alert:test` once on your computer (they can't run from the build sandbox).
 3. Owner: try the import and the admin pages (`pnpm dev:up`, then admin → Import catalogue).
 4. Owner: download the pincode file and load it once (`docs/pincode-list.md`).
-5. Phase 4 gate (C.4) and an independent review of login, ownership and privacy (C.5); then Phase 5.
+5. Fix the Phase 4 review findings (`docs/reviews/phase-4-gate.md`), run the gate again; then Phase 5.
 
 ## Open questions for the owner
 Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.
