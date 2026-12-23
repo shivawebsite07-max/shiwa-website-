@@ -246,6 +246,16 @@ function catalogueImport() {
   medusa(["exec", "./src/scripts/import-catalogue.ts", containerPath(sheet), source, ...words])
 }
 
+function pincodesImport() {
+  const [file] = process.argv.slice(3)
+  if (!file)
+    fail("Usage: pnpm pincodes:import <pincode.csv>  (where to get it: docs/pincode-list.md)")
+  if (!existsSync(resolve(process.env.INIT_CWD ?? process.cwd(), file)))
+    fail(`${file} was not found.`)
+  checkDocker()
+  medusa(["exec", "./src/scripts/import-pincodes.ts", containerPath(file)])
+}
+
 function catalogueExport() {
   const file = process.argv[3]
   if (!file) fail("Usage: pnpm catalogue:export <file.csv>")
@@ -278,7 +288,8 @@ function rawGet(baseUrl, path) {
 
 async function checkGate(baseUrl) {
   const results = []
-  for (const { path } of GATE_EXPECTATIONS) results.push({ path, status: await rawGet(baseUrl, path) })
+  for (const { path } of GATE_EXPECTATIONS)
+    results.push({ path, status: await rawGet(baseUrl, path) })
   const problems = gateProblems(results)
   for (const { path, status } of results) console.log(`  ${status}  ${path}`)
   return problems
@@ -350,7 +361,8 @@ async function tunnelCheck() {
       console.error(`✖ ${problems.join("\n✖ ")}`)
     }
   }
-  if (failed) fail("The tunnel check failed. Run `pnpm tunnel:down` and look at infra/tunnel/README.md.")
+  if (failed)
+    fail("The tunnel check failed. Run `pnpm tunnel:down` and look at infra/tunnel/README.md.")
   console.log("\n✔ Only /hooks/* is reachable.")
 }
 
@@ -360,11 +372,19 @@ function logs() {
   compose(["logs", "-f", "--tail", "100", ...services])
 }
 
-const commands = { up, down, reset, migrate, seed, logs, "email-test": emailTest,
+const commands = {
+  up,
+  down,
+  reset,
+  migrate,
+  seed,
+  logs,
+  "email-test": emailTest,
   "alert-test": alertTest,
   "storage-test": storageTest,
   "catalogue-import": catalogueImport,
   "catalogue-export": catalogueExport,
+  "pincodes-import": pincodesImport,
   "tunnel-up": tunnelUp,
   "tunnel-down": tunnelDown,
   "tunnel-check": tunnelCheck,

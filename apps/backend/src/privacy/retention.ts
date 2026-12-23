@@ -1,0 +1,80 @@
+/** Deletes data that has been kept long enough (PRD §19; Task 4.5). Phase 8 fills in the rules that still wait. */
+import type { Logger, MedusaContainer } from "@medusajs/framework/types"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+
+import { alertOwner } from "../lib/owner-alerts"
+import { MESSAGES_MODULE } from "../modules/messages"
+import type MessagesModuleService from "../modules/messages/service"
+import { privacyOf } from "./consent"
+import { eraseClosedGuestOrders } from "./erase"
+
+export type RetentionRule = {
+  name: string
+  /** For people: what is deleted, and when */
+  about: string
+} & (
+  | {
+      /** Deletes what is due and returns how many */ run: (
+        container: MedusaContainer,
+      ) => Promise<number>
+    }
+  | { waitsFor: string }
+)
+
+/** Login codes, sessions and the search log have their own nightly jobs (src/jobs). */
+export const RETENTION_RULES: RetentionRule[] = [
+  {
+    name: "message_log",
+    about: "Log of messages to customers: after 1 year",
+    run: (container) =>
+      container.resolve<MessagesModuleService>(MESSAGES_MODULE).forgetOldMessages(),
+  },
+  {
+    name: "guest_orders_after_deletion",
+    about:
+      "Guest orders with the email of a deleted account that were still open: once they are closed",
+    run: eraseClosedGuestOrders,
+  },
+  {
+    name: "application_logs",
+    about: "Logs of the server: after 1 year",
+    waitsFor: "Phase 8 (8.3): where the live server keeps its logs is decided with hosting",
+  },
+  {
+    name: "return_media",
+    about: "Photos and videos of returns: 6 months after the return is closed",
+    waitsFor: "Phase 8: returns don't exist yet",
+  },
+  {
+    name: "cod_bank_details",
+    about: "UPI ID or bank account for refunds of cash orders: as soon as the refund is paid",
+    waitsFor: "Phase 7: these refunds don't exist yet",
+  },
+]
+
+/** One broken rule doesn't stop the others. Each run is noted in the audit log, with counts only. */
+export async function runRetention(
+  container: MedusaContainer,
+  rules: RetentionRule[] = RETENTION_RULES,
+): Promise<void> {
+  const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
+  for (const rule of rules) {
+    if (!("run" in rule)) continue
+    try {
+      const deleted = await rule.run(container)
+      await privacyOf(container).addEvent("retention_run", "system", null, {
+        rule: rule.name,
+        deleted,
+      })
+      logger.info(`Retention ${rule.name}: ${deleted} deleted`)
+    } catch (error) {
+      logger.error(`Retention ${rule.name} failed`, error as Error)
+      await alertOwner(logger, {
+        severity: "warning",
+        key: `retention:${rule.name}`,
+        title: "Old data could not be deleted",
+        details: `${rule.about}. It is tried again tomorrow.`,
+      })
+    }
+  }
+}

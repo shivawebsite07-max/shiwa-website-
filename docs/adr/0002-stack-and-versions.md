@@ -67,8 +67,9 @@ Other choices:
 - **The storefront build calls the backend** (the sitemap is generated at build time), so CI builds it with the
   backend running (Task 1.5).
 - **Kept from the starter for now** (each removed or replaced in the task that touches it): Medusa's built-in
-  product search index (`src/search`), the Stripe and Adyen payment UI code (replaced by Razorpay in Phase 2A),
-  the UCP routes, and the starter's look and placeholder text (Phase 3 storefront tasks).
+  product search index (`src/search`), the Stripe and Adyen payment UI code (replaced by Razorpay in Phase 6),
+  and the starter's look and placeholder text (Phase 13). The UCP pages for shopping robots were removed on 23 Dec 2026:
+  they let a link open a stranger's cart, and the PRD doesn't ask for them.
 - **Medusa docs for this exact version** ship as `apps/backend/node_modules/@medusajs/<package>/AGENTS.md`. They are
   the first place to check for rule 14. The docs website is not reachable from Claude's cloud sessions; its source
   on GitHub is.

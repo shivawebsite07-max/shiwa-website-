@@ -1,12 +1,13 @@
 import { Metadata } from "next"
 
+import { loginMethods } from "@lib/data/login"
 import LoginTemplate from "@modules/account/templates/login-template"
 
 export const metadata: Metadata = {
-  title: "Sign in",
-  description: "Sign in to your Shiva Jewel account.",
+  title: "Log in",
+  description: "Log in to your Shiva Jewel account.",
 }
 
-export default function Login() {
-  return <LoginTemplate />
+export default async function Login() {
+  return <LoginTemplate methods={await loginMethods()} />
 }

@@ -1,9 +1,21 @@
 # Progress log
 
 ## Current phase
+**Phase 4 · Customer identity and privacy.** Plan approved by the owner on 22 Dec 2026, with email login first and
+WhatsApp from Phase 10 (`docs/decisions.md` Part 0, item 8).
+- [x] 4.1 Message sender · [x] 4.2 Login with a code · [x] 4.3 Ownership · [x] 4.4 Addresses · [x] 4.5 Privacy
+
+**First gate run on 23 Dec 2026: GATE FAILED** (1 critical, 7 major, 8 minor findings). All 16 are fixed, see "Fixes after the
+gate" below. **Second run the same day (commit `bfeed66`): GATE PASSED.** Real WhatsApp and kept invoices can be tested only in
+Phases 10 and 8. Evidence and debt: `docs/reviews/phase-4-gate.md`.
+
+**Must be done before launch (moved out of Phase 4):** real WhatsApp sending and Meta's delivery reports (Phase 10), a
+working email account for the shop (the Gmail app password is on hold), and India Post's full pincode list loaded
+(`docs/pincode-list.md`; until then only 10 sample pincodes work).
+
 **Phase 3 · Catalogue and data model.** Code, tests and records done on 22 Dec 2026 (Tasks 3.1–3.6). Checked by the
 owner on their own laptop the same day; the open gate items are settled (see "Owner's check" below). Real products
-replace the 20 dummy ones before Phase 13. Next: Phase 4 (starts with question Q15).
+replace the 20 dummy ones before Phase 13.
 
 Phase 3 milestone:
 - [x] All Appendix D fields stored, in admin and through the API
@@ -38,6 +50,123 @@ Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026
   (guide parts 6 and 7) and runs `pnpm alert:test`
 
 ## Done
+
+### Phase 4 · Fixes after the gate (23 Dec 2026)
+All 16 findings of `docs/reviews/phase-4-gate.md`. AC-01, AC-04, AC-05, CO-02, CO-09, TR-01, T21, T25, T34, T37. ADRs 0002, 0014, 0017.
+- **Links can't open a stranger's cart any more.** The starter's pages for shopping robots (UCP) are gone. The storefront no
+  longer keeps customer or cart data in its shared cache, and logging out also forgets the last order and the pincode.
+- **Changing the login email or number** needs a code from the present one first. The earlier one gets a message, and all
+  other devices are logged out. A crash in the first login, or while changing, no longer leaves a broken account.
+- **Offers by email for guests** count only after a yes in an email we send; the same link stops them (new page `/offers`).
+  Offers on WhatsApp need a login. **Owner's rule:** a guest order is a customer's own only if they proved its email and
+  its phone number. Others don't block a deletion, and the data copy shows only number, date and status.
+- **Deleting an account** now also covers payment records, earlier emails and guest orders still on their way (emptied
+  once delivered). Messages to other people stay.
+- **Code limits** count per purpose, treat "name+word" addresses as one person, and keep a tenth of the day for customers
+  who are logged in. The order-tracking limit works for IPv6.
+- Self-review found 3 more problems in these fixes, all fixed: two email changes at the same moment could remove both logins
+  (now one at a time, with a test); one failing clean-up could hold up the others; an unusual email at checkout gave a
+  server error.
+- **Tests changed on purpose, because the rule changed:** guest consent (needs the emailed yes), a guest order with the
+  same email (no longer blocks), changing the email (two codes), the shape of the data copy. C1 and C2 look for *any* storefront
+  page that opens a cart from a link; browser tests check it from outside. Made-up phone numbers no longer repeat in a test file.
+- New setting `STOREFRONT_URL` (`.env.example`). Three migrations, tried forward, back and forward. One more WhatsApp text
+  for Meta (`docs/whatsapp-templates.md`, 19).
+- If the shop ran on your computer before: delete the folder `apps/storefront/.next` once; it can hold old test data.
+
+### Phase 4, Task 4.5 · Consent, preferences and account deletion (22 Dec 2026)
+ADR 0017. AC-04, AC-05, GL-06, HM-11, CO-09 (APIs), PRD §18, §19, §20, T25 (API level).
+- **Consent:** every yes and no is kept with time, place and version of the privacy notice, and can't be changed later.
+  Nothing on record means no. Agreeing needs the notice that was shown; withdrawing needs nothing.
+- **Marketing by email and WhatsApp** is switched per customer; cookie choices belong to the browser; the box at checkout
+  also works for guests. The screens and the cookie banner come in Phase 13.
+- **Delete my account and data:** confirmed with a code, logged out everywhere, then done in the queue. An order that is
+  still open stops it, and the customer is told which one and why. A confirmation follows.
+- **What stays on an order:** number, date, items, amounts, state and GST state code. Name, phone, email and address go.
+- **Copy of my data** as a JSON file. **Nightly clean-up** with one list of keeping times: the message log works now, server
+  logs, return photos and bank details follow in Phases 7 and 8.
+- The T25 test searches **every table**. It found three places where Medusa kept the address (corrected addresses, the list
+  of order changes, parcel addresses); all are emptied now.
+- **Assumptions made while the owner was away (please confirm):**
+  1. Deletion starts at once; there is no waiting period to change one's mind.
+  2. ~~Guest purchases with the same email count as open orders~~: changed on 23 Dec 2026, see above.
+  3. An unticked marketing box at checkout is not a withdrawal of an earlier yes.
+  4. The privacy notice has the version 2026-12-22, the day the owner approved it.
+  5. The sign-up for new arrivals uses a login code, so nobody can sign up somebody else.
+- **For later phases:** the invoice needs its own copy of name and address (8), and deletion must wait for it. Open refunds
+  and returns must also stop a deletion (7, 8). After restoring a backup, newer deletions must be repeated (14). Medusa's log
+  of finished checkouts holds the address up to 3 days, then empties itself.
+- The privacy policy says the identity code goes to the "registered phone number"; it now also goes to the email. The
+  wording is owner-approved, so it was not changed: please confirm or have the lawyer adjust it.
+- Two more WhatsApp texts to submit to Meta in Phase 10 (`docs/whatsapp-templates.md`, 17 and 18).
+- Test results: backend unit 378 passed · shared 186 · coming-soon 72 · integration 3 + 173 (26 new) ·
+  scripts, pins, audit OK · migrations rolled back and forward · both builds OK.
+
+### Phase 4, Task 4.4 · Addresses and pincodes (22 Dec 2026)
+ADR 0016. CO-03, CO-04, PD-09 (lookup and remembered pincode), PRD §18, §19.
+- **Pincode first:** it fills in city and state from India Post's list in our own database; no outside service. The
+  state always comes from the pincode, the city can be changed. The pincode is remembered for the visit.
+- **Only a sample of 10 pincodes is loaded.** The owner downloads the full list by hand (data.gov.in asks robots to stay
+  away). The import was tried with a made-up file of 152,000 post offices: 13 seconds.
+- **Address rules** are the same in browser and server, with one plain sentence per field. They apply to saved addresses
+  and to delivery and billing addresses of a cart. India only; the last name is optional; landmark is kept too.
+- **One default address** per customer; checkout starts with it. **An order keeps its own copy:** changing or deleting the
+  saved address later changes nothing on the order (tested).
+- Delivery possible, COD and same-day answer "not known" until Phases 9 and 5.
+- The storefront's five address forms are now one (plain look; design in Phase 13). Trying it in a real browser found and
+  fixed one bug: a new pincode on a saved address kept the old city.
+- Test changes: phone tests moved to `packages/shared`; test addresses got an area, which is now required.
+- Not checked against the source: GST state codes (CA, Q13), the licence text and the real pincode file.
+- For Phase 6: the checkout must refuse an order without an address (Medusa doesn't).
+- Test results: backend unit 367 passed · shared 186 · coming-soon 72 · integration 3 + 147 (12 new) · browser smoke 6 ·
+  scripts, pins, audit OK · both builds OK.
+
+### Phase 4, Task 4.3 · Ownership checks (22 Dec 2026)
+ADR 0015. PRD §12, §10 promise 4, TR-01 (API), T34.
+- **Every shop route is closed unless it is in one table** (`src/api/_guards/access.ts`), also Medusa's own. Ids are
+  checked before the route runs; "not yours" and "doesn't exist" get the same 404.
+- **Holes found in Medusa and closed** (each tried first): orders and carts opened by id alone; a stranger's address
+  could be read and changed by its id; order transfer showed the whole order; the returns route let the browser set the
+  price. Order transfer (also its storefront pages) and Medusa's returns are off; our own returns come in Phase 8.
+- **Guests** open their order for 30 minutes after buying, or after a tracking code. "Track order" shows only the status
+  with order number and phone. The code goes to the order's email until WhatsApp login is on.
+- **Attempts are logged** without ids or personal data; 20 in an hour from one network alert the owner.
+- **Sweep test** reads the route list from the running shop, so new routes are covered by themselves.
+- Tried in a real browser: guest checkout, thank-you page, and the same link in a second browser (nothing personal).
+- Until Phase 5 the order number is Medusa's own (1, 2, 3 …) and the status is placed, shipped, delivered or cancelled.
+- Test results: backend unit 371 passed · shared 142 · coming-soon 72 · integration 3 + 135 (21 new) · scripts, pins,
+  audit OK. The sweep test was also proven by breaking the guard on purpose: it failed at once.
+
+### Phase 4, Task 4.2 · Login with a code (22 Dec 2026)
+ADR 0014. AC-01, CO-02, T21, T37. Customers log in with a 6-digit code instead of a password.
+- **Email login works.** WhatsApp login is built and tested, but switched off until Phase 10 (admin, Login codes).
+- **Limits** as decided: 3 codes in 10 minutes and 10 a day per person, 20 an hour per internet address, 300 emails and
+  500 WhatsApp codes a day. The owner gets one alert when an address or a day's limit is used up.
+- **Logged in for 30 days.** Logging out, on one device or all, works at once. Password sign-up is closed for customers;
+  staff log in as before.
+- The guest cart comes along. A phone or email is added to an account only after a code.
+- New admin page **Login codes**; new settings module that keeps every change. No new packages.
+- The storefront has a plain working login page. "Log out of all devices", adding a phone and the design: Phase 13.
+- Limits are counted in PostgreSQL, not Redis as the task said: a Redis client would have been a new package.
+- Tried in a real browser with Cloudflare's real test service. Test results: backend unit 365 passed · shared 142 · coming-soon 72 ·
+  integration 3 + 114 (42 new) · scripts, pins, audit OK.
+- Accepted one new audit warning (axios, published today, only in Medusa's statistics and test tools), re-check by
+  31 Jan 2027: `audit-allowlist.json`.
+- Cloud sessions for this repository now use the environment "shiwa-website", which also allows Cloudflare's Turnstile
+  and documentation and data.gov.in.
+
+### Phase 4, Task 4.1 · Message sender (22 Dec 2026)
+ADR 0013. Messages to customers go through the queue: `queueMessage()` in `src/messaging/queue.ts`.
+- **Email** is real (SMTP settings). **WhatsApp** messages go to the test inbox (http://localhost:8025) until Phase 10.
+- Sent once, also when queued 10 times at the same moment. 3 tries for a temporary problem. If nobody can tell whether a
+  message went out, it is not sent again. The owner gets a Telegram alert when a message fails.
+- New table `message_log`: never the text or code, and only masked receivers (a database rule). What waits in Redis is
+  encrypted.
+- The live shop refuses to start while messages go to the test inbox (tried by hand with `APP_ENV=production`).
+- New settings: `WHATSAPP_PROVIDER` (`console` or `off`), `TEST_INBOX_HOST`, `TEST_INBOX_PORT`. No new packages.
+- Test results: backend unit 313 passed · shared 142 · coming-soon 72 · integration 3 + 72 (21 new) · scripts, pins, audit OK.
+- Found in Medusa 2.25.1 while planning: no phone-code login; `GET /store/orders/:id` answers anyone who knows the id
+  (Task 4.3); customers can sign up with email and password (closed in Task 4.2).
 
 ### Phase 3 · Tasks 3.1–3.6 (22 Dec 2026)
 Branch `claude/blissful-ride-dgmyzm`, commits `0dd7f8c` and `17368c3`, then the records. ADRs 0007–0011. The owner was
@@ -118,7 +247,8 @@ Left for later phases, on purpose:
 - Phase 5 and 6: cart and reservations must apply the bestseller stock buffer; `src/catalogue/settings.ts` moves to
   the settings module.
 - Phase 13: storefront uses these routes, answers old addresses with the 301, and listens to `catalogue.revalidate`.
-- Phase 2B: set `CATALOGUE_IMPORT_DIR` and `TRUSTED_IP_HEADER` on the server.
+- Phase 2B: set `CATALOGUE_IMPORT_DIR` and `TRUSTED_IP_HEADER` on the server (also for the storefront, same name; our
+  proxy must overwrite it on both), and the real Turnstile keys. The live shop refuses to start without them.
 - Phase 11: only the owner role may import, export and change prices.
 
 ### Phase 2A · Task closer and self-review (22 Dec 2026)
@@ -361,7 +491,8 @@ Full phase-by-phase checklist (done, paused, left, and the information needed fr
 1. Owner: follow `infra/cloudflare/README-2A.md` parts 1–7 (and part 8 for the Pages site).
 2. Owner: run `pnpm tunnel:up` and `pnpm alert:test` once on your computer (they can't run from the build sandbox).
 3. Owner: try the import and the admin pages (`pnpm dev:up`, then admin → Import catalogue).
-4. Phase 4 · Identity and privacy (starts with Q15: OTP by email too?).
+4. Owner: download the pincode file and load it once (`docs/pincode-list.md`).
+5. Phase 5 (cart, pricing, GST, shipping and COD), Task 5.1.
 
 ## Open questions for the owner
 Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.
@@ -370,7 +501,8 @@ None of them blocks Phase 1.
 | Ask at | Question |
 |---|---|
 | Before the coming-soon site goes live | Q6 GSTIN / legal name / entity type · Q7 grievance officer · Q11 support hours (dummy values for now, owner 21 Dec 2026) |
-| Start of Phase 4 | Q15 OTP by email as well as WhatsApp? (decision 24 says WhatsApp only) |
+| Before the policies go live | May the privacy policy say "registered email or phone number" instead of "registered phone number" for the identity code? |
+| Any time (Phase 4 defaults) | Fine that a deletion starts at once, without days to change one's mind? |
 | Start of Phase 5 | Q13 CA confirmation of GST (final before Phase 8) |
 | Any time (Phase 3 defaults) | Are these fine: "New" for 30 days, "Bestselling" over 90 days, popular search from 3 visitors? |
 | When Meta verifies the business (by Phase 10) | Submit the WhatsApp templates in `docs/whatsapp-templates.md` |
@@ -392,7 +524,7 @@ None of them blocks Phase 1.
 | Gmail app password for the shop's email (`infra/email/README.md`) | Now (Phase 2A) | Open |
 | CA confirmation of GSTIN, HSN 7117 at 3% (Q13), and the GST rounding rule in ADR 0003 (line level, to the paisa, halves up) | Before Phase 5 (final before Phase 8) | Deferred by owner |
 | Domain on Cloudflare (decision 4, only a nameserver change; guide part 10) | Last step before launch | Deferred by owner |
-| Submit WhatsApp templates to Meta | When Meta verifies the business (by Phase 10) | Waiting on Meta |
+| Submit WhatsApp templates to Meta | When Meta verifies the business (by Phase 10) | Waiting on Meta; owner works on this in Phase 10 |
 | Partner signature on `docs/decisions.md` (Q14) | Before Phase 15 | Open |
 
 ## Phase map (from the Prompt Book, Part B)

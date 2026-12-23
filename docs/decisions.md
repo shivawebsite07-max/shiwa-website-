@@ -97,6 +97,23 @@ Things that need care while everything runs on your computer:
 - **Phase 3 leftovers (22 Dec 2026):** low-stock alert and stock change history (AD-02) in Phase 11; category banner and
   texts (PL-06) in Phase 13.
 
+### 8 · Owner answers at the start of Phase 4 (22 Dec 2026)
+- **Q15 and decision 24 changed: customers can log in with a code by email or by WhatsApp.** Email first, because it is
+  free; WhatsApp is added later. The owner doesn't want to work on the Meta set-up now.
+- **Until Phase 10, WhatsApp codes go only to the test inbox on the computer** (Mailpit), and WhatsApp login stays
+  switched off for customers. The real WhatsApp sender and Meta's delivery reports (parts of Task 4.1) move to Phase 10.
+  Both must work before the launch gate (Phase 14).
+- **One account, two ways in.** A phone or email is added to an account only after a code proves it. Phone stays
+  required at checkout; with email login it is not proven, so COD orders keep the planned confirmation or call.
+- **Order tracking (TR-01):** the code goes to the order's email for now, and to its phone once WhatsApp is on. An order
+  without an email shows only its status until then.
+- **Limits:** 3 codes in 10 minutes and 10 a day per phone or email; 20 an hour per internet address; 300 email codes and
+  500 WhatsApp codes a day for the whole shop. Customers stay logged in for 30 days. Order details opened with a tracking
+  code stay open for 30 minutes.
+- **Before launch the shop needs a working email account** (the Gmail app password is on hold). Resend's free plan allows
+  100 emails a day (PRD §9), which may be too few for codes plus order emails.
+- The owner approved the Phase 4 plan (Tasks 4.1–4.5) with these changes.
+
 ---
 
 ## Part 1 · The 24 decisions
@@ -126,7 +143,7 @@ Things that need care while everything runs on your computer:
 | 21 | Brand identity | Keep · refresh | **Refresh a simple logo kit before design starts** | ☑ Agreed | Phase 13 design tokens use the brand colours if they exist, otherwise the PRD palette. See conflict C6 about cost. |
 | 22 | Plating promise on the anti-tarnish range | None · 3 months · 6 months | **Decide after testing supplier samples** | ☑ Agreed | If chosen, add a "plating promise" claim type to returns and a line in the policies. Until decided, the site makes no plating promise anywhere. |
 | 23 | Real gold or silver online | Now · later · never | **Later, as the Phase 3 module. First confirm whether any current pieces (e.g. moissanite) are real 925 silver.** Answer: ________ | ☑ Agreed | Real-metal fields exist in the database but stay empty. Any 925 piece must not be listed until the real-metal rules (HUID if hallmarked, honest labelling) are handled. |
-| 24 | OTP channel at launch | WhatsApp · SMS · both | **WhatsApp only. Add SMS if more than about 5% of logins fail.** | ☑ Agreed | No DLT registration needed now. The login screen explains that the code arrives on WhatsApp. Guest checkout stays available (see conflict C3). |
+| 24 | OTP channel at launch | WhatsApp · SMS · both | **WhatsApp only. Add SMS if more than about 5% of logins fail.** | **☑ Changed to: email and WhatsApp; email first, WhatsApp from Phase 10** (Part 0, item 8) | No DLT registration needed now. The login screen explains that the code arrives on WhatsApp. Guest checkout stays available (see conflict C3). |
 
 ---
 
@@ -197,9 +214,13 @@ All defaults below, including the "Suggested" ones, were agreed on 21 Dec 2026. 
 | High-value order review (hold) above | ₹10,000 | Suggested (AD-17) |
 | First-time COD review above | ₹3,000 | Suggested (AD-17) |
 | Velocity hold: orders from same phone/address/IP in 24 h | 3 | Suggested (§12) |
-| OTP: requests per number | 3 per 10 minutes | AC-01 |
+| OTP: requests per phone number or email | 3 per 10 minutes, 10 a day | AC-01 / Part 0, item 8 |
+| OTP: requests per internet address | 20 per hour | Part 0, item 8 |
 | OTP: validity / attempts | 5 minutes / 5 attempts | §12 |
-| OTP: daily send cap (all numbers) | 500 a day (≈ ₹70) | Suggested (§12) |
+| OTP: daily send cap, WhatsApp (all numbers) | 500 a day (≈ ₹70) | Suggested (§12) |
+| OTP: daily send cap, email (all addresses) | 300 a day | Part 0, item 8 |
+| Customer stays logged in | 30 days | Part 0, item 8 |
+| Order details open after a tracking code | 30 minutes | Part 0, item 8 |
 | Gift wrap + message card price | ₹____ | CT-08 (to decide) |
 | Apology coupon for a late payment on a sold piece | ₹100 | Suggested (§10) |
 | Soft-launch thank-you coupon | ₹____ / ___% | §23 (to decide) |
@@ -229,7 +250,7 @@ The draft answers were agreed on 21 Dec 2026. The blanks (Q6, Q7, Q10) still nee
 | Q12 | Date for the independent security review (conflict C2) | ________ | Book during Phase 12; review in Phase 14 |
 | Q13 | CA confirms GSTIN, HSN 7117 at 3%, and the tax on shipping / COD fee / gift wrap (Q4) | ________ | Phase 5 (tax code), final before Phase 8 |
 | Q14 | Partner signature on this file | ________ | Before launch (Phase 15) |
-| Q15 | OTP by email as well as WhatsApp? (owner mentioned Gmail for "email and otp"; decision 24 says WhatsApp only) | ________ | Start of Phase 4 |
+| Q15 | OTP by email as well as WhatsApp? | Both: email first, WhatsApp from Phase 10 (owner, 22 Dec 2026; Part 0, item 8) | Answered |
 
 **Owner instruction (21 Dec 2026):** ask these only when the phase in "Needed by" actually needs them, not before.
 

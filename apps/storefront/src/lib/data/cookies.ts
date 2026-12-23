@@ -58,7 +58,8 @@ export const getCacheOptions = async (
 export const setAuthToken = async (token: string) => {
   const cookies = await nextCookies()
   cookies.set("_medusa_jwt", token, {
-    maxAge: 60 * 60 * 24 * 7,
+    // As long as the login itself (SESSION_DAYS in the backend's src/auth/session.ts)
+    maxAge: 60 * 60 * 24 * 30,
     httpOnly: true,
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
@@ -68,49 +69,6 @@ export const setAuthToken = async (token: string) => {
 export const removeAuthToken = async () => {
   const cookies = await nextCookies()
   cookies.set("_medusa_jwt", "", {
-    maxAge: -1,
-  })
-}
-
-export type PendingCustomer = {
-  email: string
-  first_name?: string
-  last_name?: string
-  phone?: string
-}
-
-// During the email verification flow the customer record isn't created until
-// the customer verifies their email and logs in. We temporarily persist the
-// extra signup fields in a cookie so they survive the customer leaving to open
-// their inbox, and read them back when creating the customer at login.
-export const setPendingCustomer = async (customer: PendingCustomer) => {
-  const cookies = await nextCookies()
-  cookies.set("_medusa_pending_customer", JSON.stringify(customer), {
-    maxAge: 60 * 60 * 24,
-    httpOnly: true,
-    sameSite: "strict",
-    secure: process.env.NODE_ENV === "production",
-  })
-}
-
-export const getPendingCustomer = async (): Promise<PendingCustomer | null> => {
-  const cookies = await nextCookies()
-  const value = cookies.get("_medusa_pending_customer")?.value
-
-  if (!value) {
-    return null
-  }
-
-  try {
-    return JSON.parse(value) as PendingCustomer
-  } catch {
-    return null
-  }
-}
-
-export const removePendingCustomer = async () => {
-  const cookies = await nextCookies()
-  cookies.set("_medusa_pending_customer", "", {
     maxAge: -1,
   })
 }
@@ -137,4 +95,49 @@ export const removeCartId = async () => {
   cookies.set("_medusa_cart_id", "", {
     maxAge: -1,
   })
+}
+
+// Lets a guest open the order they just made. The backend's signature in it ends after 30 minutes
+// (ORDER_ACCESS_MINUTES in the backend's src/auth/order-access.ts).
+export const setOrderPass = async (token: string) => {
+  const cookies = await nextCookies()
+  cookies.set("_shiva_order_pass", token, {
+    maxAge: 60 * 30,
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+  })
+}
+
+export const removeOrderPass = async () => {
+  const cookies = await nextCookies()
+  cookies.set("_shiva_order_pass", "", { maxAge: -1 })
+}
+
+export const getOrderPass = async (): Promise<
+  { "x-order-token": string } | Record<string, never>
+> => {
+  const cookies = await nextCookies()
+  const token = cookies.get("_shiva_order_pass")?.value
+  return token ? { "x-order-token": token } : {}
+}
+
+// The pincode the visitor last used, until the browser is closed (PD-09)
+export const setPincode = async (pincode: string) => {
+  const cookies = await nextCookies()
+  cookies.set("_shiva_pincode", pincode, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+  })
+}
+
+export const removePincode = async () => {
+  const cookies = await nextCookies()
+  cookies.set("_shiva_pincode", "", { maxAge: -1 })
+}
+
+export const getPincode = async (): Promise<string | null> => {
+  const cookies = await nextCookies()
+  return cookies.get("_shiva_pincode")?.value ?? null
 }

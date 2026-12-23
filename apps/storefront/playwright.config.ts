@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs"
+import path from "node:path"
 import { defineConfig, devices } from "@playwright/test"
 
 /**
@@ -5,6 +7,10 @@ import { defineConfig, devices } from "@playwright/test"
  * Two projects: a mid-range Android phone (most of our shoppers) and a desktop browser.
  * Traces are off (they slow every run); turn on for one failing test with `--trace on`.
  */
+// The shop's own settings: which backend, and its public key. What is set already wins.
+const settings = path.join(__dirname, ".env.local")
+if (existsSync(settings)) process.loadEnvFile(settings)
+
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
 
 export default defineConfig({

@@ -71,6 +71,7 @@ followed by the task prompt.
 | `pnpm db:migrate` | Runs database migrations (also done on every start) |
 | `pnpm db:seed` | Adds the base data and the local admin login again (changes nothing if it is already there) |
 | `pnpm storage:test` | Checks that photos can be saved, opened and deleted (on this computer, or in Cloudflare R2: `infra/cloudflare/README-2A.md` part 2) |
+| `pnpm pincodes:import pincode.csv` | Loads all of India's pincodes; where to get the file: `docs/pincode-list.md` |
 | `pnpm logs` | Shows live logs (`pnpm logs medusa` for one part). Stop with Ctrl+C |
 | `pnpm check` | Type check and lint for all code |
 | `pnpm build` | Builds both apps (the shop's build needs the backend running) |

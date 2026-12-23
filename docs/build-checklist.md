@@ -118,20 +118,20 @@ Gate
 
 ## Phase 4 · Customer identity and privacy
 
-- [ ] 4.1 WhatsApp sender (minimal) with a development double
-- [ ] 4.2 OTP login as a Medusa auth provider
-- [ ] 4.3 Ownership guard and the route sweep test
-- [ ] 4.4 Addresses and pincode lookup
-- [ ] 4.5 Consent records, preferences and account deletion
+- [x] 4.1 Message sender: email, and WhatsApp to the test inbox (real WhatsApp moved to Phase 10)
+- [x] 4.2 Login with a code by email or phone, as a Medusa auth provider
+- [x] 4.3 Ownership guard and the route sweep test
+- [x] 4.4 Addresses and pincode lookup
+- [x] 4.5 Consent records, preferences and account deletion
 
 Gate
-- [ ] OTP: hashed codes, 5-minute validity, 5 attempts, Indian numbers only
-- [ ] Limits per number, IP and day; Turnstile checked on the server; daily OTP spend cap (T21, T37)
-- [ ] Phone login; guest carts; guest becomes customer after OTP; addresses with pincode lookup
-- [ ] Ownership guard on every customer-data route, with a sweep test (T34)
-- [ ] Consent records with history; preferences API
-- [ ] "Delete my data" keeps invoices as tax law requires (T25)
-- [ ] Independent reviewer run on auth and ownership
+- [x] OTP: hashed codes, 5-minute validity, 5 attempts, Indian numbers only
+- [x] Limits per number, IP and day; Turnstile checked on the server; daily OTP spend cap (T21, T37)
+- [x] Phone login (real WhatsApp in Phase 10); guest carts; guest becomes customer after OTP; addresses with pincode lookup
+- [x] Ownership guard on every customer-data route, with a sweep test (T34)
+- [x] Consent records with history; preferences API
+- [x] "Delete my data" (T25); keeping invoices is tested again in Phase 8, when they exist
+- [x] Independent reviewer run on auth and ownership (findings fixed: `docs/reviews/phase-4-gate.md`)
 
 ## Phase 5 · Cart, pricing, GST, promotions, shipping and COD
 
@@ -230,6 +230,7 @@ Gate
 
 ## Phase 10 · Notifications: WhatsApp, email and owner alerts
 
+- [ ] 10.0 From Task 4.1: real WhatsApp sender, `POST /hooks/whatsapp` with Meta's signature check, WhatsApp login switched on
 - [ ] 10.1 Notification dispatcher and providers
 - [ ] 10.2 Inbound WhatsApp actions: COD confirm and NDR choices
 
@@ -375,7 +376,6 @@ Gate
 | Domain name you want (.in and .com) | Everything web and email | When you decide to connect it |
 | Any real 925 silver pieces? (Q9) | Product data model | Start of Phase 3 |
 | Real first 20 products: data sheet and photos | Catalogue import | Phase 3 (dummy OK); real before Phase 13 |
-| OTP by email as well as WhatsApp? (Q15) | Login | Start of Phase 4 |
 | CA: GST 3%, HSN 7117, shipping/COD/gift-wrap tax, invoice number format (Q13) | Tax and invoices | Before Phase 5 (final before Phase 8) |
 | Backup person and their role (Q10) | Admin roles | Start of Phase 11 |
 | Independent reviewer (0-h) and security review date (Q12) | Reviews and Phase 12/14 | Phase 4 first review; Phase 12 date |

@@ -1,7 +1,7 @@
 import { sdk } from "@lib/config"
 import { submitAdyenPayment } from "@lib/data/adyen"
 import { placeOrder } from "@lib/data/cart"
-import { getAuthHeaders, setCartId } from "@lib/data/cookies"
+import { getAuthHeaders, getCartId } from "@lib/data/cookies"
 import { HttpTypes } from "@medusajs/types"
 import { unstable_rethrow } from "next/navigation"
 import { NextRequest, NextResponse } from "next/server"
@@ -20,13 +20,17 @@ export async function GET(req: NextRequest) {
   const prefix = countryCode ? `/${countryCode}` : ""
   const rejected = () => NextResponse.redirect(`${origin}${prefix}/cart?error=payment_failed`)
 
+  // Only the cart this visitor has already. A link with somebody else's cart would let its sender read what is typed
+  // at checkout.
+  if (!cartId || cartId !== (await getCartId())) {
+    return rejected()
+  }
+
   // Adyen returns the shopper here after a redirect, for example to their bank's
   // authentication page, with the result to submit to the payment session.
   const redirectResult = searchParams.get("redirectResult")
 
-  if (cartId && redirectResult) {
-    await setCartId(cartId)
-
+  if (redirectResult) {
     try {
       // Redirects to the order confirmation once the payment is authorized.
       await submitAdyenPayment({ details: { redirectResult } }, cartId)
@@ -37,7 +41,7 @@ export async function GET(req: NextRequest) {
     return rejected()
   }
 
-  if (!cartId || !paymentIntent || !paymentIntentClientSecret) {
+  if (!paymentIntent || !paymentIntentClientSecret) {
     return rejected()
   }
 
@@ -58,8 +62,6 @@ export async function GET(req: NextRequest) {
   if (!paymentSession || paymentSession.data?.client_secret !== paymentIntentClientSecret) {
     return rejected()
   }
-
-  await setCartId(cartId)
 
   // The customer backed out or the bank declined. Stripe puts the PaymentIntent
   // back into `requires_payment_method`, so the Payment Element can mount

@@ -106,7 +106,18 @@
 - Catalogue (Phase 3, need `pnpm dev:up`): `pnpm catalogue:import <sheet.csv> <photos.zip | folder | incoming>` checks
   only; add the words `confirm` (import) and `publish` (show in the shop). `pnpm catalogue:export <file.csv>`. Admin
   pages: Import catalogue, Search words, Redirects, and "Jewellery details" on each product. ADRs 0007–0011.
+- Pincode list: `pnpm pincodes:import <pincode.csv>` (docs/pincode-list.md; a new database has a sample of 10). Address rules: edit
+  packages/shared/src/address.ts (or phone.ts), then copy it to apps/backend/src/lib/ (a test checks). ADR 0016.
 - Catalogue rules: edit packages/shared/src/catalogue.ts, then copy it to apps/backend/src/lib/ (a test checks)
+- Messages to customers: always `queueMessage()` (`apps/backend/src/messaging/queue.ts`, ADR 0013), never a channel directly.
+  Locally email and WhatsApp land in the test inbox, http://localhost:8025. Real WhatsApp comes in Phase 10.
+- Customer login (ADR 0014): `src/auth`. Customers never use Medusa's `/auth` routes. Shop settings: `getSetting()` in
+  `src/settings`; admin page Login codes. In tests: `integration-tests/helpers/login.ts`.
+- New `/store` route (ADR 0015): add it to `src/api/_guards/access.ts`, or it answers 404 and `ownership.spec.ts` fails.
+  New kind of personal data: add its check to `ownership.ts` in the same folder.
+- Personal data (ADR 0017): `src/privacy`. A new table with personal data must be handled in `erase.ts` (T25 searches every table) and
+  `export.ts`; data that expires gets a rule in `retention.ts`. When the privacy notice changes, add its date to `notice.ts`.
+  Marketing messages: only after `preferencesOf()` says "allowed". Messages about an order: pass `orderId` to `queueMessage()`.
 - One integration spec alone: `cd apps/backend && pnpm test:integration:http <name>`
 - Coming-soon site: `pnpm --filter @shiva/coming-soon build` (preview), `... preview` (http://localhost:8788),
   `... build:live` (refuses [DUMMY] values in content/site.json). Owner set-up guide: infra/cloudflare/README-2A.md

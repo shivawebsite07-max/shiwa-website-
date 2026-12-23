@@ -31,6 +31,7 @@ export type SmtpConfig = {
 
 /** Servers that are on this computer or in our own Docker network, where no password or TLS is needed. */
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "mailpit"])
+export const isLocalMailHost = (host: string): boolean => LOCAL_HOSTS.has(host)
 
 const fromSchema = z
   .string()
@@ -50,7 +51,7 @@ export function smtpConfig(env: Env): SmtpConfig {
   const secure = booleanEnv(env, "SMTP_SECURE", port === 465)
   const user = env.SMTP_USER?.trim() ?? ""
   const pass = env.SMTP_PASSWORD ?? ""
-  const local = LOCAL_HOSTS.has(host)
+  const local = isLocalMailHost(host)
 
   if (user && !pass.trim()) throw new EnvError("SMTP_USER is set but SMTP_PASSWORD is empty.")
   if (!user && pass.trim()) throw new EnvError("SMTP_PASSWORD is set but SMTP_USER is empty.")

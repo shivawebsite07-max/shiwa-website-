@@ -10,6 +10,10 @@ type MedusaError = {
 }
 
 export default function medusaError(error: unknown): never {
+  // The SDK's own error (FetchError): the backend's sentence, ready to show
+  if (error instanceof Error && typeof (error as { status?: unknown }).status === "number") {
+    throw new Error(error.message)
+  }
   const err = error as MedusaError
   if (err.response) {
     const u = new URL(err.config?.url ?? "", err.config?.baseURL ?? "")

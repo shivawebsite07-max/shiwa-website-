@@ -1,5 +1,6 @@
 import {
   allowFields,
+  authenticate,
   configureStoreSearch,
   defineMiddlewares,
   errorHandler,
@@ -7,20 +8,32 @@ import {
   type MedusaErrorHandlerFunction,
 } from "@medusajs/framework/http"
 import * as Sentry from "@sentry/node"
+import { guardCustomerSession, staffLoginOnly } from "../auth/session"
 import { reportRequestError } from "../lib/sentry"
+import { guardOwnership } from "./_guards/ownership"
 import {
+  checkCartAddresses,
   checkPriceListPrices,
   checkReopenedPriceList,
+  checkSavedAddress,
   limitPerMinute,
   noteWhoChangedPrices,
+  refuseUnprovenContact,
   receiveImportFiles,
 } from "./_middlewares"
 
 const medusaErrorHandler = errorHandler()
+/** Shared by the three tracking routes */
+const limitTracking = limitPerMinute(10)
 
 // Reports server errors (5xx) to Sentry, then answers exactly as Medusa would. When Sentry is off,
 // captureException does nothing (Task 2A.5).
 const reportingErrorHandler: MedusaErrorHandlerFunction = (error, req, res, next) => {
+  // A web address with broken %-coding is the visitor's mistake, not a server error
+  if (error instanceof URIError) {
+    res.status(400).json({ type: "invalid_data", message: "This address is not valid." })
+    return
+  }
   reportRequestError(
     error,
     getHttpResponseFromError(error).statusCode,
@@ -35,6 +48,34 @@ const reportingErrorHandler: MedusaErrorHandlerFunction = (error, req, res, next
 export default defineMiddlewares({
   errorHandler: reportingErrorHandler,
   routes: [
+    // Logins and ownership (Tasks 4.2 and 4.3, ADRs 0014 and 0015). The first two run before everything else on these paths.
+    { matcher: "/store/{*splat}", middlewares: [guardCustomerSession, guardOwnership] },
+    { matcher: "/auth/{*splat}", middlewares: [staffLoginOnly] },
+    // Against floods only; the real limits on codes are in src/auth/codes.ts
+    { method: ["POST"], matcher: "/store/auth/otp/{*splat}", middlewares: [limitPerMinute(60)] },
+    // Nobody can try many phone numbers for one order (TR-01)
+    { method: ["POST"], matcher: "/store/orders/track", middlewares: [limitTracking] },
+    { method: ["POST"], matcher: "/store/orders/track/{*splat}", middlewares: [limitTracking] },
+    {
+      method: ["POST"],
+      matcher: "/store/auth/logout",
+      middlewares: [authenticate("customer", ["bearer"])],
+    },
+    { method: ["POST"], matcher: "/store/customers/me", middlewares: [refuseUnprovenContact] },
+    // Every address a customer can save or send is checked, and gets its state from the pincode (Task 4.4, ADR 0016)
+    ...["/store/customers/me/addresses", "/store/customers/me/addresses/:address_id"].map(
+      (matcher) => ({ method: ["POST" as const], matcher, middlewares: [checkSavedAddress] }),
+    ),
+    ...["/store/carts", "/store/carts/:id"].map((matcher) => ({
+      method: ["POST" as const],
+      matcher,
+      middlewares: [checkCartAddresses],
+    })),
+    // Privacy (Task 4.5). Many phones in India share one address, so the banner's limit is generous.
+    { method: ["POST"], matcher: "/store/consent", middlewares: [limitPerMinute(120)] },
+    { method: ["POST"], matcher: "/store/consent/email", middlewares: [limitPerMinute(30)] },
+    { method: ["GET"], matcher: "/store/customers/me/export", middlewares: [limitPerMinute(10)] },
+    { method: ["GET"], matcher: "/store/pincode/:pin", middlewares: [limitPerMinute(120)] },
     {
       method: ["POST"],
       matcher: "/store/search",

@@ -36,7 +36,7 @@ const parseItems = (raw: string) => {
 const textResponse = (body: string, status: number) =>
   new NextResponse(body, { status, headers: NO_STORE })
 
-/** UCP cart permalink: /buy/{variant_id}:{quantity},... builds a cart and opens checkout. */
+/** /buy/{variant_id}:{quantity},... makes a new cart with these pieces and opens checkout. */
 export async function GET(request: Request, { params }: { params: Promise<{ items: string }> }) {
   const items = parseItems((await params).items)
   if (!items) {
