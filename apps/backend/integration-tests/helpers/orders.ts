@@ -88,7 +88,12 @@ export async function fullCart(container: MedusaContainer, shop: Checkout, buyer
   )
   const collectionId = link?.id as string
   const { result: session } = await createPaymentSessionsWorkflow(container).run({
-    input: { payment_collection_id: collectionId, provider_id: "pp_system_default" },
+    // With the customer, as the real route does: Medusa then copies their details into its payment tables
+    input: {
+      payment_collection_id: collectionId,
+      provider_id: "pp_system_default",
+      ...(buyer.customer_id ? { customer_id: buyer.customer_id } : {}),
+    },
   })
   const [row] = await sqlFrom(container)<{ address: string; item: string }>(
     `select c.shipping_address_id as address, i.id as item from cart c

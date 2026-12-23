@@ -1,5 +1,7 @@
 {
-  "namespaces": ["public"],
+  "namespaces": [
+    "public"
+  ],
   "name": "public",
   "tables": [
     {
@@ -102,7 +104,10 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": ["given", "withdrawn"],
+          "enumItems": [
+            "given",
+            "withdrawn"
+          ],
           "mappedType": "enum"
         },
         "source": {
@@ -118,7 +123,14 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": ["checkout", "account", "banner", "signup_form", "deletion"],
+          "enumItems": [
+            "checkout",
+            "account",
+            "banner",
+            "signup_form",
+            "email_link",
+            "deletion"
+          ],
           "mappedType": "enum"
         },
         "notice_version": {
@@ -232,7 +244,9 @@
         },
         {
           "keyName": "consent_record_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -293,6 +307,22 @@
           "enumItems": [],
           "mappedType": "json"
         },
+        "waiting_order_ids": {
+          "name": "waiting_order_ids",
+          "type": "jsonb",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "'[]'",
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "json"
+        },
         "status": {
           "name": "status",
           "type": "text",
@@ -306,7 +336,13 @@
           "scale": null,
           "default": "'queued'",
           "comment": null,
-          "enumItems": ["queued", "erasing", "done", "blocked", "failed"],
+          "enumItems": [
+            "queued",
+            "erasing",
+            "done",
+            "blocked",
+            "failed"
+          ],
           "mappedType": "enum"
         },
         "attempts": {
@@ -420,7 +456,9 @@
         },
         {
           "keyName": "erasure_request_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -501,7 +539,10 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": ["customer", "system"],
+          "enumItems": [
+            "customer",
+            "system"
+          ],
           "mappedType": "enum"
         },
         "customer_id": {
@@ -599,7 +640,9 @@
         },
         {
           "keyName": "privacy_event_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,

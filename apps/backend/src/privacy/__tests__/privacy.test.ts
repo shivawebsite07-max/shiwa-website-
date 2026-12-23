@@ -5,7 +5,7 @@ import { TEMPLATES } from "../../messaging/templates"
 import type { ConsentRow } from "../../modules/privacy/service"
 import { preferencesFrom } from "../consent"
 import { CURRENT_NOTICE, NOTICE_VERSIONS } from "../notice"
-import { receiverFor } from "../person"
+import { blocking, receiverFor } from "../person"
 import { RETENTION_RULES } from "../retention"
 
 const at = new Date("2026-12-22T10:00:00Z")
@@ -70,10 +70,41 @@ describe("messages about a deletion", () => {
 it("lists every kind of data that PRD §19 gives a time", () => {
   expect(RETENTION_RULES.map(({ name }) => name)).toEqual([
     "message_log",
+    "guest_orders_after_deletion",
     "application_logs",
     "return_media",
     "cod_bank_details",
   ])
+})
+
+describe("other new messages", () => {
+  it("accept only a plain web address as the link to agree to offers", () => {
+    const { params, email, whatsapp } = TEMPLATES.confirm_marketing
+    const link = "https://shop.example.com/offers#abc_-123"
+    expect(params.safeParse({ link }).success).toBe(true)
+    for (const bad of ['https://a.example/"><b>', "javascript:alert(1)", "https://a.example/ x"]) {
+      expect(params.safeParse({ link: bad }).success).toBe(false)
+    }
+    expect(email({ link }).html).toContain(`href="${link}"`)
+    expect(() => whatsapp({ link })).toThrow("not_set_up")
+  })
+  it("say which login detail changed", () => {
+    const { email, whatsapp } = TEMPLATES.contact_changed
+    expect(email({ what: "mobile number" }).text).toContain("The mobile number for logging in")
+    expect(whatsapp({ what: "email address" }).components.body).toEqual(["email address"])
+  })
+})
+
+describe("orders that stop a deletion", () => {
+  it("are open and certainly the customer's", () => {
+    const order = { id: "o", open: true, proven: true }
+    const orders = [
+      { ...order, number: "1" },
+      { ...order, number: "2", open: false },
+      { ...order, number: "3", proven: false },
+    ]
+    expect(blocking(orders)).toEqual(["1"])
+  })
 })
 
 it("makes ids without digits, so they fit in a message key", () => {

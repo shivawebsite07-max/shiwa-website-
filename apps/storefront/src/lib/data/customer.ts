@@ -13,6 +13,8 @@ import {
   getCartId,
   removeAuthToken,
   removeCartId,
+  removeOrderPass,
+  removePincode,
 } from "./cookies"
 
 export const retrieveCustomer = async (): Promise<HttpTypes.StoreCustomer | null> => {
@@ -36,7 +38,8 @@ export const retrieveCustomer = async (): Promise<HttpTypes.StoreCustomer | null
       },
       headers,
       next,
-      cache: "force-cache",
+      // One person's data: never in the cache that all visitors share, and gone once the login has ended
+      cache: "no-store",
     })
     .then(({ customer }) => customer)
     .catch(() => null)
@@ -70,6 +73,9 @@ export async function signout(countryCode: string) {
   revalidateTag(customerCacheTag, { expire: 0 })
 
   await removeCartId()
+  // The next person at this computer sees neither the last order nor the pincode
+  await removeOrderPass()
+  await removePincode()
 
   const cartCacheTag = await getCacheTag("carts")
   revalidateTag(cartCacheTag, { expire: 0 })

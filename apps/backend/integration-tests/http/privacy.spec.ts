@@ -9,7 +9,7 @@ import {
 } from "@medusajs/medusa/core-flows"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 
-import { accountOf } from "../../src/auth/account"
+import { accountOf, addContact } from "../../src/auth/account"
 import { openSession } from "../../src/auth/session"
 import dailyRetention from "../../src/jobs/daily-retention"
 import { requireEnv } from "../../src/lib/env"
@@ -19,6 +19,7 @@ import { queueMessage } from "../../src/messaging/queue"
 import { privacyOf } from "../../src/privacy/consent"
 import { eraseCustomer } from "../../src/privacy/erase"
 import { CURRENT_NOTICE } from "../../src/privacy/notice"
+import { LINK_DAYS, marketingToken } from "../../src/privacy/marketing-link"
 import { runRetention } from "../../src/privacy/retention"
 import { saveSetting, SETTINGS } from "../../src/settings"
 import { runConcurrently } from "../../tests/helpers/concurrency"
@@ -255,7 +256,7 @@ medusaIntegrationTestRunner({
     })
 
     describe("marketing box at checkout (CO-09)", () => {
-      it("is recorded for guests and customers, only when ticked", async () => {
+      it("is recorded for a logged-in customer; a guest has to confirm", async () => {
         const me = await logIn()
         const buyer = { email: newEmail(), address: address() }
         const guest = await fullCart(getContainer(), shop(), buyer)
@@ -267,17 +268,20 @@ medusaIntegrationTestRunner({
         const tick = (cartId: string, body: object, headers: Headers = {}) =>
           send(`POST /store/carts/${cartId}/consent`, headers, body)
         const both = { marketing_email: true, marketing_whatsapp: true, ...agree }
-        expect((await tick(guest.cartId, both)).status).toBe(200)
-        expect(
-          (await tick(mine.cartId, { marketing_email: true, ...agree }, me.headers)).status,
-        ).toBe(200)
+        const asGuest = await tick(guest.cartId, both)
+        expect([asGuest.status, asGuest.data]).toEqual([
+          200,
+          { saved: [], to_confirm: ["marketing_email"], needs_login: ["marketing_whatsapp"] },
+        ])
+        const asMe = await tick(mine.cartId, { marketing_email: true, ...agree }, me.headers)
+        expect([asMe.status, asMe.data.saved]).toEqual([200, ["marketing_email"]])
         expect(await history(me.id)).toMatchObject([{ action: "given", source: "checkout" }])
         const [row] = await sql<{ count: number }>(
           `select count(*)::int as count from consent_record r join customer c on c.id = r.customer_id
            where c.email = ? and not c.has_account`,
           [buyer.email],
         )
-        expect(row?.count).toBe(2)
+        expect(row?.count).toBe(0)
 
         expect((await tick(mine.cartId, both)).status).toBe(404)
         expect((await tick(guest.cartId, { marketing_email: false })).status).toBe(400)
@@ -285,6 +289,91 @@ medusaIntegrationTestRunner({
         const { data } = await send("POST /store/carts", {}, { region_id: shop().regionId })
         const early = await tick(data.cart.id, both)
         expect([early.status, early.data.message]).toEqual([400, "Enter your email address first."])
+      })
+    })
+
+    describe("offers by email without an account (CO-09)", () => {
+      const answer = (token: string, marketing_email: boolean) =>
+        send("POST /store/consent/email", {}, { token, marketing_email })
+      const allowed = async (email: string) =>
+        (
+          await sql<{ action: string }>(
+            `select r.action from consent_record r join customer c on c.id = r.customer_id
+             where c.email = ? order by r.position`,
+            [email],
+          )
+        ).map(({ action }) => action)
+      async function tickAsGuest(email: string) {
+        const cart = await fullCart(getContainer(), shop(), { email, address: address() })
+        const body = { marketing_email: true, ...agree }
+        expect((await send(`POST /store/carts/${cart.cartId}/consent`, {}, body)).status).toBe(200)
+      }
+      /** The part after the # of the link in the newest email */
+      const tokenFor = (email: string) =>
+        eventually(async () => {
+          const query = encodeURIComponent(`to:"${email}" subject:"Please confirm"`)
+          const { messages } = (await (await fetch(`${MAILPIT}/search?query=${query}`)).json()) as {
+            messages: { ID: string }[]
+          }
+          const mail = await fetch(`${MAILPIT}/message/${messages[0]?.ID}`)
+          const { Text } = (await mail.json()) as { Text: string }
+          const [, token = ""] = /\/offers#([\w-]+)/.exec(Text) ?? []
+          expect(token).not.toBe("")
+          return token
+        })
+
+      it("counts only after a yes through the emailed link, and the same link stops it", async () => {
+        const email = newEmail()
+        await tickAsGuest(email)
+        const token = await tokenFor(email)
+        expect(await allowed(email)).toEqual([])
+        expect(Buffer.from(token, "base64url").toString("latin1")).not.toContain(email)
+        for (const yes of [true, true, false, false]) {
+          const { status, data } = await answer(token, yes)
+          expect([status, data]).toEqual([200, { marketing_email: yes }])
+        }
+        expect(await allowed(email)).toEqual(["given", "withdrawn"])
+        expect((await answer(`${token}A`, true)).status).toBe(400)
+        expect((await answer("x".repeat(60), false)).status).toBe(400)
+      })
+
+      it("can't be agreed to with an old link, but still be stopped", async () => {
+        const email = newEmail()
+        await tickAsGuest(email)
+        const link = { email, notice_version: CURRENT_NOTICE as never }
+        const day = 86_400_000
+        const old = marketingToken({ ...link, made_at: Date.now() - (LINK_DAYS + 1) * day })
+        expect((await answer(old, true)).status).toBe(400)
+        expect((await answer(marketingToken({ ...link, made_at: Date.now() }), true)).status).toBe(
+          200,
+        )
+        expect((await answer(old, false)).status).toBe(200)
+        expect(await allowed(email)).toEqual(["given", "withdrawn"])
+      })
+
+      it("shows in the account of the same email, and is switched off there too", async () => {
+        const email = newEmail()
+        await tickAsGuest(email)
+        await answer(await tokenFor(email), true)
+        const account = await accountOf(getContainer(), { channel: "email", to: email })
+        const headers = {
+          authorization: `Bearer ${await openSession(getContainer(), account)}`,
+        }
+        const now = async () => (await send(`GET ${PREFERENCES}`, headers)).data.preferences
+        expect((await now()).marketing_email.allowed).toBe(true)
+        await send(`PUT ${PREFERENCES}`, headers, { marketing_email: false })
+        expect((await now()).marketing_email.allowed).toBe(false)
+        expect((await allowed(email)).sort()).toEqual(["given", "withdrawn", "withdrawn"])
+      })
+
+      it("sends one address at most one of these emails in 10 minutes, whoever ticks the box", async () => {
+        const email = newEmail()
+        for (let i = 0; i < 3; i++) await tickAsGuest(email)
+        expect(
+          await sql("select 1 from message_log where template = 'confirm_marketing'"),
+        ).toHaveLength(1)
+        const login = { email, turnstile_token: "person" }
+        expect((await send("POST /store/auth/otp/request", {}, login)).status).toBe(200)
       })
     })
 
@@ -329,6 +418,7 @@ medusaIntegrationTestRunner({
         to: `+91${phone}`,
         template: "order_code",
         params: { code: "123456", minutes: 5 },
+        orderId: bought.orderId,
         idempotencyKey: letterId("test"),
       })
       for (const marketing_email of [true, false, true]) {
@@ -362,6 +452,9 @@ medusaIntegrationTestRunner({
         const before = await tablesWith(words)
         // Proves that the search finds things
         for (const table of ["customer", "customer_address", "cart", "cart_address", "order"]) {
+          expect(before).toContain(table)
+        }
+        for (const table of ["payment_session", "account_holder"]) {
           expect(before).toContain(table)
         }
         for (const table of ["order_address", "order_change_action", "provider_identity"]) {
@@ -469,11 +562,71 @@ medusaIntegrationTestRunner({
           orderId,
         ])
 
-        // An order as a guest with the same email counts too; a cancelled one doesn't
-        const guest = await buy(getContainer(), shop(), { email: me.email, address: address() })
+        // A guest order with the same email could be anybody's. With the phone number the customer proved, it is theirs.
+        const phone = newPhone()
+        const guest = await buy(getContainer(), shop(), {
+          email: me.email,
+          address: address(phone),
+        })
+        expect((await state()).possible).toBe(true)
+        await addContact(getContainer(), me.id, me.identity, {
+          channel: "whatsapp",
+          to: `+91${phone}`,
+        })
         expect((await state()).open_orders).toEqual([guest.number])
         await sql(`update "order" set status = 'canceled' where id = ?`, [guest.orderId])
         expect((await state()).possible).toBe(true)
+      })
+
+      it("leaves the address on an open guest order with the same email until it has arrived", async () => {
+        const me = await logIn()
+        const phone = newPhone().replace("000000", String(randomInt(1e5, 1e6)))
+        const guest = await buy(getContainer(), shop(), {
+          email: me.email,
+          address: address(phone),
+        })
+        const id = await quietRequest(me)
+        await eraseCustomer(getContainer(), id)
+        expect((await requestOf(me.id))?.status).toBe("done")
+        // The email goes at once
+        expect(await tablesWith([me.email])).toEqual(["workflow_execution"])
+        const parcel = async () =>
+          (
+            await sql<{ phone: string | null; email: string | null }>(
+              `select a.phone, o.email from "order" o join order_address a on a.id = o.shipping_address_id
+               where o.id = ?`,
+              [guest.orderId],
+            )
+          )[0]
+        expect(await parcel()).toEqual({ phone, email: null })
+        await dailyRetention(getContainer())
+        expect(await parcel()).toEqual({ phone, email: null })
+
+        await deliver(guest.orderId)
+        await dailyRetention(getContainer())
+        expect(await parcel()).toEqual({ phone: null, email: null })
+        expect(await tablesWith([phone])).toEqual(["workflow_execution"])
+        const left = await sql(
+          "select 1 from erasure_request where waiting_order_ids <> '[]'::jsonb",
+        )
+        expect(left).toEqual([])
+      })
+
+      it("doesn't touch what belongs to whoever uses an earlier email today", async () => {
+        const me = await logIn()
+        const next = newEmail()
+        await addContact(getContainer(), me.id, me.identity, { channel: "email", to: next })
+        // Somebody else gets the earlier address and shops with it
+        await accountOf(getContainer(), { channel: "email", to: me.email })
+        const theirs = await buy(getContainer(), shop(), { email: me.email, address: address() })
+        await deliver(theirs.orderId)
+        await eraseCustomer(getContainer(), await quietRequest({ id: me.id, email: next }))
+        expect((await requestOf(me.id))?.status).toBe("done")
+        const [order] = await sql<{ email: string }>(`select email from "order" where id = ?`, [
+          theirs.orderId,
+        ])
+        expect(order?.email).toBe(me.email)
+        expect(await sql("select 1 from former_contact")).toEqual([])
       })
 
       it("stops before deleting anything when an order came in after the request", async () => {
@@ -633,9 +786,13 @@ medusaIntegrationTestRunner({
         const { data } = answer
         expect(data.account).toMatchObject({ first_name: me.secret, email: me.email })
         expect(data.addresses).toMatchObject([{ first_name: me.secret, phone: expect.any(String) }])
-        expect(data.orders.map((order: { number: string }) => order.number).sort()).toEqual(
-          [me.bought.number, me.asGuest.number].sort(),
-        )
+        expect(data.orders.map((order: { number: string }) => order.number)).toEqual([
+          me.bought.number,
+        ])
+        // Bought as a guest: only that it exists
+        expect(data.guest_orders.orders).toEqual([
+          { number: me.asGuest.number, placed_at: expect.any(String), status: "pending" },
+        ])
         expect(data.orders[0]).toMatchObject({
           total: expect.stringMatching(/^\d+\.\d\d$/),
           items: [{ quantity: 1, code: expect.stringContaining("SJ-NS-0901") }],
@@ -667,14 +824,17 @@ medusaIntegrationTestRunner({
           sql<{ details: object }>(
             "select details from privacy_event where event = 'retention_run'",
           )
-        expect(await runs()).toEqual([{ details: { rule: "message_log", deleted: 1 } }])
+        expect(await runs()).toEqual([
+          { details: { rule: "message_log", deleted: 1 } },
+          { details: { rule: "guest_orders_after_deletion", deleted: 0 } },
+        ])
 
         await runRetention(getContainer(), [
           { name: "broken", about: "Test", run: () => Promise.reject(new Error("no")) },
           { name: "waiting", about: "Test", waitsFor: "Phase 8" },
           { name: "fine", about: "Test", run: async () => 3 },
         ])
-        expect((await runs())[1]).toEqual({ details: { rule: "fine", deleted: 3 } })
+        expect((await runs())[2]).toEqual({ details: { rule: "fine", deleted: 3 } })
         expect(alerts()).toHaveBeenCalledWith(expect.objectContaining({ key: "retention:broken" }))
       })
     })

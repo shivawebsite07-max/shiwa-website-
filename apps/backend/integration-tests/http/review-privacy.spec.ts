@@ -1,5 +1,5 @@
 /// <reference types="jest" />
-/** Independent review, Phase 4: each test shows a problem and fails until it is fixed (privacy). */
+/** Independent review, Phase 4: each test showed a problem that is fixed now (privacy). */
 import {
   createOrderFulfillmentWorkflow,
   markOrderFulfillmentAsDeliveredWorkflow,

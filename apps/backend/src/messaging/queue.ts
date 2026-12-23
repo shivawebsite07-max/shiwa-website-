@@ -34,6 +34,8 @@ export type Message<Name extends TemplateName> = {
   to: string
   template: Name
   params: TemplateParams<Name>
+  /** When it is about one order */
+  orderId?: string
   /** Calling again with the same key never sends a second message. */
   idempotencyKey: string
   /** Not sent after this moment */
@@ -52,7 +54,7 @@ export async function queueMessage<Name extends TemplateName>(
   container: MedusaContainer,
   message: Message<Name>,
 ): Promise<{ id: string; status: MessageStatus }> {
-  const { event, channel, to, template, params, idempotencyKey, expiresAt } = message
+  const { event, channel, to, template, params, orderId, idempotencyKey, expiresAt } = message
   // The reason names no value, because errors are logged
   const wrong = (what: string) =>
     new MedusaError(MedusaError.Types.INVALID_DATA, `This message has a wrong ${what}`)
@@ -67,6 +69,7 @@ export async function queueMessage<Name extends TemplateName>(
     language: "en",
     to_masked: channel === "email" ? maskEmail(to) : maskPhone(to),
     receiver_hash: messageReceiverHash(to),
+    order_id: orderId ?? null,
     idempotency_key: idempotencyKey,
     expires_at: expiresAt ?? null,
   })

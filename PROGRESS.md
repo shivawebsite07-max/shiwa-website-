@@ -5,9 +5,8 @@
 WhatsApp from Phase 10 (`docs/decisions.md` Part 0, item 8).
 - [x] 4.1 Message sender · [x] 4.2 Login with a code · [x] 4.3 Ownership · [x] 4.4 Addresses · [x] 4.5 Privacy
 
-**Phase 4 gate run on 23 Dec 2026 (commit `0014c3f`): GATE FAILED.** Independent review done: 1 critical, 7 major, 8 minor
-findings. Evidence, findings and debt: `docs/reviews/phase-4-gate.md`. 17 new tests (`review-*.spec.ts`) show the problems and
-**fail on purpose, so CI is red until they are fixed**. To pass: fix findings 1–8, decide on 9–16, run the gate again.
+**First gate run on 23 Dec 2026: GATE FAILED** (1 critical, 7 major, 8 minor findings). All 16 are fixed, see "Fixes after the
+gate" below. Second run: `docs/reviews/phase-4-gate.md`.
 
 **Must be done before launch (moved out of Phase 4):** real WhatsApp sending and Meta's delivery reports (Phase 10), a
 working email account for the shop (the Gmail app password is on hold), and India Post's full pincode list loaded
@@ -51,6 +50,29 @@ Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026
 
 ## Done
 
+### Phase 4 · Fixes after the gate (23 Dec 2026)
+All 16 findings of `docs/reviews/phase-4-gate.md`. AC-01, AC-04, AC-05, CO-02, CO-09, TR-01, T21, T25, T34, T37. ADRs 0002, 0014, 0017.
+- **Links can't open a stranger's cart any more.** The starter's pages for shopping robots (UCP) are gone. The storefront no
+  longer keeps customer or cart data in its shared cache, and logging out also forgets the last order and the pincode.
+- **Changing the login email or number** needs a code from the present one first. The earlier one gets a message, and all
+  other devices are logged out. A crash in the first login, or while changing, no longer leaves a broken account.
+- **Offers by email for guests** count only after a yes in an email we send; the same link stops them (new page `/offers`).
+  Offers on WhatsApp need a login. **Owner's rule:** a guest order is a customer's own only if they proved its email and
+  its phone number. Others don't block a deletion, and the data copy shows only number, date and status.
+- **Deleting an account** now also covers payment records, earlier emails and guest orders still on their way (emptied
+  once delivered). Messages to other people stay.
+- **Code limits** count per purpose, treat "name+word" addresses as one person, and keep a tenth of the day for customers
+  who are logged in. The order-tracking limit works for IPv6.
+- Self-review found 3 more problems in these fixes, all fixed: two email changes at the same moment could remove both logins
+  (now one at a time, with a test); one failing clean-up could hold up the others; an unusual email at checkout gave a
+  server error.
+- **Tests changed on purpose, because the rule changed:** guest consent (needs the emailed yes), a guest order with the
+  same email (no longer blocks), changing the email (two codes), the shape of the data copy. C1 and C2 look for *any* storefront
+  page that opens a cart from a link; browser tests check it from outside. Made-up phone numbers no longer repeat in a test file.
+- New setting `STOREFRONT_URL` (`.env.example`). Three migrations, tried forward, back and forward. One more WhatsApp text
+  for Meta (`docs/whatsapp-templates.md`, 19).
+- If the shop ran on your computer before: delete the folder `apps/storefront/.next` once; it can hold old test data.
+
 ### Phase 4, Task 4.5 · Consent, preferences and account deletion (22 Dec 2026)
 ADR 0017. AC-04, AC-05, GL-06, HM-11, CO-09 (APIs), PRD §18, §19, §20, T25 (API level).
 - **Consent:** every yes and no is kept with time, place and version of the privacy notice, and can't be changed later.
@@ -66,7 +88,7 @@ ADR 0017. AC-04, AC-05, GL-06, HM-11, CO-09 (APIs), PRD §18, §19, §20, T25 (A
   of order changes, parcel addresses); all are emptied now.
 - **Assumptions made while the owner was away (please confirm):**
   1. Deletion starts at once; there is no waiting period to change one's mind.
-  2. Purchases made as a guest with the same email are deleted too, and count as open orders.
+  2. ~~Guest purchases with the same email count as open orders~~: changed on 23 Dec 2026, see above.
   3. An unticked marketing box at checkout is not a withdrawal of an earlier yes.
   4. The privacy notice has the version 2026-12-22, the day the owner approved it.
   5. The sign-up for new arrivals uses a login code, so nobody can sign up somebody else.

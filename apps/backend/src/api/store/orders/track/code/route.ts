@@ -20,5 +20,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
     )
   }
   const use = { purpose: "order_details" as const, receiver, about: order.id }
-  await answerCodeRequest(req, res, use, turnstile_token, { sent_to: maskReceiver(receiver) })
+  await answerCodeRequest(req, res, use, turnstile_token, {
+    more: { sent_to: maskReceiver(receiver) },
+  })
 }

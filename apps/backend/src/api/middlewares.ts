@@ -73,6 +73,7 @@ export default defineMiddlewares({
     })),
     // Privacy (Task 4.5). Many phones in India share one address, so the banner's limit is generous.
     { method: ["POST"], matcher: "/store/consent", middlewares: [limitPerMinute(120)] },
+    { method: ["POST"], matcher: "/store/consent/email", middlewares: [limitPerMinute(30)] },
     { method: ["GET"], matcher: "/store/customers/me/export", middlewares: [limitPerMinute(10)] },
     { method: ["GET"], matcher: "/store/pincode/:pin", middlewares: [limitPerMinute(120)] },
     {

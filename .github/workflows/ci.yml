@@ -121,6 +121,8 @@ jobs:
       # CI is a test copy: test keys only, so the live-key guard applies (Task 2A.4)
       APP_ENV: development
       STORE_CORS: http://localhost:8000
+      # Cloudflare's public test key: accepts every visitor
+      TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA
       ADMIN_CORS: http://localhost:9000
       AUTH_CORS: http://localhost:9000,http://localhost:8000
       RUN_E2E: ${{ github.ref == 'refs/heads/main' || contains(github.event.pull_request.labels.*.name, 'e2e') }}
@@ -170,6 +172,7 @@ jobs:
             echo "NEXT_PUBLIC_MEDUSA_BACKEND_URL=http://localhost:9000"
             echo "NEXT_PUBLIC_DEFAULT_REGION=in"
             echo "NEXT_PUBLIC_BASE_URL=http://localhost:8000"
+            echo "NEXT_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA"
           } > apps/storefront/.env.local
       - name: Build the storefront
         run: pnpm --filter @shiva/storefront build

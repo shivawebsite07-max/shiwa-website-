@@ -4,15 +4,12 @@ import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/frame
 import type { CodeUse } from "../../../../../auth/codes"
 import type { Receiver } from "../../../../../auth/receiver"
 import { privacyOf } from "../../../../../privacy/consent"
-import { openOrdersOf, personOf, receiverFor } from "../../../../../privacy/person"
-import { notFound } from "../../../../_lib"
-import { loginMethods } from "../../../auth/_lib"
+import { blocking, ordersOf } from "../../../../../privacy/person"
+import { whoAmI } from "../_lib"
 
 export async function deletionOf(req: AuthenticatedMedusaRequest) {
-  const person = await personOf(req.scope, req.auth_context.actor_id)
-  const receiver = person && receiverFor(person, await loginMethods(req.scope))
-  if (!person || !receiver) throw notFound("The account")
-  return { receiver, openOrders: await openOrdersOf(req.scope, person.customerIds) }
+  const { person, receiver } = await whoAmI(req)
+  return { receiver, openOrders: blocking(await ordersOf(req.scope, person)) }
 }
 
 export const deletionCode = (req: AuthenticatedMedusaRequest, receiver: Receiver): CodeUse => ({

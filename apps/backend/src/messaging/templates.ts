@@ -1,6 +1,7 @@
 import { z } from "@medusajs/framework/zod"
 
 import type { EmailMessage } from "../lib/email"
+import { SendError } from "../lib/send-error"
 import type { TemplateComponents } from "../lib/whatsapp"
 
 /**
@@ -70,6 +71,42 @@ const codeTemplate = (what: string) =>
 
 export const TEMPLATES = {
   login_code: codeTemplate("login code"),
+  /** To the present email or phone, before another one is accepted (PRD §12) */
+  change_code: codeTemplate("code to change your login details"),
+  /** To the earlier email or phone, so a thief can't change it unnoticed */
+  contact_changed: notice(
+    "sj_contact_changed",
+    z.object({ what: z.enum(["email address", "mobile number"]) }).strict(),
+    "Your Shiva Jewel login details were changed",
+    ({ what }) => [
+      `The ${what} for logging in to your Shiva Jewel account was added or changed just now. All other devices were logged out.`,
+      "If this was you, you don't need to do anything. If not, please contact us right away.",
+    ],
+    ({ what }) => [what],
+  ),
+  /** After the marketing box at checkout, for people without an account (CO-09) */
+  confirm_marketing: template({
+    params: z.object({ link: z.string().regex(/^https?:\/\/[\w.:-]+\/[\w/#-]+$/) }).strict(),
+    email: ({ link }) => ({
+      subject: "Please confirm: offers from Shiva Jewel",
+      text: [
+        "Someone, probably you, asked us to send offers and new arrivals to this email address.",
+        `To agree, open this page within 7 days and press Yes: ${link}`,
+        "If it wasn't you, you can ignore this email. We send no offers without your yes.",
+        "You can stop the offers with the same link at any time.",
+      ].join("\n\n"),
+      html: [
+        "<p>Someone, probably you, asked us to send offers and new arrivals to this email address.</p>",
+        `<p><a href="${link}">Choose yes or no</a> (to agree, please do it within 7 days)</p>`,
+        "<p>If it wasn't you, you can ignore this email. We send no offers without your yes.</p>",
+        "<p>You can stop the offers with the same link at any time.</p>",
+      ].join("\n"),
+    }),
+    // Guests can agree by email only: nothing proves the phone number they typed
+    whatsapp: () => {
+      throw new SendError("not_set_up")
+    },
+  }),
   /** Opens the details of one order for somebody who isn't logged in (TR-01) */
   order_code: codeTemplate("order code"),
   /** Confirms "delete my account and data" (AC-05) */
@@ -81,6 +118,7 @@ export const TEMPLATES = {
     () => [
       "Your Shiva Jewel account and your personal data are deleted, as you asked.",
       "If you bought something from us, we keep the invoice for as long as tax law requires, and use it for nothing else.",
+      "If an order placed without logging in, with your contact details, is still on its way, its delivery address is deleted after it has arrived.",
       "You're welcome to shop with us again at any time.",
     ],
   ),

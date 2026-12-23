@@ -1,5 +1,7 @@
 {
-  "namespaces": ["public"],
+  "namespaces": [
+    "public"
+  ],
   "name": "public",
   "tables": [
     {
@@ -49,7 +51,10 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": ["email", "whatsapp"],
+          "enumItems": [
+            "email",
+            "whatsapp"
+          ],
           "mappedType": "enum"
         },
         "template": {
@@ -116,6 +121,22 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "order_id": {
+          "name": "order_id",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
         "idempotency_key": {
           "name": "idempotency_key",
           "type": "text",
@@ -145,7 +166,14 @@
           "scale": null,
           "default": "'queued'",
           "comment": null,
-          "enumItems": ["queued", "sending", "retrying", "sent", "failed", "unknown"],
+          "enumItems": [
+            "queued",
+            "sending",
+            "retrying",
+            "sent",
+            "failed",
+            "unknown"
+          ],
           "mappedType": "enum"
         },
         "error": {
@@ -306,6 +334,15 @@
           "expression": "CREATE INDEX IF NOT EXISTS \"IDX_message_log_receiver_hash\" ON \"message_log\" (\"receiver_hash\") WHERE deleted_at IS NULL"
         },
         {
+          "keyName": "IDX_message_log_order_id",
+          "columnNames": [],
+          "composite": false,
+          "constraint": false,
+          "primary": false,
+          "unique": false,
+          "expression": "CREATE INDEX IF NOT EXISTS \"IDX_message_log_order_id\" ON \"message_log\" (\"order_id\") WHERE deleted_at IS NULL"
+        },
+        {
           "keyName": "IDX_message_log_idempotency_key_unique",
           "columnNames": [],
           "composite": false,
@@ -334,7 +371,9 @@
         },
         {
           "keyName": "message_log_pkey",
-          "columnNames": ["id"],
+          "columnNames": [
+            "id"
+          ],
           "composite": false,
           "constraint": true,
           "primary": true,

@@ -90,6 +90,7 @@ services:
       DATABASE_URL: postgres://${POSTGRES_USER:-medusa}:${POSTGRES_PASSWORD:-devpassword}@postgres:5432/${POSTGRES_DB:-medusa}?sslmode=disable
       REDIS_URL: redis://redis:6379
       STORE_CORS: http://localhost:8000
+      STOREFRONT_URL: ${STOREFRONT_URL:-http://localhost:8000}
       ADMIN_CORS: http://localhost:5173,http://localhost:9000
       AUTH_CORS: http://localhost:5173,http://localhost:9000,http://localhost:8000
       JWT_SECRET: ${JWT_SECRET:-dev-only-change-me-jwt}

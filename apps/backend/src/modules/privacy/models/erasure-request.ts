@@ -11,6 +11,11 @@ const ErasureRequest = model.define(
     customer_id: model.text(),
     /** The account, and guest customers with the same proven email. Known once the work starts. */
     customer_ids: model.json(),
+    /**
+     * Open guest orders with the customer's email. We can't know that the customer placed them, so they don't stop the
+     * deletion; their address is erased once they are closed.
+     */
+    waiting_order_ids: model.json().default([] as never),
     /** blocked: an order was still open. failed: gave up for now, the nightly job tries again. */
     status: model.enum([...ERASURE_STATUSES]).default("queued"),
     attempts: model.number().default(0),

@@ -1,20 +1,24 @@
-/** What belongs to one person: their account, and what they bought as a guest with the same email. */
+/** What belongs to one person: their account, and what was bought as a guest with an email they proved. */
 import type { MedusaContainer } from "@medusajs/framework/types"
 
+import { loginsOf } from "../auth/codes"
 import type { Receiver } from "../auth/receiver"
 import { sqlFrom } from "../lib/db"
+import { parseIndianMobile } from "../lib/phone"
 
 export type Person = {
   id: string
   email: string | null
   phone: string | null
-  /** The account first, then the guest customers */
-  customerIds: string[]
+  /** Every email and phone number they proved with a code, now or earlier */
+  contacts: string[]
+  /** Guest customers with one of these emails */
+  guestIds: string[]
 }
 
 /**
- * Null when there is no such account. Logging in proved the email, so a guest customer with that email is the same
- * person; the phone number a guest typed proves nothing and is not used.
+ * Null when there is no such account. Medusa makes one guest customer per email, whoever typed it. So a guest customer
+ * only shows that somebody used the email; which orders are really this person's is decided per order (`ordersOf`).
  */
 export async function personOf(
   container: MedusaContainer,
@@ -26,13 +30,16 @@ export async function personOf(
     [customerId],
   )
   if (!account) return null
-  const guests = account.email
-    ? await sql<{ id: string }>(
-        "select id from customer where lower(email) = lower(?) and not has_account order by id",
-        [account.email],
-      )
-    : []
-  return { ...account, customerIds: [account.id, ...guests.map(({ id }) => id)] }
+  const former = await loginsOf(container).formerContacts(customerId)
+  const contacts = [account.email, account.phone, ...former.map(({ contact }) => contact)].flatMap(
+    (contact) => (contact ? [contact] : []),
+  )
+  const emails = contacts.filter((contact) => contact.includes("@"))
+  const guests = await sql<{ id: string }>(
+    "select id from customer where lower(email) = any(?) and not has_account order by id",
+    [emails.map((email) => email.toLowerCase())],
+  )
+  return { ...account, contacts: [...new Set(contacts)], guestIds: guests.map(({ id }) => id) }
 }
 
 /** Where codes and confirmations about the account go: the email if codes by email work, otherwise WhatsApp. */
@@ -47,24 +54,54 @@ export function receiverFor(
   return email ?? whatsapp
 }
 
-/**
- * Numbers of the orders that still need the customer's name and address (AC-05): not cancelled, and a piece is not
- * delivered yet or on its way back.
- * TODO(Phase 5): use our own order status (PRD §10). TODO(Phases 7, 8): also open refunds and return requests.
- */
-export async function openOrdersOf(
+export type OrderOfPerson = {
+  id: string
+  number: string
+  /**
+   * Still needs the buyer's name and address (AC-05): not cancelled, and a piece is not delivered yet or on its way
+   * back. TODO(Phase 5): use our own order status (PRD §10). TODO(Phases 7, 8): also open refunds and return requests.
+   */
+  open: boolean
+  /**
+   * Certainly this person's: bought while logged in, or as a guest with a phone number they proved with a code. The
+   * email alone isn't enough, because anybody can type it, also by mistake.
+   */
+  proven: boolean
+}
+
+const OPEN = `(o.deleted_at is null and o.is_draft_order = false and o.status <> 'canceled' and exists (
+  select 1 from order_item i where i.order_id = o.id and i.version = o.version and i.deleted_at is null
+    and (i.return_requested_quantity > 0 or i.delivered_quantity < i.quantity)))`
+
+export async function ordersOf(
   container: MedusaContainer,
-  customerIds: string[],
-): Promise<string[]> {
-  const rows = await sqlFrom(container)<{ number: number }>(
-    `select o.display_id as number from "order" o
-     where o.customer_id = any(?) and o.deleted_at is null and o.is_draft_order = false
-       and o.status <> 'canceled' and exists (
-         select 1 from order_item i
-         where i.order_id = o.id and i.version = o.version and i.deleted_at is null
-           and (i.return_requested_quantity > 0 or i.delivered_quantity < i.quantity))
-     order by o.display_id`,
-    [customerIds],
+  { id, contacts, guestIds }: Pick<Person, "id" | "contacts" | "guestIds">,
+): Promise<OrderOfPerson[]> {
+  const rows = await sqlFrom(container)<
+    Omit<OrderOfPerson, "number"> & { display_id: number; typed: string | null; own: boolean }
+  >(
+    `select o.id, o.display_id, ${OPEN} as open, o.customer_id = ? as own, a.phone as typed
+     from "order" o left join order_address a on a.id = o.shipping_address_id
+     where o.customer_id = ? or o.customer_id = any(?) order by o.display_id`,
+    [id, id, guestIds],
   )
-  return rows.map(({ number }) => String(number))
+  return rows.map(({ id: orderId, display_id, open, own, typed }) => ({
+    id: orderId,
+    number: String(display_id),
+    open,
+    proven: own || contacts.includes(parseIndianMobile(typed ?? "") ?? ""),
+  }))
+}
+
+/** The orders that stop a deletion */
+export const blocking = (orders: OrderOfPerson[]): string[] =>
+  orders.filter(({ open, proven }) => open && proven).map(({ number }) => number)
+
+/** Which of these orders are still open */
+export async function stillOpen(container: MedusaContainer, orderIds: string[]): Promise<string[]> {
+  const rows = await sqlFrom(container)<{ id: string }>(
+    `select o.id from "order" o where o.id = any(?) and ${OPEN} order by o.id`,
+    [orderIds],
+  )
+  return rows.map(({ id }) => id)
 }

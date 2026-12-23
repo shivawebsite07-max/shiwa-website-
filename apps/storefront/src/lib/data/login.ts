@@ -3,10 +3,9 @@
 // Logging in with a code (AC-01, CO-02). The server decides everything; this only passes the form on and keeps the
 // token in an HttpOnly cookie, where no script on the page can read it.
 import { sdk } from "@lib/config"
-import { FetchError } from "@medusajs/js-sdk"
 import { revalidateTag } from "next/cache"
-import { headers as requestHeaders } from "next/headers"
 
+import { messageOf, visitorHeaders } from "@lib/util/backend-call"
 import { getCacheTag, getCartId, setAuthToken, setCartId } from "./cookies"
 
 export type LoginMethods = { email: boolean; whatsapp: boolean }
@@ -16,19 +15,6 @@ export type LoginState = {
   requestId: string
   error: string | null
 }
-
-/** The visitor's address, for the limits on codes. The backend sees only this server's own address otherwise. */
-async function visitorHeaders(): Promise<Record<string, string>> {
-  const name = process.env.TRUSTED_IP_HEADER?.toLowerCase()
-  const value = name ? (await requestHeaders()).get(name) : null
-  return name && value ? { [name]: value } : {}
-}
-
-/** Messages of the backend are written for customers; anything else is not. */
-const messageOf = (error: unknown): string =>
-  error instanceof FetchError && error.status && error.status !== 500 && error.message
-    ? error.message
-    : "Something went wrong. Please try again."
 
 const receiver = (contact: string) =>
   contact.includes("@") ? { email: contact } : { phone: contact }

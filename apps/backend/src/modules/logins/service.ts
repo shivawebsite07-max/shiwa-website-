@@ -8,6 +8,7 @@ import {
 
 import type { Channel } from "../messages/service"
 import CustomerSession from "./models/customer-session"
+import FormerContact from "./models/former-contact"
 import LoginCode, { type CODE_PURPOSES } from "./models/login-code"
 
 type SqlManager = { execute: <T = unknown>(sql: string, values?: unknown[]) => Promise<T> }
@@ -20,7 +21,7 @@ export type CodeLimits = {
   per_receiver_10_min: number
   per_receiver_day: number
   per_ip_hour: number
-  /** For this channel, all customers together, from midnight to midnight in India */
+  /** For this channel, all customers and purposes together, from midnight to midnight in India */
   per_channel_day: number
 }
 export type NewCode = {
@@ -40,8 +41,11 @@ export type AddCodeResult =
 const INDIA_TODAY = `(date_trunc('day', now() at time zone 'Asia/Kolkata') at time zone 'Asia/Kolkata')`
 
 /** Codes and sessions. Every decision is made inside the database, so many requests at once can't slip past it. */
-class LoginsModuleService extends MedusaService({ LoginCode, CustomerSession }) {
-  /** Saves a new code if every limit still allows it. A refused request doesn't count. */
+class LoginsModuleService extends MedusaService({ LoginCode, CustomerSession, FormerContact }) {
+  /**
+   * Saves a new code if every limit still allows it. A refused request doesn't count. The limits per receiver count
+   * each purpose on its own: a stranger who asks for login codes can't stop somebody's deletion or order code.
+   */
   @InjectTransactionManager()
   async addCode(
     code: NewCode,
@@ -55,54 +59,54 @@ class LoginsModuleService extends MedusaService({ LoginCode, CustomerSession }) 
     const windows: {
       limit: LimitName
       where: string
-      value: string
+      values: string[]
       since: string
       free: string
     }[] = [
       {
         limit: "per_receiver_10_min",
-        where: "receiver_hash = ?",
-        value: code.receiver_hash,
+        where: "receiver_hash = ? and purpose = ?",
+        values: [code.receiver_hash, code.purpose],
         since: "now() - interval '10 minutes'",
         free: "created_at + interval '10 minutes'",
       },
       {
         limit: "per_receiver_day",
-        where: "receiver_hash = ?",
-        value: code.receiver_hash,
+        where: "receiver_hash = ? and purpose = ?",
+        values: [code.receiver_hash, code.purpose],
         since: "now() - interval '1 day'",
         free: "created_at + interval '1 day'",
       },
       {
         limit: "per_ip_hour",
         where: "ip_hash = ?",
-        value: code.ip_hash,
+        values: [code.ip_hash],
         since: "now() - interval '1 hour'",
         free: "created_at + interval '1 hour'",
       },
       {
         limit: "per_channel_day",
         where: "channel = ?",
-        value: code.channel,
+        values: [code.channel],
         since: INDIA_TODAY,
         free: `${INDIA_TODAY} + interval '1 day'`,
       },
     ]
     const reached: LimitName[] = []
-    for (const { limit, where, value, since, free } of windows) {
+    for (const { limit, where, values, since, free } of windows) {
       const max = limits[limit]
       // The code that has to grow old before the next one is allowed
       const [full] = await sql.execute<{ wait: number }[]>(
         `select ceil(extract(epoch from ${free} - now()))::int as wait from login_code
          where ${where} and created_at > ${since} order by created_at desc offset ? limit 1`,
-        [value, Math.max(max - 1, 0)],
+        [...values, Math.max(max - 1, 0)],
       )
       if (full || max === 0) {
         return { ok: false, limit, wait_seconds: Math.max(full?.wait ?? 3600, 1) }
       }
       const [{ count }] = await sql.execute<[{ count: number }]>(
         `select count(*)::int as count from login_code where ${where} and created_at > ${since}`,
-        [value],
+        values,
       )
       if (count + 1 === max) reached.push(limit)
     }
@@ -147,19 +151,24 @@ class LoginsModuleService extends MedusaService({ LoginCode, CustomerSession }) 
     return rows.length === 1
   }
 
+  /**
+   * Null when the account was deleted in the meantime. The lock on the customer makes a deletion that runs right now
+   * wait, so it finds this session and ends it.
+   */
   @InjectTransactionManager()
   async openSession(
     customerId: string,
     days: number,
     @MedusaContext() context: Context = {},
-  ): Promise<string> {
-    const id = generateEntityId(undefined, "cses")
-    await sqlOf(context).execute(
+  ): Promise<string | null> {
+    const rows = await sqlOf(context).execute<{ id: string }[]>(
       `insert into customer_session (id, customer_id, expires_at)
-       values (?, ?, now() + ? * interval '1 day')`,
-      [id, customerId, days],
+       select ?, c.id, now() + ? * interval '1 day' from customer c
+       where c.id = ? and c.has_account and c.deleted_at is null and (c.email is not null or c.phone is not null)
+       for share of c returning id`,
+      [generateEntityId(undefined, "cses"), days, customerId],
     )
-    return id
+    return rows[0]?.id ?? null
   }
 
   @InjectTransactionManager()
@@ -188,6 +197,58 @@ class LoginsModuleService extends MedusaService({ LoginCode, CustomerSession }) 
        where customer_id = ? and ended_at is null and (?::text is null or id = ?)`,
       [customerId, sessionId, sessionId],
     )
+  }
+
+  /** Logs out every device except this one. */
+  @InjectTransactionManager()
+  async endOtherSessions(
+    customerId: string,
+    keep: string,
+    @MedusaContext() context: Context = {},
+  ): Promise<void> {
+    await sqlOf(context).execute(
+      `update customer_session set ended_at = now(), updated_at = now()
+       where customer_id = ? and ended_at is null and id <> ?`,
+      [customerId, keep],
+    )
+  }
+
+  @InjectTransactionManager()
+  async rememberContacts(
+    customerId: string,
+    channel: Channel,
+    contacts: string[],
+    @MedusaContext() context: Context = {},
+  ): Promise<void> {
+    for (const contact of contacts) {
+      await sqlOf(context).execute(
+        `insert into former_contact (id, customer_id, channel, contact) values (?, ?, ?, ?)
+         on conflict (customer_id, channel, contact) where deleted_at is null do nothing`,
+        [generateEntityId(undefined, "fcon"), customerId, channel, contact],
+      )
+    }
+  }
+
+  /** Emails and numbers this customer proved earlier. One that somebody else logs in with today is theirs now. */
+  @InjectTransactionManager()
+  async formerContacts(
+    customerId: string,
+    @MedusaContext() context: Context = {},
+  ): Promise<{ channel: Channel; contact: string }[]> {
+    return sqlOf(context).execute<{ channel: Channel; contact: string }[]>(
+      `select f.channel, f.contact from former_contact f where f.customer_id = ? and not exists (
+         select 1 from provider_identity p join auth_identity a on a.id = p.auth_identity_id
+         where p.entity_id = f.contact and p.deleted_at is null and a.deleted_at is null
+           and p.provider in ('email-code', 'phone-code')
+           and a.app_metadata->>'customer_id' is distinct from f.customer_id)
+       order by f.created_at`,
+      [customerId],
+    )
+  }
+
+  @InjectTransactionManager()
+  async forgetContacts(customerId: string, @MedusaContext() context: Context = {}): Promise<void> {
+    await sqlOf(context).execute("delete from former_contact where customer_id = ?", [customerId])
   }
 
   /** Codes asked for today in India, per channel (the owner's counter). */

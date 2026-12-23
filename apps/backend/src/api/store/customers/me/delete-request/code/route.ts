@@ -14,6 +14,6 @@ export async function POST(req: AuthenticatedMedusaRequest, res: MedusaResponse)
   const { receiver, openOrders } = await deletionOf(req)
   if (await refuseOpenOrders(req, res, openOrders)) return
   await answerCodeRequest(req, res, deletionCode(req, receiver), turnstile_token, {
-    code_goes_to: maskReceiver(receiver),
+    more: { code_goes_to: maskReceiver(receiver) },
   })
 }

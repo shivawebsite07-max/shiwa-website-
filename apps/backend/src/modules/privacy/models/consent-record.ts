@@ -11,6 +11,8 @@ export const CONSENT_SOURCES = [
   "account",
   "banner",
   "signup_form",
+  /** The link in our email, for people without an account: agreeing after the checkout box, or stopping */
+  "email_link",
   /** Withdrawn by us, because the customer had their data deleted */
   "deletion",
 ] as const

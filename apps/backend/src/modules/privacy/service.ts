@@ -105,6 +105,21 @@ class PrivacyModuleService extends MedusaService({ ConsentRecord, ErasureRequest
     )
   }
 
+  /** For a customer with an account: their own newest choice, or else the newest one made as a guest. */
+  @InjectTransactionManager()
+  async effectiveConsents(
+    customerId: string,
+    guestIds: string[],
+    @MedusaContext() context: Context = {},
+  ): Promise<ConsentRow[]> {
+    return sqlOf(context).execute<ConsentRow[]>(
+      `select distinct on (purpose) purpose, action, source, notice_version, created_at
+       from consent_record where customer_id = ? or customer_id in ${IDS}
+       order by purpose, (customer_id = ?) desc, position desc`,
+      [customerId, JSON.stringify(guestIds), customerId],
+    )
+  }
+
   /** Every choice, oldest first */
   @InjectTransactionManager()
   async consentHistory(
@@ -218,12 +233,14 @@ class PrivacyModuleService extends MedusaService({ ConsentRecord, ErasureRequest
     id: string,
     status: "done" | "blocked",
     details: Record<string, number>,
+    waitingOrderIds: string[] = [],
     @MedusaContext() context: Context = {},
   ): Promise<boolean> {
     const [row] = await sqlOf(context).execute<{ customer_id: string }[]>(
-      `update erasure_request set status = ?, sealed_contact = null, finished_at = now(), updated_at = now()
+      `update erasure_request set status = ?, sealed_contact = null, waiting_order_ids = ?::jsonb,
+         finished_at = now(), updated_at = now()
        where id = ? and ${UNFINISHED} returning customer_id`,
-      [status, id],
+      [status, JSON.stringify(waitingOrderIds), id],
     )
     if (!row) return false
     await this.addEvent(
@@ -234,6 +251,29 @@ class PrivacyModuleService extends MedusaService({ ConsentRecord, ErasureRequest
       context,
     )
     return true
+  }
+
+  /** Finished deletions with guest orders that were still open */
+  @InjectTransactionManager()
+  async waitingErasures(
+    @MedusaContext() context: Context = {},
+  ): Promise<{ id: string; waiting_order_ids: string[] }[]> {
+    return sqlOf(context).execute(
+      `select id, waiting_order_ids from erasure_request
+       where status = 'done' and waiting_order_ids <> '[]'::jsonb and deleted_at is null`,
+    )
+  }
+
+  @InjectTransactionManager()
+  async setWaitingOrders(
+    id: string,
+    orderIds: string[],
+    @MedusaContext() context: Context = {},
+  ): Promise<void> {
+    await sqlOf(context).execute(
+      "update erasure_request set waiting_order_ids = ?::jsonb, updated_at = now() where id = ?",
+      [JSON.stringify(orderIds), id],
+    )
   }
 
   /** Keeps how far it got: `customer_ids` is only filled once the erasing has begun. */

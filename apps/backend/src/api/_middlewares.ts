@@ -6,6 +6,7 @@ import type { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusaj
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 import multer from "multer"
 
+import { networkOf } from "../auth/codes"
 import { importRoot } from "../catalogue/import/job"
 import {
   describeAboveMrp,
@@ -193,7 +194,7 @@ export async function checkCartAddresses(
 export function limitPerMinute(perMinute: number) {
   const limiter = new RateLimiter(perMinute)
   return (req: MedusaRequest, res: MedusaResponse, next: MedusaNextFunction): void => {
-    const wait = limiter.hit(clientIp(req))
+    const wait = limiter.hit(networkOf(clientIp(req)))
     if (wait === 0) return next()
     res.setHeader("Retry-After", String(wait))
     res.setHeader("Cache-Control", "no-store")

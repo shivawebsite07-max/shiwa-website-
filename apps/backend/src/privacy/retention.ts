@@ -6,6 +6,7 @@ import { alertOwner } from "../lib/owner-alerts"
 import { MESSAGES_MODULE } from "../modules/messages"
 import type MessagesModuleService from "../modules/messages/service"
 import { privacyOf } from "./consent"
+import { eraseClosedGuestOrders } from "./erase"
 
 export type RetentionRule = {
   name: string
@@ -27,6 +28,12 @@ export const RETENTION_RULES: RetentionRule[] = [
     about: "Log of messages to customers: after 1 year",
     run: (container) =>
       container.resolve<MessagesModuleService>(MESSAGES_MODULE).forgetOldMessages(),
+  },
+  {
+    name: "guest_orders_after_deletion",
+    about:
+      "Guest orders with the email of a deleted account that were still open: once they are closed",
+    run: eraseClosedGuestOrders,
   },
   {
     name: "application_logs",

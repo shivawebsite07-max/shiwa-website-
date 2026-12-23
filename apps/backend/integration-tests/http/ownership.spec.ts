@@ -16,6 +16,17 @@ import { MARKER, shopVisitors } from "../helpers/visitors"
 
 jest.setTimeout(120 * 1000)
 
+/** Ways from public data to a person: Medusa's `fields` follows links between its tables. */
+const EXPANSIONS = [
+  "*customer",
+  "*customers.addresses",
+  "*orders.shipping_address",
+  "*order.shipping_address",
+  "*cart.shipping_address",
+  "*carts.shipping_address,*cart_items.cart.shipping_address",
+  "*variants.order_items.order.shipping_address,*products.variants.cart_items.cart",
+]
+
 const NOT_FOUND = { type: "not_found", message: "Not found" }
 
 medusaIntegrationTestRunner({
@@ -190,6 +201,12 @@ medusaIntegrationTestRunner({
                 await send(`${method} ${url}`, headers, method === "GET" ? undefined : everything),
                 await send(`${method} ${url}?${query}`, headers, method === "GET" ? undefined : {}),
               ]
+              // Medusa lets the visitor name more fields; none may lead to somebody else
+              if (method === "GET") {
+                for (const fields of EXPANSIONS) {
+                  answers.push(await send(`GET ${url}?fields=${fields}`, headers))
+                }
+              }
               for (const { status, data } of answers) {
                 const text = JSON.stringify(data ?? "")
                 if (status >= 500) leaks.push(`${route}: ${status}`)

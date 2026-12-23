@@ -1,5 +1,5 @@
 /// <reference types="jest" />
-/** Independent review, Phase 4: each test shows a problem and fails until it is fixed (logins, contacts, limits). */
+/** Independent review, Phase 4: each test showed a problem that is fixed now (logins, contacts, limits). */
 import { Modules } from "@medusajs/framework/utils"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 

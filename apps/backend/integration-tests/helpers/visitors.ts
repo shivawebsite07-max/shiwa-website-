@@ -61,7 +61,12 @@ export function shopVisitors(api: Api, getContainer: () => MedusaContainer) {
       const email = newEmail()
       const account = await accountOf(getContainer(), { channel: "email", to: email })
       const token = await openSession(getContainer(), account)
-      return { id: account.customer_id, email, headers: { authorization: `Bearer ${token}` } }
+      return {
+        id: account.customer_id,
+        identity: account.auth_identity_id,
+        email,
+        headers: { authorization: `Bearer ${token}` },
+      }
     },
   }
 }

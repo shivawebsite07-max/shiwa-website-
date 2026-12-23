@@ -11,6 +11,7 @@ import { PRIVACY_MODULE } from "../modules/privacy"
 import type PrivacyModuleService from "../modules/privacy/service"
 import type { Choices, ConsentRow, ConsentSource, Subject } from "../modules/privacy/service"
 import { CURRENT_NOTICE, NOTICE_VERSIONS } from "./notice"
+import { personOf } from "./person"
 
 export const privacyOf = (container: MedusaContainer): PrivacyModuleService =>
   container.resolve(PRIVACY_MODULE)
@@ -60,9 +61,49 @@ export function preferencesFrom(current: ConsentRow[]): Preferences {
   }
 }
 
+/** What this customer allows now. Marketing may only be sent when this says "allowed". */
 export async function preferencesOf(
   container: MedusaContainer,
   customerId: string,
 ): Promise<Preferences> {
-  return preferencesFrom(await privacyOf(container).currentConsents({ customer_id: customerId }))
+  const person = await personOf(container, customerId)
+  return preferencesFrom(
+    await privacyOf(container).effectiveConsents(customerId, person?.guestIds ?? []),
+  )
+}
+
+type MarketingChoices = Partial<Record<(typeof MARKETING)[number], boolean>>
+
+/** Saves what a logged-in customer chose. A "no" also ends what was agreed to as a guest with their email. */
+export async function savePreferences(
+  req: MedusaRequest,
+  customerId: string,
+  choices: MarketingChoices,
+  how: { source: ConsentSource; notice_version?: string | undefined },
+): Promise<void> {
+  await saveChoices(req, { customer_id: customerId }, choices, how)
+  const person = await personOf(req.scope, customerId)
+  await withdrawFrom(
+    req,
+    person?.guestIds ?? [],
+    MARKETING.filter((purpose) => choices[purpose] === false),
+    how.source,
+  )
+}
+
+/** Adds a withdrawal where the newest choice is a yes, and nothing anywhere else. */
+export async function withdrawFrom(
+  req: MedusaRequest,
+  customerIds: string[],
+  purposes: readonly (typeof MARKETING)[number][],
+  source: ConsentSource,
+): Promise<void> {
+  for (const customer_id of customerIds) {
+    const current = await privacyOf(req.scope).currentConsents({ customer_id })
+    const given = purposes.filter((purpose) =>
+      current.some((row) => row.purpose === purpose && row.action === "given"),
+    )
+    const no = Object.fromEntries(given.map((purpose) => [purpose, false]))
+    if (given.length > 0) await saveChoices(req, { customer_id }, no, { source })
+  }
 }

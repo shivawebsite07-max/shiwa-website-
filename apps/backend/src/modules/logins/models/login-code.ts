@@ -1,7 +1,16 @@
 import { model } from "@medusajs/framework/utils"
 
 /** What a code may be used for. A code for one purpose never works for another. */
-export const CODE_PURPOSES = ["login", "add_contact", "order_details", "delete_account"] as const
+export const CODE_PURPOSES = [
+  "login",
+  /** To the customer's present email or phone, before another one is accepted */
+  "confirm_change",
+  "add_contact",
+  "order_details",
+  "delete_account",
+  /** Not a code: a link that confirms the marketing box. It is counted here, so it has the same limits. */
+  "confirm_marketing",
+] as const
 
 /**
  * One row per code that was asked for: the limits count these rows (PRD §12). Holds only keyed hashes, never the

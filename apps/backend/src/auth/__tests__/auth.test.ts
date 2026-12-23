@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
 import { SETTINGS } from "../../settings"
-import { networkOf } from "../codes"
+import { dailyShare, mailboxOf, networkOf } from "../codes"
 import { assertLoginSettings } from "../config"
 import { maskReceiver, readReceiver } from "../receiver"
 
@@ -42,11 +42,43 @@ describe("networkOf", () => {
   ])("%s counts as %s", (ip, network) => expect(networkOf(ip)).toBe(network))
 })
 
+describe("mailboxOf", () => {
+  it.each([
+    ["priya@example.com", "priya@example.com"],
+    ["priya+shop@example.com", "priya@example.com"],
+    ["priya+a+b@example.com", "priya@example.com"],
+    ["p.riya@example.com", "p.riya@example.com"],
+    ["p.ri.ya+1@gmail.com", "priya@gmail.com"],
+    ["p.riya@googlemail.com", "priya@gmail.com"],
+    ["+all@example.com", "+all@example.com"],
+  ])("%s counts as %s", (email, mailbox) => expect(mailboxOf(email)).toBe(mailbox))
+})
+
+describe("dailyShare", () => {
+  it.each([
+    [300, 270, 150],
+    [5000, 4950, 2500],
+    [5, 5, 2],
+  ])("of %i leaves a part for customers who are logged in", (perDay, login, marketing) => {
+    expect(dailyShare("login", perDay)).toBe(login)
+    expect(dailyShare("confirm_marketing", perDay)).toBe(marketing)
+    for (const purpose of [
+      "confirm_change",
+      "add_contact",
+      "order_details",
+      "delete_account",
+    ] as const) {
+      expect(dailyShare(purpose, perDay)).toBe(perDay)
+    }
+  })
+})
+
 describe("assertLoginSettings", () => {
   const live = {
     APP_ENV: "production",
     TURNSTILE_SECRET_KEY: "0x4AAAAAAAfakefakefake",
     TRUSTED_IP_HEADER: "x-visitor-ip",
+    STOREFRONT_URL: "https://shop.example.com",
   }
   it("lets the live shop start with its own key and the visitors' addresses", () => {
     expect(() => assertLoginSettings(live)).not.toThrow()
@@ -55,6 +87,9 @@ describe("assertLoginSettings", () => {
     [{ TURNSTILE_SECRET_KEY: "1x0000000000000000000000000000000AA" }, "test key"],
     [{ TURNSTILE_SECRET_KEY: undefined }, "TURNSTILE_SECRET_KEY"],
     [{ TRUSTED_IP_HEADER: "" }, "TRUSTED_IP_HEADER"],
+    [{ STOREFRONT_URL: "" }, "STOREFRONT_URL"],
+    [{ STOREFRONT_URL: "http://shop.example.com" }, "STOREFRONT_URL"],
+    [{ STOREFRONT_URL: "https://shop.example.com/x" }, "STOREFRONT_URL"],
   ])("stops the live shop with %j", (change, message) => {
     expect(() => assertLoginSettings({ ...live, ...change })).toThrow(message)
   })

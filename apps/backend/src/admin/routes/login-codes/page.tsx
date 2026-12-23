@@ -61,7 +61,8 @@ const LoginCodesPage = () => {
       <Heading>Login codes</Heading>
       <Text size="small" className="text-ui-fg-subtle">
         Customers log in with a 6-digit code. These limits stop robots from asking for thousands of
-        codes. You get a Telegram alert when a daily limit is used up.
+        codes. A tenth of the daily limit (at most 50) is kept for customers who are already logged
+        in or track an order. You get a Telegram alert when the rest is used up.
       </Text>
       {data && (
         <Text>

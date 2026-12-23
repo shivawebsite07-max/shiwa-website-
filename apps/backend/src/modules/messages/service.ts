@@ -19,6 +19,7 @@ export type NewMessage = {
   language: string
   to_masked: string
   receiver_hash: string
+  order_id: string | null
   idempotency_key: string
   expires_at: Date | null
 }
@@ -54,8 +55,8 @@ class MessagesModuleService extends MedusaService({ MessageLog }) {
     const sql = context.transactionManager as unknown as SqlManager
     const [added] = await sql.execute<{ id: string }[]>(
       `insert into message_log
-         (id, event, channel, template, language, to_masked, receiver_hash, idempotency_key, expires_at)
-       values (?, ?, ?, ?, ?, ?, ?, ?, ?)
+         (id, event, channel, template, language, to_masked, receiver_hash, order_id, idempotency_key, expires_at)
+       values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        on conflict (idempotency_key) where deleted_at is null do nothing returning id`,
       [
         generateEntityId(undefined, "msglog"),
@@ -65,6 +66,7 @@ class MessagesModuleService extends MedusaService({ MessageLog }) {
         message.language,
         message.to_masked,
         message.receiver_hash,
+        message.order_id,
         message.idempotency_key,
         message.expires_at,
       ],
@@ -164,12 +166,13 @@ class MessagesModuleService extends MedusaService({ MessageLog }) {
   }
 
   /**
-   * Removes who got these messages (AC-05). Also the provider's id: WhatsApp's contains the phone number. Messages
+   * Removes who got these messages (AC-05): all to these receivers, and all about these orders. Also the provider's id: WhatsApp's contains the phone number. Messages
    * that are still waiting are given up. Returns how many.
    */
   @InjectTransactionManager()
   async forgetReceivers(
     receiverHashes: string[],
+    orderIds: string[],
     @MedusaContext() context: Context = {},
   ): Promise<number> {
     const sql = context.transactionManager as unknown as SqlManager
@@ -178,8 +181,10 @@ class MessagesModuleService extends MedusaService({ MessageLog }) {
          provider_message_id = case when provider_message_id is not null then 'erased' end,
          error = case when status in ('queued', 'retrying') then 'erased' else error end,
          status = case when status in ('queued', 'retrying') then 'failed' else status end
-       where receiver_hash in (select jsonb_array_elements_text(?::jsonb)) returning id`,
-      [JSON.stringify(receiverHashes)],
+       where receiver_hash in (select jsonb_array_elements_text(?::jsonb))
+         or (receiver_hash is not null and order_id in (select jsonb_array_elements_text(?::jsonb)))
+       returning id`,
+      [JSON.stringify(receiverHashes), JSON.stringify(orderIds)],
     )
     return rows.length
   }

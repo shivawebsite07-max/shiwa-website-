@@ -5,6 +5,7 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 
 import { addToCartWorkflow, createCartWorkflow } from "@medusajs/medusa/core-flows"
 
+import { accountOf, addContact } from "../../src/auth/account"
 import { sqlFrom } from "../../src/lib/db"
 import { OwnerAlerts } from "../../src/lib/telegram"
 import forgetOldLogins from "../../src/jobs/forget-old-logins"
@@ -185,6 +186,21 @@ medusaIntegrationTestRunner({
 
         await sql("update login_code set created_at = created_at - interval '1 day'")
         expect((await ask({ email: newEmail() })).status).toBe(200)
+      })
+
+      it("keeps a tenth of the daily limit for customers who are logged in", async () => {
+        const email = newEmail()
+        const { token } = await logIn({ email })
+        await settings({ email_per_day: 20 })
+        const { fulfilled } = await runConcurrently<Answer>(20, () => ask({ email: newEmail() }))
+        // One code went out before
+        expect(fulfilled.filter((a: Answer) => a.status === 200)).toHaveLength(17)
+        const mine = await api.post(
+          "/store/customers/me/contacts/code",
+          { turnstile_token: "person" },
+          headers(bearer(token)),
+        )
+        expect(mine.status).toBe(200)
       })
 
       it("counts no refused request, so waiting always helps", async () => {
@@ -425,13 +441,18 @@ medusaIntegrationTestRunner({
     })
 
     describe("a second way to log in", () => {
-      const add = async (token: string, who: Who, nth = 1, sentBy = token) => {
-        const asked = await api.post(
-          "/store/customers/me/contacts",
-          { ...who, turnstile_token: "person" },
-          headers(bearer(token)),
-        )
+      const contacts = (token: string, body: object, step = "") =>
+        api.post(`/store/customers/me/contacts${step}`, body, headers(bearer(token)))
+      /** The code to the present email, which was the first message there */
+      const proof = async (token: string, now: Who, nth = 2) => {
+        const asked = await contacts(token, { turnstile_token: "person" }, "/code")
         expect(asked.status).toBe(200)
+        return { request_id: asked.data.request_id, code: await codeFor(now, nth) }
+      }
+      const add = async (token: string, now: Who, who: Who, nth = 1, sentBy = token) => {
+        const proven = await proof(token, now)
+        const asked = await contacts(token, { ...who, ...proven, turnstile_token: "person" })
+        expect([asked.status, asked.data.message]).toEqual([200, undefined])
         return api.post(
           "/store/customers/me/contacts/verify",
           { ...who, request_id: asked.data.request_id, code: await codeFor(who, nth) },
@@ -443,7 +464,7 @@ medusaIntegrationTestRunner({
       it("is added with a code, and then opens the same account", async () => {
         const [email, phone] = [newEmail(), newPhone()]
         const { token } = await logIn({ email })
-        expect((await add(token, { phone })).status).toBe(200)
+        expect((await add(token, { email }, { phone })).status).toBe(200)
         const { customer } = (await me(token)).data
         expect(customer).toMatchObject({ email, phone: `+91${phone}` })
         const byPhone = await logIn({ phone }, 2)
@@ -454,9 +475,9 @@ medusaIntegrationTestRunner({
       it("replaces the earlier one", async () => {
         const [old, email] = [newEmail(), newEmail()]
         const { token } = await logIn({ email: old })
-        expect((await add(token, { email })).status).toBe(200)
+        expect((await add(token, { email: old }, { email })).status).toBe(200)
         expect((await me(token)).data.customer.email).toBe(email)
-        expect((await logIn({ email: old }, 2)).is_new).toBe(true)
+        expect((await logIn({ email: old }, 3)).is_new).toBe(true)
         expect((await logIn({ email }, 2)).is_new).toBe(false)
       })
 
@@ -464,19 +485,20 @@ medusaIntegrationTestRunner({
         const [mine, theirs] = [newEmail(), newEmail()]
         await logIn({ email: theirs })
         const { token } = await logIn({ email: mine })
-        const answer = await add(token, { email: theirs }, 2)
+        const answer = await add(token, { email: mine }, { email: theirs }, 2)
         expect(answer.status).toBe(400)
         expect(answer.data.message).toContain("already belongs to another account")
         expect((await me(token)).data.customer.email).toBe(mine)
       })
 
       it("takes only a code asked for by the same customer for this purpose", async () => {
+        const mine = newEmail()
         const [a, b] = [
-          (await logIn({ email: newEmail() })).token,
+          (await logIn({ email: mine })).token,
           (await logIn({ email: newEmail() })).token,
         ]
         const phone = newPhone()
-        expect((await add(a, { phone }, 1, b)).status).toBe(400)
+        expect((await add(a, { email: mine }, { phone }, 1, b)).status).toBe(400)
         const loginCode = await askAndRead({ phone }, 2)
         const answer = await api.post(
           "/store/customers/me/contacts/verify",
@@ -484,6 +506,63 @@ medusaIntegrationTestRunner({
           headers(bearer(a)),
         )
         expect(answer.status).toBe(400)
+      })
+
+      it("needs a code from the present email first, so an open login alone can't take the account", async () => {
+        const [mine, thief] = [newEmail(), newEmail()]
+        const { token } = await logIn({ email: mine })
+        const other = await logIn({ email: newEmail() })
+        const want = { email: thief, turnstile_token: "person" }
+        expect((await contacts(token, want)).status).toBe(400)
+        const { request_id, code } = await proof(token, { email: mine })
+        const wrong = await contacts(token, { ...want, request_id, code: otherCode(code) })
+        expect(wrong.data.type).toBe("wrong_code")
+        // Another customer's session, and a login code of the same person
+        expect((await contacts(other.token, { ...want, request_id, code })).status).toBe(400)
+        const login = await askAndRead({ email: mine }, 3)
+        expect((await contacts(token, { ...want, ...login })).status).toBe(400)
+        // A robot doesn't use up the code
+        const robot = { ...want, turnstile_token: "robot", request_id, code }
+        expect((await contacts(token, robot)).data.type).toBe("human_check_failed")
+        expect(await sql("select 1 from login_code where purpose = 'add_contact'")).toEqual([])
+        expect((await contacts(token, { ...want, request_id, code })).status).toBe(200)
+      })
+
+      it("keeps exactly one login email when two changes finish at the same moment", async () => {
+        const start = await accountOf(getContainer(), { channel: "email", to: newEmail() })
+        const { fulfilled } = await runConcurrently(4, () =>
+          addContact(getContainer(), start.customer_id, start.auth_identity_id, {
+            channel: "email",
+            to: newEmail(),
+          }),
+        )
+        expect(fulfilled).toHaveLength(4)
+        const logins = await sql<{ entity_id: string; email: string }>(
+          `select p.entity_id, c.email from provider_identity p, customer c
+           where p.auth_identity_id = ? and p.deleted_at is null and c.id = ?`,
+          [start.auth_identity_id, start.customer_id],
+        )
+        expect(logins).toHaveLength(1)
+        expect(logins[0]?.entity_id).toBe(logins[0]?.email)
+      })
+
+      it("tells the earlier email, and logs out every other device", async () => {
+        const [old, email] = [newEmail(), newEmail()]
+        const lost = await logIn({ email: old })
+        const { token } = await logIn({ email: old }, 2)
+        const proven = await proof(token, { email: old }, 3)
+        const asked = await contacts(token, { email, ...proven, turnstile_token: "person" })
+        const code = await codeFor({ email })
+        await contacts(token, { email, request_id: asked.data.request_id, code }, "/verify")
+        expect((await me(token)).status).toBe(200)
+        expect((await me(lost.token)).status).toBe(401)
+        const told = () =>
+          sql<{ to: string }>(
+            `select to_masked as "to" from message_log where template = 'contact_changed'`,
+          )
+        expect(await told()).toEqual([{ to: "pr***@example.com" }])
+        const [row] = await sql<{ contact: string }>("select contact from former_contact")
+        expect(row?.contact).toBe(old)
       })
 
       it("can't be typed into the profile without a code", async () => {
@@ -496,7 +575,7 @@ medusaIntegrationTestRunner({
       })
 
       it("needs a login", async () => {
-        for (const path of ["contacts", "contacts/verify"]) {
+        for (const path of ["contacts/code", "contacts", "contacts/verify"]) {
           expect((await api.post(`/store/customers/me/${path}`, {}, headers())).status).toBe(401)
         }
       })

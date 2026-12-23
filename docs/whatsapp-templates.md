@@ -34,6 +34,7 @@
 | 16 | `sj_back_in_stock` | MARKETING | URL: view product | P2 |
 | 17 | `sj_account_deleted` | UTILITY | None | P1 |
 | 18 | `sj_account_not_deleted` | UTILITY | None | P1 |
+| 19 | `sj_contact_changed` | UTILITY | None | P1 |
 
 "Return update" from PRD §14.14 is split into three templates (11–13). A single template whose whole message is a variable tends to be rejected.
 
@@ -280,7 +281,7 @@ Sent after "Delete my account and data" (AC-05, added in Task 4.5). No variables
 
 | Field | Value |
 |---|---|
-| Body | `Your Shiva Jewel account and your personal data are deleted, as you asked. If you bought something from us, we keep the invoice for as long as tax law requires, and use it for nothing else.` |
+| Body | `Your Shiva Jewel account and your personal data are deleted, as you asked. If you bought something from us, we keep the invoice for as long as tax law requires, and use it for nothing else. If an order placed without logging in, with your contact details, is still on its way, its delivery address is deleted after it has arrived.` |
 | Footer | `Shiva Jewel, Najafgarh, New Delhi` |
 
 ## 18 · `sj_account_not_deleted` (UTILITY)
@@ -293,6 +294,19 @@ Sent when an order came in after the customer asked for the deletion (rare).
 | Footer | `Shiva Jewel, Najafgarh, New Delhi` |
 
 Sample: `{{1}}` 10482
+
+---
+
+## 19 · `sj_contact_changed` (UTILITY)
+
+Sent to the earlier email or number when a customer adds or changes how they log in.
+
+| Field | Value |
+|---|---|
+| Body | `The {{1}} for logging in to your Shiva Jewel account was added or changed just now. All other devices were logged out. If this was you, you don't need to do anything. If not, please contact us right away.` |
+| Footer | `Shiva Jewel, Najafgarh, New Delhi` |
+
+Sample: `{{1}}` mobile number
 
 ---
 

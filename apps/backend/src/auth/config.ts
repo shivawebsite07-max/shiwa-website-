@@ -1,9 +1,11 @@
 import { EnvError, requireEnv, type Env } from "../lib/env"
 import { appEnv } from "../lib/live-key-guard"
+import { storefrontUrl } from "../lib/storefront-url"
 import { isTestSecret } from "../lib/turnstile"
 
 /** Refuses to start the live shop when login codes would not be protected (Task 4.2). */
 export function assertLoginSettings(env: Env): void {
+  storefrontUrl(env)
   if (appEnv(env) !== "production") return
   if (isTestSecret(requireEnv(env, "TURNSTILE_SECRET_KEY"))) {
     throw new EnvError(

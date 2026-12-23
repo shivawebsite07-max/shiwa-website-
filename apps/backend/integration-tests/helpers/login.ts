@@ -16,8 +16,19 @@ process.env.TURNSTILE_SECRET_KEY = "fake-secret"
 export const quiet = { validateStatus: () => true }
 
 export const newEmail = () => `priya.${randomInt(1e9).toString(36)}@example.com`
-/** Fake numbers; the first and last two digits differ, so each finds its own message in the test inbox */
-export const newPhone = () => `9${randomInt(10)}000000${String(randomInt(100)).padStart(2, "0")}`
+const usedPhones = new Set<string>()
+/**
+ * Fake numbers, each only once in a test file: the test inbox shows just the first and last two digits, so two equal
+ * ones would find each other's code.
+ */
+export function newPhone(): string {
+  const phone = `9${randomInt(10)}000000${String(randomInt(100)).padStart(2, "0")}`
+  if (usedPhones.has(phone)) return newPhone()
+  usedPhones.add(phone)
+  return phone
+}
+/** Messages from before belong to other test files */
+const STARTED = Date.now()
 export const newIp = () => `198.51.${randomInt(256)}.${randomInt(256)}`
 
 export async function publishableKey(container: MedusaContainer): Promise<string> {
@@ -47,7 +58,7 @@ export function fakeTurnstile(): jest.SpyInstance {
 
 type Mail = { ID: string; Subject: string; Created: string }
 
-/** The newest code that the test inbox got for this email or mobile number. */
+/** The newest code that the test inbox got for this email or mobile number, once `nth` codes have arrived. */
 export async function codeFor({ email, phone }: { email?: string; phone?: string }, nth = 1) {
   const mobile = phone?.replace(/\D/g, "").slice(-10)
   const query = email
@@ -55,7 +66,11 @@ export async function codeFor({ email, phone }: { email?: string; phone?: string
     : `subject:"sj_login_otp for ${mobile?.slice(0, 2)}******${mobile?.slice(-2)}"`
   return eventually(async () => {
     const found = await fetch(`${MAILPIT}/search?query=${encodeURIComponent(query)}`)
-    const { messages } = (await found.json()) as { messages: Mail[] }
+    const all = ((await found.json()) as { messages: Mail[] }).messages
+    const messages = all.filter(
+      ({ Subject, Created }) =>
+        /\bcode\b|sj_login_otp/.test(Subject) && Date.parse(Created) >= STARTED,
+    )
     if (messages.length < nth) throw new Error(`Only ${messages.length} of ${nth} messages arrived`)
     const newest = messages.sort((a, b) => b.Created.localeCompare(a.Created))[0] as Mail
     const { Text } = (await (await fetch(`${MAILPIT}/message/${newest.ID}`)).json()) as {

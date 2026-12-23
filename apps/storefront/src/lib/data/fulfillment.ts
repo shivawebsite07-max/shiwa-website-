@@ -21,7 +21,7 @@ export const listCartShippingMethods = async (cartId: string) => {
       },
       headers,
       next,
-      cache: "force-cache",
+      cache: "no-store",
     })
     .then(({ shipping_options }) => shipping_options)
     .catch(() => {

@@ -5,7 +5,7 @@
 import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { z } from "@medusajs/framework/zod"
 
-import { noticeVersion, preferencesOf, saveChoices } from "../../../../../privacy/consent"
+import { noticeVersion, preferencesOf, savePreferences } from "../../../../../privacy/consent"
 import { CURRENT_NOTICE } from "../../../../../privacy/notice"
 import { parse } from "../../../../_lib"
 
@@ -33,7 +33,7 @@ export const GET = answer
 
 export async function PUT(req: AuthenticatedMedusaRequest, res: MedusaResponse): Promise<void> {
   const { notice_version, source, ...choices } = parse(bodySchema, req.body)
-  await saveChoices(req, { customer_id: req.auth_context.actor_id }, choices, {
+  await savePreferences(req, req.auth_context.actor_id, choices, {
     source,
     notice_version,
   })

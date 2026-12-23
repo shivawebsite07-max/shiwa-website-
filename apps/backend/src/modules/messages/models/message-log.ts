@@ -27,6 +27,8 @@ const MessageLog = model.define(
     to_masked: model.text(),
     /** Keyed hash of the phone number or email: finds a customer's messages when they ask for deletion or a copy */
     receiver_hash: model.text().index().nullable(),
+    /** The order it is about, so that order's messages are found when its buyer is erased */
+    order_id: model.text().index().nullable(),
     /** The same key never sends a second message. */
     idempotency_key: model.text().unique(),
     status: model

@@ -100,9 +100,14 @@ export const STORE_ACCESS: Record<string, Access> = {
   "GET /store/consent": SHOP,
   "POST /store/consent": { open: "A visitor's own cookie choice; the answer shows nothing stored" },
 
+  "POST /store/consent/email": {
+    open: "Works only with the encrypted link from our email; the answer shows nothing stored",
+  },
+
   "POST /store/customers": { closed: "Accounts are made by logging in with a code (ADR 0014)" },
   "GET /store/customers/me": { login: true },
   "POST /store/customers/me": { login: true },
+  "POST /store/customers/me/contacts/code": { login: true },
   "POST /store/customers/me/contacts": { login: true },
   "POST /store/customers/me/contacts/verify": { login: true },
   "GET /store/customers/me/preferences": { login: true },

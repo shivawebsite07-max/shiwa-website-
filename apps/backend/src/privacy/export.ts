@@ -8,7 +8,7 @@ import { messageReceiverHash } from "../messaging/queue"
 import { MESSAGES_MODULE } from "../modules/messages"
 import type MessagesModuleService from "../modules/messages/service"
 import { privacyOf } from "./consent"
-import { personOf } from "./person"
+import { ordersOf, personOf } from "./person"
 
 const ADDRESS = [
   "first_name",
@@ -54,16 +54,19 @@ const linesOf = (items: (Line | null)[] | null | undefined) =>
 export async function exportData(container: MedusaContainer, customerId: string) {
   const person = await personOf(container, customerId)
   if (!person) return null
-  const { customerIds, email, phone } = person
+  const { email, phone, contacts, guestIds } = person
+  const found = await ordersOf(container, person)
+  const orderIds = found.filter(({ proven }) => proven).map(({ id }) => id)
+  const asGuest = found.filter(({ proven }) => !proven).map(({ id }) => id)
   const query = container.resolve(ContainerRegistrationKeys.QUERY)
   const address = (name: string) => [...ADDRESS, "metadata"].map((field) => `${name}.${field}`)
   const items = ["title", "variant_sku", "quantity", "unit_price"].map((field) => `items.${field}`)
 
-  const [customers, orders, carts, sessions, consents, messages] = await Promise.all([
+  const [customers, orders, carts, sessions, consents, messages, guestOrders] = await Promise.all([
     query.graph({
       entity: "customer",
       fields: ["first_name", "last_name", "company_name", "created_at", ...address("addresses")],
-      filters: { id: customerIds },
+      filters: { id: customerId },
     }),
     query.graph({
       entity: "order",
@@ -77,26 +80,32 @@ export async function exportData(container: MedusaContainer, customerId: string)
         ...address("shipping_address"),
         ...address("billing_address"),
       ],
-      filters: { customer_id: customerIds },
+      filters: { id: orderIds },
     }),
     query.graph({
       entity: "cart",
       fields: ["created_at", "completed_at", "email", ...items, ...address("shipping_address")],
-      filters: { customer_id: customerIds },
+      filters: { customer_id: customerId },
     }),
     sqlFrom(container)<{ logged_in_at: Date; logged_out_at: Date | null }>(
       `select created_at as logged_in_at, ended_at as logged_out_at from customer_session
        where customer_id = ? order by created_at`,
       [customerId],
     ),
-    privacyOf(container).consentHistory(customerIds),
+    privacyOf(container).consentHistory([customerId, ...guestIds]),
     container
       .resolve<MessagesModuleService>(MESSAGES_MODULE)
-      .messagesTo([email, phone].flatMap((to) => (to ? [messageReceiverHash(to)] : []))),
+      .messagesTo(contacts.map(messageReceiverHash)),
+    sqlFrom(container)<{ number: string; placed_at: Date; status: string }>(
+      `select display_id::text as number, created_at as placed_at, status from "order"
+       where id = any(?) order by display_id`,
+      [asGuest],
+    ),
   ])
 
-  const people = customers.data as unknown as (Record<string, unknown> & { addresses: Address[] })[]
-  const account = people.find((one) => one.created_at && one.id === customerId) ?? people[0]
+  const [account] = customers.data as unknown as (Record<string, unknown> & {
+    addresses: Address[]
+  })[]
   return {
     made_at: new Date().toISOString(),
     amounts_in: "INR",
@@ -108,7 +117,7 @@ export async function exportData(container: MedusaContainer, customerId: string)
       phone,
       since: account?.created_at ?? null,
     },
-    addresses: people.flatMap((one) => one.addresses.map(addressOf)),
+    addresses: (account?.addresses ?? []).map(addressOf),
     orders: (orders.data as unknown as Record<string, any>[]).map((order) => ({
       number: String(order.display_id),
       placed_at: order.created_at,
@@ -127,6 +136,12 @@ export async function exportData(container: MedusaContainer, customerId: string)
         items: linesOf(cart.items),
         delivery_address: addressOf(cart.shipping_address),
       })),
+    /** Without name, address or pieces: somebody else may have typed this email, also by mistake */
+    guest_orders: {
+      about:
+        "Orders placed without logging in, with your email address. We can't be sure that you placed them. To see the details, use Track order with the order number and the phone number of the order.",
+      orders: guestOrders,
+    },
     logins: sessions,
     consents,
     messages,

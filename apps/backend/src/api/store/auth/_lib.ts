@@ -45,13 +45,16 @@ function waitText(seconds: number): string {
   return hours === 1 ? "1 hour" : `${hours} hours`
 }
 
-/** Checks that a person is asking, then sends a code. Answers the request itself. */
+/**
+ * Checks that a person is asking, then sends a code. Answers the request itself. `onlyIf` runs in between; when it
+ * says no, it has answered. `more` is added to the answer.
+ */
 export async function answerCodeRequest(
   req: MedusaRequest,
   res: MedusaResponse,
   use: CodeUse,
   token: string,
-  more: object = {},
+  { more = {}, onlyIf }: { more?: object; onlyIf?: () => Promise<boolean> } = {},
 ): Promise<void> {
   res.setHeader("Cache-Control", "no-store")
   const { channel } = use.receiver
@@ -85,6 +88,7 @@ export async function answerCodeRequest(
     })
     return
   }
+  if (onlyIf && !(await onlyIf())) return
   const result = await requestCode(req.scope, use, ip)
   if (!result.ok) {
     res.setHeader("Retry-After", String(result.wait_seconds))

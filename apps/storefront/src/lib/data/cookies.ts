@@ -109,6 +109,11 @@ export const setOrderPass = async (token: string) => {
   })
 }
 
+export const removeOrderPass = async () => {
+  const cookies = await nextCookies()
+  cookies.set("_shiva_order_pass", "", { maxAge: -1 })
+}
+
 export const getOrderPass = async (): Promise<
   { "x-order-token": string } | Record<string, never>
 > => {
@@ -125,6 +130,11 @@ export const setPincode = async (pincode: string) => {
     sameSite: "lax",
     secure: process.env.NODE_ENV === "production",
   })
+}
+
+export const removePincode = async () => {
+  const cookies = await nextCookies()
+  cookies.set("_shiva_pincode", "", { maxAge: -1 })
 }
 
 export const getPincode = async (): Promise<string | null> => {

@@ -10,7 +10,7 @@ import type {
 } from "@medusajs/framework/http"
 import { getAuthContextFromJwtToken } from "@medusajs/framework/http"
 import type { ConfigModule, MedusaContainer } from "@medusajs/framework/types"
-import { ContainerRegistrationKeys, generateJwtToken } from "@medusajs/framework/utils"
+import { ContainerRegistrationKeys, MedusaError, generateJwtToken } from "@medusajs/framework/utils"
 
 import type { Account } from "./account"
 import { loginsOf } from "./codes"
@@ -24,6 +24,12 @@ const httpOf = (container: MedusaContainer) =>
 export async function openSession(container: MedusaContainer, account: Account): Promise<string> {
   const { jwtSecret, jwtOptions } = httpOf(container)
   const session_id = await loginsOf(container).openSession(account.customer_id, SESSION_DAYS)
+  if (!session_id) {
+    throw new MedusaError(
+      MedusaError.Types.NOT_ALLOWED,
+      "This account has just been deleted. Ask for a new code to start again.",
+    )
+  }
   return generateJwtToken(
     {
       actor_id: account.customer_id,
