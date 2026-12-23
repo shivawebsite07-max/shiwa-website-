@@ -18,6 +18,8 @@ medusaIntegrationTestRunner({
         regions: await count("region"),
         taxRegions: await count("tax_region", { country_code: "in" }),
         stockLocations: await count("stock_location"),
+        deliveryOptions: await count("shipping_option", { provider_id: "shop_delivery" }),
+        fulfillmentSets: await count("fulfillment_set"),
       }
     }
 
@@ -31,6 +33,8 @@ medusaIntegrationTestRunner({
         regions: 1,
         taxRegions: 1,
         stockLocations: 1,
+        deliveryOptions: 2,
+        fulfillmentSets: 1,
       })
 
       await seedBase({ container, args: [] })
@@ -63,7 +67,10 @@ medusaIntegrationTestRunner({
       })
       expect(locations).toEqual([
         expect.objectContaining({
-          fulfillment_providers: [expect.objectContaining({ id: "manual_manual" })],
+          fulfillment_providers: expect.arrayContaining([
+            expect.objectContaining({ id: "manual_manual" }),
+            expect.objectContaining({ id: "shop_delivery" }),
+          ]),
         }),
       ])
     })

@@ -1,14 +1,19 @@
 /**
- * GET /store/pincode/:pin (Task 4.4; CO-03, PD-09): city and state for the address form. From our own copy of India
- * Post's list, never from another company's service. `deliverable`, `cod_allowed` and `same_day_eligible` are null
- * (not known) until Phases 9 and 5. 400: not a pincode. 404: no such pincode.
+ * GET /store/pincode/:pin (Tasks 4.4 and 5.3; CO-03, PD-09): city and state for the address form, and when a parcel
+ * would arrive. The place comes from our own copy of India Post's list, never from another company's service.
+ * `?variant_id=`: the dates for this size, which may be made to order. Without it: for a piece on the shelf.
+ * `cod_allowed` is null (not known) until Task 5.4. 400: not a pincode. 404: no such pincode or size.
  */
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
+import { z } from "@medusajs/framework/zod"
 
 import { pincodeSchema } from "../../../../lib/address"
 import { sqlFrom } from "../../../../lib/db"
 import { findPincodeOrFail, unknownPincode } from "../../../../pincodes/check-address"
-import { cachePublicly } from "../../../_lib"
+import { deliveryOf, findPieces } from "../../../../shipping/parcel"
+import { notFound, parse, salesChannels } from "../../../_lib"
+
+const querySchema = z.object({ variant_id: z.string().min(1).max(100).optional() }).strict()
 
 export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void> {
   const pin = pincodeSchema.safeParse(req.params.pin)
@@ -16,11 +21,31 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
     res.status(400).json({ type: "invalid_data", message: pin.error.issues[0]?.message })
     return
   }
-  const pincode = await findPincodeOrFail(sqlFrom(req.scope), pin.data)
+  const { variant_id } = parse(querySchema, req.query)
+  const sql = sqlFrom(req.scope)
+  const pincode = await findPincodeOrFail(sql, pin.data)
   if (!pincode) {
     res.status(404).json({ type: "not_found", message: unknownPincode(pin.data) })
     return
   }
-  cachePublicly(req, res, ["pincodes"])
-  res.json({ pincode })
+  let piece = { ready: true, lead_days: 0, weight_g: 0 }
+  if (variant_id) {
+    const found = (await findPieces(sql, salesChannels(req), new Map([[variant_id, 1]]))).get(
+      variant_id,
+    )
+    if (!found) throw notFound("Size")
+    piece = found
+  }
+  const { deliverable, options } = await deliveryOf(sql, { subtotal_paise: 0, ...piece }, pin.data)
+  // Dates change during the day, so no copy may stay anywhere
+  res.setHeader("Cache-Control", "no-store")
+  res.json({
+    pincode: {
+      ...pincode,
+      deliverable,
+      same_day_eligible: options.some((option) => option.code === "same_day"),
+    },
+    // The fee depends on the whole cart, so it isn't given here
+    delivery: options.map(({ fee_paise: _, ...option }) => option),
+  })
 }

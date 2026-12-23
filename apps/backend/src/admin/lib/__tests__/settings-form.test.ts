@@ -69,6 +69,24 @@ describe("shop settings page", () => {
     expect(() => toValues(group(name), value, typed)).toThrow(/please type/)
   })
 
+  it("reads and shows holidays as days", () => {
+    const shipping = standard("shipping")
+    const texts = toTexts(group("shipping"), shipping)
+    expect(texts.holidays).toBe("26 Jan\n15 Aug\n2 Oct")
+    const typed = (holidays: string) => () =>
+      toValues(group("shipping"), shipping, { ...texts, holidays }).holidays
+    expect(typed("26 January\n29 oct 2027, 1 Nov 2027\n")()).toEqual([
+      "01-26",
+      "2027-10-29",
+      "2027-11-01",
+    ])
+    expect(typed("")()).toEqual([])
+    for (const wrong of ["Diwali", "2027-10-29", "26/01"]) expect(typed(wrong)).toThrow(/26 Jan/)
+    expect(
+      describeChange({ holidays: ["01-26"] }, { holidays: ["01-26", "2027-10-29"] })[0],
+    ).toContain("26 Jan → 26 Jan, 29 Oct 2027")
+  })
+
   it("reads a percentage with or without its sign", () => {
     const tax = standard("tax")
     const texts = toTexts(group("tax"), tax)

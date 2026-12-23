@@ -13,6 +13,7 @@ import { emitEvent } from "../catalogue/events"
 import { sqlFrom, type Sql } from "../lib/db"
 import { SHOP_SETTINGS_MODULE } from "../modules/shop-settings"
 import type ShopSettingsModuleService from "../modules/shop-settings/service"
+import { holidayList } from "./holiday-list"
 import { pincodeList } from "./pincode-list"
 
 const count = (max: number, standard: number) => z.number().int().min(1).max(max).default(standard)
@@ -92,6 +93,15 @@ export const SETTINGS = {
         .default("13:00"),
       /** Empty = same-day delivery isn't offered */
       same_day_pincodes: pincodeList,
+      /** Working days until the parcel leaves the shop (24–48 hours, PRD §21) */
+      dispatch_days_min: z.number().int().min(0).max(30).default(1),
+      dispatch_days_max: z.number().int().min(0).max(30).default(2),
+      /** Working days on the road. Together with the dispatch: 3–7 days (CO-05) */
+      transit_days_min: z.number().int().min(0).max(30).default(2),
+      transit_days_max: z.number().int().min(0).max(30).default(5),
+      /** Places no courier goes to. Phase 9 asks Shiprocket instead */
+      undeliverable_pincodes: pincodeList,
+      holidays: holidayList,
     })
     .strict(),
 
@@ -203,6 +213,10 @@ const RULES: { [Name in SettingName]?: (value: Setting<Name>) => string | null }
     v.cod_confirm_call_after_hours < v.cod_auto_cancel_hours
       ? null
       : "The confirmation call must come before the automatic cancellation.",
+  shipping: (v) =>
+    v.dispatch_days_min <= v.dispatch_days_max && v.transit_days_min <= v.transit_days_max
+      ? null
+      : "The shortest time can't be longer than the longest time.",
   payment: (v) =>
     v.reservation_minutes <= v.unpaid_order_close_minutes
       ? null

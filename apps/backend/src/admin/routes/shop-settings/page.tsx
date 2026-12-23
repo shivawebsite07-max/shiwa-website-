@@ -222,7 +222,7 @@ function SettingGroup({ group, ...props }: GroupProps & { group: Group }) {
           key={name}
           label={label}
           {...(hint ? { hint } : {})}
-          long={kind === "pincodes" || kind === "long"}
+          long={kind === "pincodes" || kind === "holidays" || kind === "long"}
           value={texts[name] ?? ""}
           onChange={(text) => setTexts((all) => ({ ...all, [name]: text }))}
         />

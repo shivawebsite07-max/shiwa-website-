@@ -158,6 +158,19 @@ export function fromMedusaAmount(amount: MedusaAmount): Paise {
   throw new MoneyError(`Not a Medusa amount: ${JSON.stringify(amount)}`)
 }
 
+/**
+ * The same for amounts that Medusa works out with a percentage, which can end in a part of a paisa: rounded to the
+ * nearest paisa, exact halves away from zero, like GST.
+ */
+export function roundMedusaAmount(rupees: string): Paise {
+  const text = rupees.trim()
+  const [, fraction = ""] = /\.(\d+)$/.exec(text) ?? []
+  // Everything after the second decimal is cut off; whatever isn't an amount is still refused
+  const paise = decimalTextToPaise(text.slice(0, text.length - fraction.slice(2).length))
+  if (!/^\d{2}[5-9]/.test(fraction)) return paise
+  return assertPaise(text.startsWith("-") ? paise - 1 : paise + 1)
+}
+
 /** Paise → the exact rupee text Medusa accepts as an amount (124999 → "1249.99"). */
 export function toMedusaAmount(paise: Paise): string {
   return fromPaise(paise)

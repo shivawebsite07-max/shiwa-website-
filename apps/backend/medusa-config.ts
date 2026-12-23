@@ -71,6 +71,16 @@ module.exports = defineConfig({
       },
     },
     {
+      // Naming providers replaces Medusa's default list, so the manual one is named too. Ours: "shop_delivery" (ADR 0020)
+      resolve: "@medusajs/medusa/fulfillment",
+      options: {
+        providers: [
+          { resolve: "@medusajs/medusa/fulfillment-manual", id: "manual" },
+          { resolve: "./src/modules/delivery", id: "delivery" },
+        ],
+      },
+    },
+    {
       // Added to Medusa's own provider, which stays available as tp_system. Ours is "tp_gst_india" (ADR 0019)
       resolve: "@medusajs/medusa/tax",
       options: { providers: [{ resolve: "./src/modules/gst", id: "india" }] },

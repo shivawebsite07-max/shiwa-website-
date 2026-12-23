@@ -22,12 +22,14 @@ export async function openCheckout(container: MedusaContainer, shippingFee = 0) 
     input: { selector: { id: regionId }, update: { payment_providers: ["pp_system_default"] } },
   })
   const [location] = await sql<{ id: string }>("select id from stock_location limit 1")
-  const [provider] = await sql<{ id: string }>("select id from fulfillment_provider limit 1")
+  const [provider] = await sql<{ id: string }>(
+    "select id from fulfillment_provider where id = 'manual_manual'",
+  )
   const fulfillment = container.resolve(Modules.FULFILLMENT)
   const set = await fulfillment.createFulfillmentSets({
     name: "Test delivery",
     type: "shipping",
-    service_zones: [{ name: "India", geo_zones: [{ type: "country", country_code: "in" }] }],
+    service_zones: [{ name: "Test zone", geo_zones: [{ type: "country", country_code: "in" }] }],
   })
   await container.resolve("link").create({
     [Modules.STOCK_LOCATION]: { stock_location_id: location?.id as string },

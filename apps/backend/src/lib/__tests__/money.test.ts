@@ -9,6 +9,7 @@ import {
   fromPaise,
   gstFromInclusive,
   halves,
+  roundMedusaAmount,
   splitInclusive,
   toMedusaAmount,
   toPaise,
@@ -233,5 +234,27 @@ describe("halves (CGST and SGST)", () => {
 
   it("refuses a part of a paisa", () => {
     expect(() => halves(0.5)).toThrow(MoneyError)
+  })
+})
+
+describe("roundMedusaAmount (percentage discounts)", () => {
+  it.each([
+    ["149.985", 14999],
+    ["149.984999", 14998],
+    ["149.99", 14999],
+    ["149.9", 14990],
+    ["149", 14900],
+    ["0", 0],
+    [".005", 1],
+    ["0.0049", 0],
+    ["99.995", 10000],
+    ["-0.005", -1],
+    ["-1.234", -123],
+  ])("%s is %d paise", (rupees, paise) => {
+    expect(roundMedusaAmount(rupees)).toBe(paise)
+  })
+
+  it.each(["", "abc", "1,000", "1e3"])("refuses %j", (wrong) => {
+    expect(() => roundMedusaAmount(wrong)).toThrow(MoneyError)
   })
 })

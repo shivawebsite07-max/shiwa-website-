@@ -20,6 +20,8 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
       shipping: {
         free_shipping_threshold_paise: shipping.free_shipping_threshold_paise,
         standard_shipping_fee_paise: shipping.standard_shipping_fee_paise,
+        standard_days_min: shipping.dispatch_days_min + shipping.transit_days_min,
+        standard_days_max: shipping.dispatch_days_max + shipping.transit_days_max,
         same_day_offered: shipping.same_day_pincodes.length > 0,
         same_day_fee_paise: shipping.same_day_fee_paise,
         same_day_cutoff_ist: shipping.same_day_cutoff_ist,

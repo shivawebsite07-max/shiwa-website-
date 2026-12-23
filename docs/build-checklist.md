@@ -137,7 +137,7 @@ Gate
 
 - [x] 5.1 Store settings and switches module
 - [x] 5.2 GST tax provider (rates still to be confirmed by the CA, Q13)
-- [ ] 5.3 Shipping options, delivery promises and same-day rules
+- [x] 5.3 Shipping options, delivery promises and same-day rules
 - [ ] 5.4 COD rules engine and the PAN rule
 - [ ] 5.5 Promotions, coupons and the prepaid saving
 - [ ] 5.6 One source of truth for totals

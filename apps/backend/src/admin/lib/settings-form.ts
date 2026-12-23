@@ -1,7 +1,7 @@
 /** What the shop settings page shows and how typed text becomes the API's values. No React, so it is tested. */
 import { fromPaise, toPaise } from "../../lib/money"
 
-type Kind = "rupees" | "percent" | "number" | "grams" | "text" | "long" | "pincodes"
+type Kind = "rupees" | "percent" | "number" | "grams" | "text" | "long" | "pincodes" | "holidays"
 export type SettingField = { name: string; label: string; kind: Kind; hint?: string }
 export type Group = { name: string; title: string; note?: string; fields: SettingField[] }
 
@@ -52,6 +52,42 @@ export const GROUPS: Group[] = [
         label: "Pincodes with same-day delivery",
         kind: "pincodes",
         hint: "One per line, or a range such as 122001-122018. Empty: same-day delivery isn't offered.",
+      },
+      {
+        name: "undeliverable_pincodes",
+        label: "Pincodes we can't deliver to",
+        kind: "pincodes",
+        hint: "One per line, or a range. Only same-day delivery stays possible there.",
+      },
+      {
+        name: "dispatch_days_min",
+        label: "Ready pieces leave the shop after at least (working days)",
+        kind: "number",
+        hint: "Normally 1",
+      },
+      {
+        name: "dispatch_days_max",
+        label: "Ready pieces leave the shop after at most (working days)",
+        kind: "number",
+        hint: "Normally 2",
+      },
+      {
+        name: "transit_days_min",
+        label: "The courier needs at least (working days)",
+        kind: "number",
+        hint: "Normally 2",
+      },
+      {
+        name: "transit_days_max",
+        label: "The courier needs at most (working days)",
+        kind: "number",
+        hint: "Normally 5. Customers see the latest day",
+      },
+      {
+        name: "holidays",
+        label: "Holidays without deliveries, besides Sundays",
+        kind: "holidays",
+        hint: "One per line: 26 Jan (every year) or 29 Oct 2027 (that day only)",
       },
     ],
   },
@@ -292,7 +328,25 @@ function readWhole(text: string, label: string): number {
   return Number(text)
 }
 
+const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ")
+
+/** "01-26" is 26 Jan, "2027-10-29" is 29 Oct 2027 */
+function showHoliday(entry: string): string {
+  const [day = "", month = "", year] = entry.split("-").reverse()
+  return [Number(day), MONTHS[Number(month) - 1], year].filter(Boolean).join(" ")
+}
+
+function readHoliday(text: string, label: string): string {
+  const [, day = "", name = "", year] =
+    /^(\d{1,2})\s+([a-z]{3,9})\.?(?:\s+(\d{4}))?$/i.exec(text) ?? []
+  const month = MONTHS.findIndex((m) => m.toLowerCase() === name.slice(0, 3).toLowerCase()) + 1
+  if (!month) throw new Error(`${label}: please type days such as 26 Jan or 29 Oct 2027.`)
+  const two = (n: string | number) => String(n).padStart(2, "0")
+  return [...(year ? [year] : []), two(month), two(day)].join("-")
+}
+
 function show(kind: Kind, value: unknown): string {
+  if (kind === "holidays") return (value as string[]).map(showHoliday).join("\n")
   if (kind === "rupees" || kind === "percent") return showRupees(value)
   if (kind === "grams") return `${Math.floor(Number(value) / 10)}.${Number(value) % 10}`
   if (kind === "pincodes") return (value as string[]).join("\n")
@@ -307,6 +361,13 @@ function read({ kind, label }: SettingField, text: string): unknown {
     const [, whole = "", tenth = "0"] = /^(\d{1,3})(?:\.(\d))?$/.exec(text.trim()) ?? []
     if (!whole) throw new Error(`${label}: please type grams such as 0.5.`)
     return Number(whole) * 10 + Number(tenth)
+  }
+  if (kind === "holidays") {
+    const days = text
+      .split(/[\n,;]+/)
+      .map((day) => day.trim())
+      .filter(Boolean)
+    return [...new Set(days.map((day) => readHoliday(day, label)))]
   }
   if (kind === "pincodes") {
     const entries = text
@@ -392,11 +453,13 @@ export function describeChange(previous: Values | null, value: Values): string[]
       : name.endsWith("_bp") && typeof v === "number"
         ? `${showRupees(v)}%`
         : text(v)
+  const shown = (name: string, v: unknown): string =>
+    amount(name, name === "holidays" && Array.isArray(v) ? v.map(showHoliday) : v)
   return Object.keys(value)
     .filter((name) => JSON.stringify(previous?.[name]) !== JSON.stringify(value[name]))
     .map((name) => {
       const label = labelOf(name)
-      const now = amount(name, value[name])
-      return previous ? `${label}: ${amount(name, previous[name])} → ${now}` : `${label}: ${now}`
+      const now = shown(name, value[name])
+      return previous ? `${label}: ${shown(name, previous[name])} → ${now}` : `${label}: ${now}`
     })
 }

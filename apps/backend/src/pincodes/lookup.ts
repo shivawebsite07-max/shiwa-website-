@@ -24,7 +24,7 @@ export async function findPincode(sql: Sql, pincode: string): Promise<PincodeInf
     // districts are parts of the city ("South West").
     city: place.state_gst_code === DELHI ? "New Delhi" : place.district,
     ...place,
-    // TODO(Phase 9): Shiprocket's answer. TODO(Phase 5): COD and same-day rules. Until then "not known", never a guess.
+    // GET /store/pincode/:pin fills these in (src/shipping). TODO(Task 5.4): COD. Until then "not known".
     deliverable: null,
     cod_allowed: null,
     same_day_eligible: null,

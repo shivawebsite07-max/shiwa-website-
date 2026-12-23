@@ -2,10 +2,10 @@
 
 ## Current phase
 **Phase 5 · Cart, pricing, GST, promotions, shipping and COD.** Started on 23 Dec 2026.
-- [x] 5.1 Settings and switches · [x] 5.2 GST · [ ] 5.3 Shipping · [ ] 5.4 COD and PAN · [ ] 5.5 Offers · [ ] 5.6 Totals
+- [x] 5.1 Settings and switches · [x] 5.2 GST · [x] 5.3 Shipping · [ ] 5.4 COD and PAN · [ ] 5.5 Offers · [ ] 5.6 Totals
 
 Placeholders until the owner answers: GST 3% everywhere (CA, Q13) · same-day pincodes empty, so same-day isn't offered ·
-no gift wrap price, so it isn't offered · the prepaid saving doesn't count against the free-shipping amount (to confirm).
+no gift wrap price, so it isn't offered · the prepaid saving doesn't count against the free-shipping amount (told to the owner, ADR 0020).
 
 **Phase 4 · Customer identity and privacy.** Plan approved by the owner on 22 Dec 2026, with email login first and
 WhatsApp from Phase 10 (`docs/decisions.md` Part 0, item 8).
@@ -56,6 +56,21 @@ Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026
   (guide parts 6 and 7) and runs `pnpm alert:test`
 
 ## Done
+
+### Phase 5, Task 5.3 · Delivery options, fees and dates (23 Dec 2026)
+ADR 0020. CO-05, CT-06 (data), PD-09 (dates and same-day), AD-13 (delivery times, holidays).
+- **Standard delivery:** ₹79, free from ₹999 after coupons; the fee in the cart changes at once when pieces or coupons change.
+- **Same-day delivery in NCR:** ₹149, for listed pincodes and pieces on the shelf; next-day after 1 pm. Hidden until the owner
+  enters pincodes in Shop settings.
+- **"Delivery by …":** the later end of 3–7 working days, without Sundays and holidays; made-to-order days come on top.
+- **New in Shop settings:** dispatch and courier days, holidays (26 Jan, 15 Aug, 2 Oct to start with; add Diwali and others),
+  pincodes we can't deliver to.
+- **Our own estimate, not a courier's answer,** until Shiprocket in Phase 9. For the shop's pages: `GET /store/carts/:id/delivery`,
+  and dates in `GET /store/pincode/:pin` (no longer cached). The design follows in Phase 13.
+- **Existing databases:** `pnpm db:seed` once (`pnpm dev:up` does it) creates the two delivery options.
+- A mistake found by the tests and fixed before the commit: text that isn't an amount was read as ₹0 in the new rounding helper.
+- No new packages, no new tables. Test results: backend unit 527 passed · shared 186 · coming-soon 72 · all 21 backend test
+  files (5 new tests) · scripts, pins, audit, format OK · backend build OK. Not tried by hand in a browser this time.
 
 ### Phase 5, Task 5.2 · GST (23 Dec 2026)
 ADR 0019. AD-05 (tax part), AD-13 (tax settings), T15 (tax part; the invoice in 8.1).
@@ -528,7 +543,7 @@ Full phase-by-phase checklist (done, paused, left, and the information needed fr
 2. Owner: run `pnpm tunnel:up` and `pnpm alert:test` once on your computer (they can't run from the build sandbox).
 3. Owner: try the import and the admin pages (`pnpm dev:up`, then admin → Import catalogue).
 4. Owner: download the pincode file and load it once (`docs/pincode-list.md`).
-5. Phase 5, Task 5.3 (shipping), then 5.4–5.6.
+5. Phase 5, Task 5.4 (COD and PAN), then 5.5–5.6.
 
 ## Open questions for the owner
 Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.

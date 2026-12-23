@@ -12,16 +12,20 @@
  * - Region "India" (currency inr, country in, tax-inclusive prices, no payment provider until Razorpay)
  * - Tax region "in" with our GST provider (Task 5.2, docs/adr/0019); its 3% is only for something without its own rate
  * - Stock location "Najafgarh store", linked to the Website channel and the manual fulfilment provider
+ * - Delivery inside India: "Standard delivery" and "Same-day / next-day delivery", priced from Shop settings
+ *   (Task 5.3, docs/adr/0020)
  * - A small sample of pincodes when there is no list yet, only in development (Task 4.4, docs/pincode-list.md)
  *
  * Medusa APIs used here were checked against the installed 2.25.1 package docs and types.
  */
-import type { ExecArgs } from "@medusajs/framework/types"
+import type { ExecArgs, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 import {
   createApiKeysWorkflow,
   createRegionsWorkflow,
   createSalesChannelsWorkflow,
+  createShippingOptionsWorkflow,
+  createShippingProfilesWorkflow,
   createStockLocationsWorkflow,
   createStoresWorkflow,
   createTaxRegionsWorkflow,
@@ -35,8 +39,10 @@ import {
   updateTaxRegionsWorkflow,
 } from "@medusajs/medusa/core-flows"
 
+import { sqlFrom } from "../lib/db"
 import { INDIA_REGION_STORE_POLICIES } from "../lib/region-store-policies"
 import { loadSampleIfEmpty } from "../pincodes/import"
+import { DELIVERY_PROVIDER_ID } from "../shipping/parcel"
 import { GST_PROVIDER_ID } from "../tax/facts"
 
 export const BASE = {
@@ -269,6 +275,8 @@ export default async function seedBase({ container }: ExecArgs): Promise<void> {
     })
   }
 
+  await seedDelivery(container, locationId)
+
   // 6. Store: name, INR only (tax-inclusive), defaults
   const { data: stores } = await query.graph({ entity: "store", fields: ["id", "name"] })
   const storeData = {
@@ -298,3 +306,97 @@ export default async function seedBase({ container }: ExecArgs): Promise<void> {
   // The storefront needs it as NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY.
   logger.info(`seed-base: done. Storefront publishable key: ${keyToken}`)
 }
+
+/** Names are only shown to staff; customers see the label from src/shipping/options.ts. */
+const DELIVERY_OPTIONS = [
+  {
+    code: "standard",
+    name: "Standard delivery",
+    description: "By courier, all over India",
+    rule: "standard_possible",
+  },
+  {
+    code: "same_day",
+    name: "Same-day / next-day delivery",
+    description: "By us, in Delhi NCR",
+    rule: "same_day_possible",
+  },
+]
+const DELIVERY_SET = "Delivery in India"
+
+/** 5b. The two ways of delivery. Prices and rules aren't here: see src/shipping (Task 5.3). */
+async function seedDelivery(container: MedusaContainer, locationId: string): Promise<void> {
+  const link = container.resolve(ContainerRegistrationKeys.LINK)
+  const fulfillment = container.resolve(Modules.FULFILLMENT)
+  const sql = sqlFrom(container)
+
+  const relations = ["service_zones"]
+  let [set] = await fulfillment.listFulfillmentSets({ name: DELIVERY_SET }, { relations })
+  set ??= await fulfillment.createFulfillmentSets({
+    name: DELIVERY_SET,
+    type: "shipping",
+    service_zones: [
+      { name: "India", geo_zones: [{ type: "country", country_code: BASE.countryCode }] },
+    ],
+  })
+  const zoneId = set.service_zones[0]?.id
+  if (!zoneId) {
+    throw new MedusaError(
+      MedusaError.Types.UNEXPECTED_STATE,
+      `seed-base: "${DELIVERY_SET}" has no zone`,
+    )
+  }
+  const [linked] = await sql(
+    "select 1 from location_fulfillment_set where fulfillment_set_id = ? and deleted_at is null",
+    [set.id],
+  )
+  const [provider] = await sql(
+    `select 1 from location_fulfillment_provider
+     where stock_location_id = ? and fulfillment_provider_id = ? and deleted_at is null`,
+    [locationId, DELIVERY_PROVIDER_ID],
+  )
+  const location = { [Modules.STOCK_LOCATION]: { stock_location_id: locationId } }
+  if (!linked) {
+    await link.create({ ...location, [Modules.FULFILLMENT]: { fulfillment_set_id: set.id } })
+  }
+  if (!provider) {
+    await link.create({
+      ...location,
+      [Modules.FULFILLMENT]: { fulfillment_provider_id: DELIVERY_PROVIDER_ID },
+    })
+  }
+
+  // Medusa makes a default profile itself; the products belong to it
+  let [profile] = await fulfillment.listShippingProfiles({ type: "default" })
+  if (!profile) {
+    const { result } = await createShippingProfilesWorkflow(container).run({
+      input: { data: [{ name: "Default Shipping Profile", type: "default" }] },
+    })
+    profile = result[0]
+  }
+  const existing = await fulfillment.listShippingOptions({ service_zone: { id: zoneId } })
+  const missing = DELIVERY_OPTIONS.filter(
+    ({ code }) => !existing.some((option) => option.data?.id === code),
+  )
+  if (!missing.length || !profile) return
+  const profileId = profile.id
+  await createShippingOptionsWorkflow(container).run({
+    input: missing.map(({ code, name, description, rule }) => ({
+      name,
+      price_type: "calculated" as const,
+      service_zone_id: zoneId,
+      shipping_profile_id: profileId,
+      provider_id: DELIVERY_PROVIDER_ID,
+      data: { id: code },
+      type: { label: name, description, code },
+      rules: [
+        { attribute: rule, operator: "eq" as const, value: "true" },
+        { attribute: "enabled_in_store", operator: "eq" as const, value: "true" },
+        { attribute: "is_return", operator: "eq" as const, value: "false" },
+      ],
+    })),
+  })
+  logger(container).info(`seed-base: created ${missing.map((o) => `"${o.name}"`).join(" and ")}`)
+}
+
+const logger = (container: MedusaContainer) => container.resolve(ContainerRegistrationKeys.LOGGER)

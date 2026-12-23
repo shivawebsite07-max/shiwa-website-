@@ -109,6 +109,9 @@ medusaIntegrationTestRunner({
           })
         ).status,
       ).toBe(400)
+      expect(
+        (await save("shipping", { ...SETTINGS.shipping.parse({}), dispatch_days_min: 3 })).status,
+      ).toBe(400)
       for (const name of ["login_codes", "constructor", "nothing"]) {
         expect((await save(name, {})).status).toBe(404)
       }
@@ -180,6 +183,8 @@ medusaIntegrationTestRunner({
           shipping: {
             free_shipping_threshold_paise: 99_900,
             standard_shipping_fee_paise: 7_900,
+            standard_days_min: 3,
+            standard_days_max: 7,
             same_day_offered: true,
             same_day_fee_paise: 14_900,
             same_day_cutoff_ist: "13:00",

@@ -116,6 +116,8 @@
   `cachedSettings()` (Redis, only for showing). A new value needs a field in `src/admin/lib/settings-form.ts` (a test checks).
 - GST (ADR 0019): amounts only from `gstBreakdown()` in `src/tax/gst.ts` (whole paise). Never show, charge or print Medusa's
   own tax totals: they aren't rounded. The provider `src/modules/gst` only gives Medusa the rates.
+- Delivery (ADR 0020): fees, dates and which options are possible only from `src/shipping`. Medusa's shipping options have no
+  prices of their own. Couriers only through `serviceabilityFrom()` (our own estimate until Shiprocket, Phase 9).
 - New `/store` route (ADR 0015): add it to `src/api/_guards/access.ts`, or it answers 404 and `ownership.spec.ts` fails.
   New kind of personal data: add its check to `ownership.ts` in the same folder.
 - Personal data (ADR 0017): `src/privacy`. A new table with personal data must be handled in `erase.ts` (T25 searches every table) and

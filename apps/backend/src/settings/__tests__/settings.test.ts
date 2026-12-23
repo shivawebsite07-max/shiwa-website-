@@ -14,6 +14,13 @@ describe("settings (Task 5.1, AD-13, AD-22)", () => {
       same_day_fee_paise: 14_900,
       same_day_cutoff_ist: "13:00",
       same_day_pincodes: [],
+      // 24–48 hours to dispatch, 3–7 days in all (PRD §21, CO-05)
+      dispatch_days_min: 1,
+      dispatch_days_max: 2,
+      transit_days_min: 2,
+      transit_days_max: 5,
+      undeliverable_pincodes: [],
+      holidays: ["01-26", "08-15", "10-02"],
     })
     expect(SETTINGS.cod.parse({})).toEqual({
       cod_max_order_paise: 500_000,
@@ -82,6 +89,9 @@ describe("settings (Task 5.1, AD-13, AD-22)", () => {
     ["shipping", { standard_shipping_fee_paise: -1 }],
     ["shipping", { standard_shipping_fee_paise: "7900" }],
     ["shipping", { unknown: 1 }],
+    ["shipping", { holidays: ["2027-02-29"] }],
+    ["shipping", { holidays: ["13-01"] }],
+    ["shipping", { holidays: ["26 Jan"] }],
     ["shipping", { same_day_cutoff_ist: "24:00" }],
     ["shipping", { same_day_cutoff_ist: "1 pm" }],
     ["shipping", { same_day_pincodes: ["11001"] }],
@@ -99,6 +109,10 @@ describe("settings (Task 5.1, AD-13, AD-22)", () => {
     ["storefront", { announcement_bar: "x".repeat(121) }],
   ])("refuses a wrong value in %s: %j", (name, change) => {
     expect(accepts(name, change)).toBe(false)
+  })
+
+  it("accepts holidays for one day and for every year", () => {
+    expect(accepts("shipping", { holidays: ["2027-10-29", "02-29"] })).toBe(true)
   })
 
   it("accepts a saving in percent with its highest amount", () => {
