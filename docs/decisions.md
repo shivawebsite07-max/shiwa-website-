@@ -251,6 +251,7 @@ The draft answers were agreed on 21 Dec 2026. The blanks (Q6, Q7, Q10) still nee
 | Q13 | CA confirms GSTIN, HSN 7117 at 3%, and the tax on shipping / COD fee / gift wrap (Q4). Also: when the tax of a line is an odd number of paise, CGST gets the extra paisa (ADR 0019) | ________ | Phase 5 (tax code), final before Phase 8 |
 | Q14 | Partner signature on this file | ________ | Before launch (Phase 15) |
 | Q15 | OTP by email as well as WhatsApp? | Both: email first, WhatsApp from Phase 10 (owner, 22 Dec 2026; Part 0, item 8) | Answered |
+| Q16 | CA: how the shop completes and files Form 97 when a buyer above ₹2 lakh has no PAN, and how long PANs and forms must be kept (ADR 0021) | ________ (until then such orders are held for staff) | Before launch (Phase 15) |
 
 **Owner instruction (21 Dec 2026):** ask these only when the phase in "Needed by" actually needs them, not before.
 

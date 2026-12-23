@@ -118,6 +118,8 @@
   own tax totals: they aren't rounded. The provider `src/modules/gst` only gives Medusa the rates.
 - Delivery (ADR 0020): fees, dates and which options are possible only from `src/shipping`. Medusa's shipping options have no
   prices of their own. Couriers only through `serviceabilityFrom()` (our own estimate until Shiprocket, Phase 9).
+- COD, PAN and order checks (ADR 0021): `src/checkout`; decide with `checkCart()`, never from what the browser says. PANs only
+  through `tax-identity.ts`; `DATA_ENCRYPTION_KEY` must never change (docs/secret-keys.md). Admin page COD blocks.
 - New `/store` route (ADR 0015): add it to `src/api/_guards/access.ts`, or it answers 404 and `ownership.spec.ts` fails.
   New kind of personal data: add its check to `ownership.ts` in the same folder.
 - Personal data (ADR 0017): `src/privacy`. A new table with personal data must be handled in `erase.ts` (T25 searches every table) and

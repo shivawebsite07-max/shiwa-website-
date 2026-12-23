@@ -150,6 +150,8 @@ export const STORE_ACCESS: Record<string, Access> = {
   "DELETE /store/carts/:id/promotions": { owns: [cart] },
   "POST /store/carts/:id/shipping-methods": { owns: [cart] },
   "GET /store/carts/:id/delivery": { owns: [cart] },
+  "GET /store/carts/:id/checkout-rules": { owns: [cart] },
+  "POST /store/carts/:id/tax-identity": { owns: [cart] },
   "POST /store/carts/:id/taxes": { owns: [cart] },
   "GET /store/shipping-options": { owns: [id("cart", "query", "cart_id")] },
   "POST /store/shipping-options/:id/calculate": { owns: [cartInBody] },

@@ -18,9 +18,11 @@ import {
   checkReopenedPriceList,
   checkSavedAddress,
   limitPerMinute,
+  noteOrderAttempt,
   noteWhoChangedPrices,
   refuseUnprovenContact,
   refuseWhilePaymentIsOff,
+  refuseWithoutPan,
   receiveImportFiles,
 } from "./_middlewares"
 
@@ -77,6 +79,18 @@ export default defineMiddlewares({
     ...["/store/payment-collections", "/store/payment-collections/:id/payment-sessions"].map(
       (matcher) => ({ method: ["POST" as const], matcher, middlewares: [refuseWhilePaymentIsOff] }),
     ),
+    // COD and PAN rules (Task 5.4, ADR 0021)
+    {
+      method: ["POST"],
+      matcher: "/store/payment-collections/:id/payment-sessions",
+      middlewares: [refuseWithoutPan],
+    },
+    { method: ["POST"], matcher: "/store/carts/:id/complete", middlewares: [noteOrderAttempt] },
+    {
+      method: ["POST"],
+      matcher: "/store/carts/:id/tax-identity",
+      middlewares: [limitPerMinute(20)],
+    },
     { matcher: "/admin/shop-settings", middlewares: [ownerOnly] },
     { matcher: "/admin/shop-settings/{*splat}", middlewares: [ownerOnly] },
     // Privacy (Task 4.5). Many phones in India share one address, so the banner's limit is generous.

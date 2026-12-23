@@ -141,6 +141,7 @@ jobs:
         run: |
           echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
           echo "COOKIE_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "DATA_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
       - name: Create the test database
         env:
           PGPASSWORD: ci-only-password

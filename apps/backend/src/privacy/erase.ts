@@ -7,6 +7,7 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 
 import { loginsOf } from "../auth/codes"
+import { forgetChecksOf } from "../checkout/signals"
 import { sqlFrom } from "../lib/db"
 import { requireEnv } from "../lib/env"
 import { alertOwner } from "../lib/owner-alerts"
@@ -70,6 +71,8 @@ async function work(container: MedusaContainer, request: ErasureRow): Promise<vo
   const messages = await messagesOf(container).forgetReceivers(hashes, [])
   await eraseLogins(container, customerIds)
   await erasePayments(container, customerIds)
+  // Needs the carts to know which PANs belong to an order
+  await forgetChecksOf(sqlFrom(container), customerIds, person?.contacts ?? [])
   const carts = await eraseCarts(container, customerIds)
   // Nothing new can be bought from here on. An order that slipped in keeps its address: the nightly job tries again
   // until it is delivered, and the owner hears of it.

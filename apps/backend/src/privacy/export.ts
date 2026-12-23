@@ -2,6 +2,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
+import { codHistory } from "../checkout/cod-blocks"
 import { sqlFrom } from "../lib/db"
 import { fromMedusaAmount, fromPaise, type MedusaAmount } from "../lib/money"
 import { messageReceiverHash } from "../messaging/queue"
@@ -62,46 +63,58 @@ export async function exportData(container: MedusaContainer, customerId: string)
   const address = (name: string) => [...ADDRESS, "metadata"].map((field) => `${name}.${field}`)
   const items = ["title", "variant_sku", "quantity", "unit_price"].map((field) => `items.${field}`)
 
-  const [customers, orders, carts, sessions, consents, messages, guestOrders] = await Promise.all([
-    query.graph({
-      entity: "customer",
-      fields: ["first_name", "last_name", "company_name", "created_at", ...address("addresses")],
-      filters: { id: customerId },
-    }),
-    query.graph({
-      entity: "order",
-      fields: [
-        "display_id",
-        "created_at",
-        "status",
-        "email",
-        "total",
-        ...items,
-        ...address("shipping_address"),
-        ...address("billing_address"),
-      ],
-      filters: { id: orderIds },
-    }),
-    query.graph({
-      entity: "cart",
-      fields: ["created_at", "completed_at", "email", ...items, ...address("shipping_address")],
-      filters: { customer_id: customerId },
-    }),
-    sqlFrom(container)<{ logged_in_at: Date; logged_out_at: Date | null }>(
-      `select created_at as logged_in_at, ended_at as logged_out_at from customer_session
+  const [customers, orders, carts, sessions, consents, messages, guestOrders, pans, cod] =
+    await Promise.all([
+      query.graph({
+        entity: "customer",
+        fields: ["first_name", "last_name", "company_name", "created_at", ...address("addresses")],
+        filters: { id: customerId },
+      }),
+      query.graph({
+        entity: "order",
+        fields: [
+          "display_id",
+          "created_at",
+          "status",
+          "email",
+          "total",
+          ...items,
+          ...address("shipping_address"),
+          ...address("billing_address"),
+        ],
+        filters: { id: orderIds },
+      }),
+      query.graph({
+        entity: "cart",
+        fields: ["created_at", "completed_at", "email", ...items, ...address("shipping_address")],
+        filters: { customer_id: customerId },
+      }),
+      sqlFrom(container)<{ logged_in_at: Date; logged_out_at: Date | null }>(
+        `select created_at as logged_in_at, ended_at as logged_out_at from customer_session
        where customer_id = ? order by created_at`,
-      [customerId],
-    ),
-    privacyOf(container).consentHistory([customerId, ...guestIds]),
-    container
-      .resolve<MessagesModuleService>(MESSAGES_MODULE)
-      .messagesTo(contacts.map(messageReceiverHash)),
-    sqlFrom(container)<{ number: string; placed_at: Date; status: string }>(
-      `select display_id::text as number, created_at as placed_at, status from "order"
+        [customerId],
+      ),
+      privacyOf(container).consentHistory([customerId, ...guestIds]),
+      container
+        .resolve<MessagesModuleService>(MESSAGES_MODULE)
+        .messagesTo(contacts.map(messageReceiverHash)),
+      sqlFrom(container)<{ number: string; placed_at: Date; status: string }>(
+        `select display_id::text as number, created_at as placed_at, status from "order"
        where id = any(?) order by display_id`,
-      [asGuest],
-    ),
-  ])
+        [asGuest],
+      ),
+      sqlFrom(container)<{ kind: string; masked: string | null; given_at: Date }>(
+        `select t.kind, t.masked, t.updated_at as given_at from tax_identity t
+       left join cart c on c.id = t.cart_id left join order_cart l on l.cart_id = t.cart_id
+       where c.customer_id = ? or l.order_id = any(?) order by t.updated_at`,
+        [customerId, orderIds],
+      ),
+      codHistory(
+        sqlFrom(container),
+        customerId,
+        contacts.filter((contact) => !contact.includes("@")),
+      ),
+    ])
 
   const [account] = customers.data as unknown as (Record<string, unknown> & {
     addresses: Address[]
@@ -142,6 +155,9 @@ export async function exportData(container: MedusaContainer, customerId: string)
         "Orders placed without logging in, with your email address. We can't be sure that you placed them. To see the details, use Track order with the order number and the phone number of the order.",
       orders: guestOrders,
     },
+    /** Only for orders above ₹2 lakh. Shown in part, in case this file gets into the wrong hands. */
+    pan: pans,
+    cash_on_delivery: { blocked_by_staff: cod.cod_blocked, refused_parcels: cod.refusals },
     logins: sessions,
     consents,
     messages,

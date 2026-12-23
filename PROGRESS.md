@@ -2,7 +2,7 @@
 
 ## Current phase
 **Phase 5 · Cart, pricing, GST, promotions, shipping and COD.** Started on 23 Dec 2026.
-- [x] 5.1 Settings and switches · [x] 5.2 GST · [x] 5.3 Shipping · [ ] 5.4 COD and PAN · [ ] 5.5 Offers · [ ] 5.6 Totals
+- [x] 5.1 Settings and switches · [x] 5.2 GST · [x] 5.3 Shipping · [x] 5.4 COD and PAN · [ ] 5.5 Offers · [ ] 5.6 Totals
 
 Placeholders until the owner answers: GST 3% everywhere (CA, Q13) · same-day pincodes empty, so same-day isn't offered ·
 no gift wrap price, so it isn't offered · the prepaid saving doesn't count against the free-shipping amount (told to the owner, ADR 0020).
@@ -56,6 +56,22 @@ Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026
   (guide parts 6 and 7) and runs `pnpm alert:test`
 
 ## Done
+
+### Phase 5, Task 5.4 · Cash on delivery, PAN and orders to check (23 Dec 2026)
+ADR 0021. CO-07, CO-16, AD-17 (reasons), PD-09 (COD), T13 at API level.
+- **COD is offered** up to ₹5,000 (pieces + delivery, before the COD fee), where the pincode isn't blocked and the customer has
+  fewer than 2 refused parcels. **Never at ₹2,00,000 or more**, even with a wrong setting. Each "no" has a sentence for the customer.
+- **New admin page "COD blocks":** staff block a mobile number or an account, with a reason, and can allow it again.
+- **PAN above ₹2,00,000:** payment waits for it. Stored encrypted; staff see `AB*******F` on the order.
+- **No PAN:** the customer says so and the order gets a reason to be held. **Form 97 itself isn't built:** the official text
+  couldn't be opened from the build environment. Question Q16 for the CA.
+- **Reasons to check an order** are worked out (high value, first cash order, third order in a day, blocked pincode, no PAN).
+  Holding the order and the alert follow in Phase 6, counting refused parcels in Phase 9.
+- "Delete my data" removes it all, except the PAN of an order (tax records). Hashes go after 2 days, unused PANs after 7.
+- **New secret `DATA_ENCRYPTION_KEY`:** nothing to do locally; for the live server read `docs/secret-keys.md`.
+- **Until Phase 13** the checkout page has no PAN field, so an order above ₹2,00,000 can't be paid there.
+- No new packages; five new tables. Test results: backend unit 556 passed · shared 186 · coming-soon 72 · all 22 backend test
+  files · scripts, pins, audit, format OK · backend build OK · COD blocks page tried in a real browser.
 
 ### Phase 5, Task 5.3 · Delivery options, fees and dates (23 Dec 2026)
 ADR 0020. CO-05, CT-06 (data), PD-09 (dates and same-day), AD-13 (delivery times, holidays).
@@ -543,7 +559,7 @@ Full phase-by-phase checklist (done, paused, left, and the information needed fr
 2. Owner: run `pnpm tunnel:up` and `pnpm alert:test` once on your computer (they can't run from the build sandbox).
 3. Owner: try the import and the admin pages (`pnpm dev:up`, then admin → Import catalogue).
 4. Owner: download the pincode file and load it once (`docs/pincode-list.md`).
-5. Phase 5, Task 5.4 (COD and PAN), then 5.5–5.6.
+5. Phase 5, Task 5.5 (offers), then 5.6 (totals).
 
 ## Open questions for the owner
 Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.

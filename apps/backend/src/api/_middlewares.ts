@@ -14,6 +14,8 @@ import {
   pricesOfList,
   type WantedPrice,
 } from "../catalogue/mrp-check"
+import { checkCart } from "../checkout/facts"
+import { noteBlockedPincode, noteOrderSignals } from "../checkout/signals"
 import { recordPriceChange, variantsOfPriceLists } from "../catalogue/price-history"
 import { sqlFrom } from "../lib/db"
 import { RateLimiter } from "../lib/rate-limit"
@@ -135,6 +137,31 @@ export function refuseUnprovenContact(
   next()
 }
 
+/** For notes that help the checks of an order: a problem with them must never stop a customer. */
+async function withoutStopping(
+  req: MedusaRequest,
+  problem: string,
+  work: () => Promise<void>,
+): Promise<void> {
+  try {
+    await work()
+  } catch (error) {
+    req.scope.resolve(ContainerRegistrationKeys.LOGGER).error(problem, error as Error)
+  }
+}
+
+/** From which phone number, address and connection an order comes (AD-17). TODO(Phase 6): also for cash orders. */
+export async function noteOrderAttempt(
+  req: MedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction,
+): Promise<void> {
+  await withoutStopping(req, "Could not note where an order comes from", () =>
+    noteOrderSignals(sqlFrom(req.scope), String(req.params.id), clientIp(req)),
+  )
+  next()
+}
+
 const ADDRESS_FLAGS = ["address_name", "is_default_shipping", "is_default_billing"]
 
 const refuseAddress = (res: MedusaResponse, problems: Record<string, string>): void => {
@@ -187,6 +214,12 @@ export async function checkCartAddresses(
     const checked = await checkAddress(sqlFrom(req.scope), parts)
     if ("problems" in checked) return refuseAddress(res, checked.problems)
     body[name] = { ...(id === undefined ? {} : { id }), ...checked.address }
+    if (name === "shipping_address") {
+      const { postal_code, phone } = checked.address
+      await withoutStopping(req, "Could not note a blocked pincode", () =>
+        noteBlockedPincode(sqlFrom(req.scope), String(postal_code), String(phone)),
+      )
+    }
   }
   replaceBody(req, body)
   next()
@@ -262,6 +295,29 @@ export async function refuseWhilePaymentIsOff(
     res.status(503).json({
       type: "online_payment_off",
       message: "Online payment isn't available right now. Please try again later.",
+    })
+    return
+  }
+  next()
+}
+
+/** Above ₹2 lakh nobody can start paying before the PAN is given, or that there is none (CO-16, T13). */
+export async function refuseWithoutPan(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction,
+): Promise<void> {
+  const sql = sqlFrom(req.scope)
+  const [link] = await sql<{ cart_id: string }>(
+    "select cart_id from cart_payment_collection where payment_collection_id = ? and deleted_at is null",
+    [String(req.params.id)],
+  )
+  const checked =
+    link && (await checkCart(sql, link.cart_id, { ip: clientIp(req), payment: "online" }))
+  if (checked?.decision.panRequired && !checked.tax_identity) {
+    res.status(400).json({
+      type: "pan_required",
+      message: "Orders above ₹2,00,000 need your PAN. It is required by law.",
     })
     return
   }

@@ -31,7 +31,7 @@ medusaIntegrationTestRunner({
       (await sql<{ n: number }>("select count(*)::int as n from pincode_office"))[0]?.n
 
     describe("GET /store/pincode/:pin", () => {
-      it("gives city, district, state and GST code, and doesn't guess about COD", async () => {
+      it("gives city, district, state and GST code, delivery and COD", async () => {
         const { status, data, headers } = (await send("GET /store/pincode/110043")) as any
         expect(status).toBe(200)
         expect(data.pincode).toEqual({
@@ -41,7 +41,7 @@ medusaIntegrationTestRunner({
           state: "Delhi",
           state_gst_code: "07",
           deliverable: true,
-          cod_allowed: null,
+          cod_allowed: true,
           same_day_eligible: false,
         })
         // Delivery dates change during the day (Task 5.3)

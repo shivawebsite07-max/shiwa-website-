@@ -71,6 +71,8 @@ it("lists every kind of data that PRD §19 gives a time", () => {
   expect(RETENTION_RULES.map(({ name }) => name)).toEqual([
     "message_log",
     "guest_orders_after_deletion",
+    "order_checks",
+    "tax_identity_of_orders",
     "application_logs",
     "return_media",
     "cod_bank_details",
