@@ -15,7 +15,7 @@ const HEADER = "officename,pincode,officetype,delivery,district,statename"
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
-    const { send, sql, logIn, address, shop } = shopVisitors(api, getContainer)
+    const { send, startPaying, sql, logIn, address, shop } = shopVisitors(api, getContainer)
 
     let folder = ""
     beforeAll(async () => {
@@ -267,12 +267,7 @@ medusaIntegrationTestRunner({
       await send(`POST /store/carts/${cart}/shipping-methods`, me.headers, {
         option_id: shop().optionId,
       })
-      const pay = await send("POST /store/payment-collections", me.headers, { cart_id: cart })
-      await send(
-        `POST /store/payment-collections/${pay.data.payment_collection.id}/payment-sessions`,
-        me.headers,
-        { provider_id: "pp_system_default" },
-      )
+      await startPaying(cart, me.headers)
       const bought = await send(`POST /store/carts/${cart}/complete`, me.headers)
       expect(bought.data.type).toBe("order")
       const orderAddress = async () => {

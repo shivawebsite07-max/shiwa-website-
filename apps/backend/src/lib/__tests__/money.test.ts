@@ -1,4 +1,5 @@
 import { BigNumber } from "@medusajs/framework/utils"
+import fc from "fast-check"
 import { describe, expect, it } from "vitest"
 import {
   MAX_PAISE,
@@ -12,6 +13,7 @@ import {
   percentOf,
   roundMedusaAmount,
   roundTogether,
+  shareOut,
   splitInclusive,
   toMedusaAmount,
   toPaise,
@@ -298,6 +300,44 @@ describe("roundTogether (one discount over several lines)", () => {
 
   it.each(["", "abc", "-1", "1e3", ".5"])("refuses %j", (wrong) => {
     expect(() => roundTogether([wrong])).toThrow(MoneyError)
+  })
+})
+
+describe("shareOut", () => {
+  it.each([
+    [5_000, [80_000, 20_000], [4_000, 1_000]],
+    [100, [1, 1, 1].map((n) => n * 1_000), [34, 33, 33]],
+    [3, [1, 1, 1], [1, 1, 1]],
+    [1, [10, 0, 30], [0, 0, 1]],
+    [0, [0, 0], [0, 0]],
+    [0, [], []],
+  ])("%d over %j is %j", (amount, prices, shares) => {
+    expect(shareOut(amount, prices)).toEqual(shares)
+  })
+
+  it.each([
+    [-1, [5]],
+    [6, [5]],
+    [1, []],
+    [1, [-1, 5]],
+    [0.5, [5]],
+  ])("refuses %d over %j", (amount, prices) => {
+    expect(() => shareOut(amount, prices)).toThrow(MoneyError)
+  })
+
+  it("always adds up, whatever the prices", () => {
+    const prices = fc.array(fc.nat({ max: 50_000_00 }), { minLength: 1, maxLength: 20 })
+    fc.assert(
+      fc.property(prices, fc.nat({ max: 10_000 }), (list, part) => {
+        const amount = Math.floor((list.reduce((a, b) => a + b, 0) * part) / 10_000)
+        const shares = shareOut(amount, list)
+        expect(shares.reduce((a, b) => a + b, 0)).toBe(amount)
+        shares.forEach((share, i) => {
+          expect(share).toBeGreaterThanOrEqual(0)
+          expect(share).toBeLessThanOrEqual(list[i] as number)
+        })
+      }),
+    )
   })
 })
 

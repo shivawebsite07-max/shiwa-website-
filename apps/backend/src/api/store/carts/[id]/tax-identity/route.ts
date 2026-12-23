@@ -5,22 +5,24 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
 
-import { checkCart } from "../../../../../checkout/facts"
 import { maskPan, saveTaxIdentity, taxIdentitySchema } from "../../../../../checkout/tax-identity"
+import { computeCheckoutTotals } from "../../../../../checkout/totals"
 import { sqlFrom } from "../../../../../lib/db"
 import { clientIp, notFound, parse } from "../../../../_lib"
 
 export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<void> {
   const input = parse(taxIdentitySchema, req.body)
-  const sql = sqlFrom(req.scope)
   const cartId = String(req.params.id)
-  const checked = await checkCart(sql, cartId, { ip: clientIp(req), payment: "online" })
-  if (!checked) throw notFound("Cart")
+  const totals = await computeCheckoutTotals(req.scope, cartId, {
+    paymentMethod: "online",
+    ip: clientIp(req),
+  })
+  if (!totals) throw notFound("Cart")
   // Data we don't need is never collected
-  if (!checked.decision.panRequired) {
+  if (!totals.decision.panRequired) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "This order doesn't need a PAN.")
   }
-  await saveTaxIdentity(sql, cartId, input)
+  await saveTaxIdentity(sqlFrom(req.scope), cartId, input)
   res.setHeader("Cache-Control", "no-store")
   res.json({
     tax_identity: { kind: input.kind, masked: input.kind === "pan" ? maskPan(input.pan) : null },

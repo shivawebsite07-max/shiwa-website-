@@ -9,9 +9,12 @@ import Shipping from "@modules/checkout/components/shipping"
 export default async function CheckoutForm({
   cart,
   customer,
+  totalVersion,
 }: {
   cart: HttpTypes.StoreCart | null
   customer: HttpTypes.StoreCustomer | null
+  /** Of the total that this page shows */
+  totalVersion: string
 }) {
   if (!cart) {
     return null
@@ -30,7 +33,7 @@ export default async function CheckoutForm({
 
       <Shipping cart={cart} availableShippingMethods={shippingMethods} />
 
-      <Payment cart={cart} availablePaymentMethods={paymentMethods} />
+      <Payment cart={cart} availablePaymentMethods={paymentMethods} totalVersion={totalVersion} />
 
       <Review cart={cart} />
     </div>

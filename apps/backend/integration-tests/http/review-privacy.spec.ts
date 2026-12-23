@@ -23,7 +23,7 @@ jest.setTimeout(120 * 1000)
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
-    const { send, sql, logIn, address, shop } = shopVisitors(api, getContainer)
+    const { send, startPaying, sql, logIn, address, shop } = shopVisitors(api, getContainer)
 
     async function logInWith(email: string) {
       const account = await accountOf(getContainer(), { channel: "email", to: email })
@@ -100,11 +100,7 @@ medusaIntegrationTestRunner({
         address: home,
       })
       // The route the storefront uses (sdk.store.payment.initiatePaymentSession). The helper skips the customer.
-      const paid = await send(
-        `POST /store/payment-collections/${cart.collectionId}/payment-sessions`,
-        me.headers,
-        { provider_id: "pp_system_default" },
-      )
+      const paid = await startPaying(cart.cartId, me.headers)
       expect(paid.status).toBe(200)
       const done = await send(`POST /store/carts/${cart.cartId}/complete`, me.headers, {})
       expect(done.data.type).toBe("order")

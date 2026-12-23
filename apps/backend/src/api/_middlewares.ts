@@ -14,14 +14,16 @@ import {
   pricesOfList,
   type WantedPrice,
 } from "../catalogue/mrp-check"
-import { checkCart } from "../checkout/facts"
+import { acceptPrices, computeCheckoutTotals, showTotals } from "../checkout/totals"
 import { noteBlockedPincode, noteOrderSignals } from "../checkout/signals"
 import { recordPriceChange, variantsOfPriceLists } from "../catalogue/price-history"
 import { sqlFrom } from "../lib/db"
 import { holdCoupon, isHeld, removeCoupon } from "../offers/cart-coupon"
 import { RateLimiter } from "../lib/rate-limit"
+import { reportTampering } from "../lib/security-log"
 import { checkAddress } from "../pincodes/check-address"
 import { getSetting } from "../settings"
+import { findAccess } from "./_guards/access"
 import { adminId, clientIp } from "./_lib"
 
 const refuse = (message: string) => new MedusaError(MedusaError.Types.INVALID_DATA, message)
@@ -311,26 +313,6 @@ async function cartOfPayment(req: MedusaRequest): Promise<string | undefined> {
   return link?.cart_id
 }
 
-/** Above ₹2 lakh nobody can start paying before the PAN is given, or that there is none (CO-16, T13). */
-export async function refuseWithoutPan(
-  req: MedusaRequest,
-  res: MedusaResponse,
-  next: MedusaNextFunction,
-): Promise<void> {
-  const cartId = await cartOfPayment(req)
-  const checked = cartId
-    ? await checkCart(sqlFrom(req.scope), cartId, { ip: clientIp(req), payment: "online" })
-    : null
-  if (checked?.decision.panRequired && !checked.tax_identity) {
-    res.status(400).json({
-      type: "pan_required",
-      message: "Orders above ₹2,00,000 need your PAN. It is required by law.",
-    })
-    return
-  }
-  next()
-}
-
 /**
  * Holds the coupon for this payment (T35). If it can't be used any more, the customer is told once and sees the new
  * total before trying again; nobody ever pays more than what was shown.
@@ -360,6 +342,80 @@ export async function holdCouponForPayment(
 ): Promise<void> {
   const cartId = await cartOfPayment(req)
   if (!cartId || (await couponIsFine(req, res, cartId))) next()
+}
+
+/** The `version` of the totals that the customer has in front of them */
+export const TOTAL_VERSION_HEADER = "x-total-version"
+
+/**
+ * The last look before a payment (Task 5.6; CO-15, CT-05, CO-16, T13, T33): the PAN is there, every piece can still be
+ * bought, and the total is the one the customer has seen. The answer has the new totals, for the page to show.
+ * TODO(Phase 6): the payment is made for `grand_total_paise` of these totals, not for Medusa's total.
+ */
+export async function checkTotalBeforePayment(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction,
+): Promise<void> {
+  const cartId = await cartOfPayment(req)
+  const totals =
+    cartId &&
+    (await computeCheckoutTotals(req.scope, cartId, {
+      paymentMethod: "online",
+      ip: clientIp(req),
+    }))
+  if (!totals) return next()
+  if (totals.decision.panRequired && !totals.tax_identity) {
+    res.status(400).json({
+      type: "pan_required",
+      message: "Orders above ₹2,00,000 need your PAN. It is required by law.",
+    })
+    return
+  }
+  const seen = String(req.headers[TOTAL_VERSION_HEADER] ?? "")
+  const refuseWith = (type: string, message: string) =>
+    res.status(409).json({ type, message, totals: showTotals(totals, seen) })
+  if (!totals.can_pay) {
+    const problem = totals.warnings.find(({ blocking }) => blocking)
+    refuseWith("cannot_pay", problem?.text ?? "Your cart is empty. Add a piece first.")
+    return
+  }
+  if (seen !== totals.version) {
+    const text = "The total of your order has changed. Please check it before you pay."
+    refuseWith("total_changed", text)
+    return
+  }
+  await acceptPrices(sqlFrom(req.scope), totals)
+  next()
+}
+
+const BUYING = /^\/store\/(carts|payment-collections|shipping-options|orders)(\/|$)/i
+const MONEY_WORDS = /(^|_)(price|total|subtotal|amount|discount|fee|tax|saving|paise|mrp)s?(_|$)/
+
+/** Names of fields that say what something costs, also deep inside "data" or "metadata" */
+export function moneyFields(value: unknown, depth = 0): string[] {
+  if (!value || typeof value !== "object" || depth > 5) return []
+  return Object.entries(value).flatMap(([name, inner]) => {
+    const words = name.replace(/([a-z])([A-Z])/g, "$1_$2").toLowerCase()
+    return [
+      ...(!Array.isArray(value) && MONEY_WORDS.test(words) ? [name.slice(0, 40)] : []),
+      ...moneyFields(inner, depth + 1),
+    ]
+  })
+}
+
+/** Only the shop decides what something costs. A browser that sends an amount is refused, and noted (T33, rule 2). */
+export function refusePrices(
+  req: MedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction,
+): void {
+  const path = req.originalUrl.split("?")[0] ?? ""
+  const fields = BUYING.test(path) ? moneyFields(req.body) : []
+  if (fields.length === 0) return next()
+  const route = findAccess(req.method, path)?.route ?? "unknown"
+  reportTampering(req, { ip: clientIp(req), route, fields })
+  throw refuse("Prices and totals are worked out by the shop and can't be sent.")
 }
 
 /** TODO(Phase 6): an order that is already paid must never be refused here. Until then nothing can be paid. */

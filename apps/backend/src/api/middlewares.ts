@@ -25,7 +25,8 @@ import {
   refusePromoCodes,
   refuseUnprovenContact,
   refuseWhilePaymentIsOff,
-  refuseWithoutPan,
+  checkTotalBeforePayment,
+  refusePrices,
   useCouponsPage,
   receiveImportFiles,
 } from "./_middlewares"
@@ -57,7 +58,10 @@ export default defineMiddlewares({
   errorHandler: reportingErrorHandler,
   routes: [
     // Logins and ownership (Tasks 4.2 and 4.3, ADRs 0014 and 0015). The first two run before everything else on these paths.
-    { matcher: "/store/{*splat}", middlewares: [guardCustomerSession, guardOwnership] },
+    {
+      matcher: "/store/{*splat}",
+      middlewares: [guardCustomerSession, guardOwnership, refusePrices],
+    },
     { matcher: "/auth/{*splat}", middlewares: [staffLoginOnly] },
     // Against floods only; the real limits on codes are in src/auth/codes.ts
     { method: ["POST"], matcher: "/store/auth/otp/{*splat}", middlewares: [limitPerMinute(60)] },
@@ -83,11 +87,11 @@ export default defineMiddlewares({
     ...["/store/payment-collections", "/store/payment-collections/:id/payment-sessions"].map(
       (matcher) => ({ method: ["POST" as const], matcher, middlewares: [refuseWhilePaymentIsOff] }),
     ),
-    // COD and PAN rules (Task 5.4, ADR 0021)
+    // The coupon is held first, so that the total is the one with the coupon (Tasks 5.4 to 5.6, ADRs 0021 to 0023)
     {
       method: ["POST"],
       matcher: "/store/payment-collections/:id/payment-sessions",
-      middlewares: [refuseWithoutPan, holdCouponForPayment],
+      middlewares: [holdCouponForPayment, checkTotalBeforePayment],
     },
     {
       method: ["POST"],
@@ -101,6 +105,7 @@ export default defineMiddlewares({
       middlewares: [refusePromoCodes],
     })),
     { method: ["POST"], matcher: "/store/carts/:id/coupon", middlewares: [limitPerMinute(30)] },
+    { method: ["POST"], matcher: "/store/carts/:id/gift-wrap", middlewares: [limitPerMinute(30)] },
     ...["promotions", "campaigns"].flatMap((name) =>
       [`/admin/${name}`, `/admin/${name}/{*splat}`].map((matcher) => ({
         // Without "method" it runs before Medusa's own check of the form

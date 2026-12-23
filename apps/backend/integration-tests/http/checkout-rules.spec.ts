@@ -2,7 +2,7 @@
 /** COD, PAN and order checks on real carts (Task 5.4; CO-07, CO-16, AD-17, PD-09, T13; docs/adr/0021). */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 
-import { checkCart } from "../../src/checkout/facts"
+import { computeCheckoutTotals } from "../../src/checkout/totals"
 import { forgetOldChecks, recordRefusal } from "../../src/checkout/signals"
 import { readPan } from "../../src/checkout/tax-identity"
 import { sqlFrom } from "../../src/lib/db"
@@ -20,7 +20,7 @@ const PAN = "ABCDE1234F"
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
-    const { send, sql, address, shop, logIn } = shopVisitors(api, getContainer)
+    const { send, startPaying, sql, address, shop, logIn } = shopVisitors(api, getContainer)
 
     /** A size at this price, in rupees */
     async function piece(code: string, rupees: number): Promise<string> {
@@ -48,17 +48,10 @@ medusaIntegrationTestRunner({
     const setCod = (change: object) =>
       saveSetting(getContainer(), "cod", { ...SETTINGS.cod.parse({}), ...change }, "test")
     const reasons = async (cart: string, payment: "cod" | "online", ip = newIp()) =>
-      (await checkCart(sqlFrom(getContainer()), cart, { ip, payment }))?.decision.reviewReasons
+      (await computeCheckoutTotals(getContainer(), cart, { ip, paymentMethod: payment }))?.decision
+        .reviewReasons
     const give = (cart: string, body: object) =>
       send(`POST /store/carts/${cart}/tax-identity`, {}, body)
-    async function startPaying(cart: string) {
-      const { data } = await send("POST /store/payment-collections", {}, { cart_id: cart })
-      return send(
-        `POST /store/payment-collections/${data.payment_collection.id}/payment-sessions`,
-        {},
-        { provider_id: "pp_system_default" },
-      )
-    }
     const choose = (cart: string) =>
       send(`POST /store/carts/${cart}/shipping-methods`, {}, { option_id: shop().optionId })
     /** The way a customer buys, over the shop's own routes */

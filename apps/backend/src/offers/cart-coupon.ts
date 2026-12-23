@@ -29,7 +29,16 @@ import {
 } from "./rules"
 
 type Payment = CouponFacts["payment"]
-export type Chosen = { coupon: Coupon; problem: CouponProblem | null; facts: CartFacts }
+export type Chosen = {
+  coupon: Coupon
+  problem: CouponProblem | null
+  /** It has ended, but this cart began to pay before that */
+  kept: boolean
+  facts: CartFacts
+}
+
+/** What can happen to a coupon while a customer pays, without them doing anything */
+const ENDED: CouponProblem["code"][] = ["unknown", "expired", "limit_reached"]
 
 /** The coupon of a cart and whether it still fits. Null when there is none. */
 export async function chosenCoupon(
@@ -37,18 +46,16 @@ export async function chosenCoupon(
   cartId: string,
   payment: Payment,
 ): Promise<Chosen | null> {
-  const [row] = await sql<{ promotion_id: string }>(
-    "select promotion_id from cart_coupon where cart_id = ?",
+  const [row] = await sql<{ promotion_id: string; held: boolean }>(
+    "select promotion_id, coalesce(held_until > now(), false) as held from cart_coupon where cart_id = ?",
     [cartId],
   )
   const [coupon] = row ? await readCoupons(sql, { promotion_id: row.promotion_id }) : []
   if (!coupon) return null
   const facts = await cartFacts(sql, cartId, payment)
-  return {
-    coupon,
-    facts,
-    problem: couponProblem(coupon, await couponFacts(sql, cartId, coupon, facts)),
-  }
+  const problem = couponProblem(coupon, await couponFacts(sql, cartId, coupon, facts))
+  const kept = row?.held === true && problem !== null && ENDED.includes(problem.code)
+  return { coupon, facts, problem: kept ? null : problem, kept }
 }
 
 /** Lets Medusa work out the cart again: our hook tells it which coupon fits, our delivery fee follows. */
@@ -58,7 +65,7 @@ async function refreshCart(container: MedusaContainer, cartId: string): Promise<
   })
 }
 
-async function assertOpen(sql: Sql, cartId: string): Promise<void> {
+export async function assertOpen(sql: Sql, cartId: string): Promise<void> {
   const [cart] = await sql<{ done: boolean }>(
     "select completed_at is not null as done from cart where id = ? and deleted_at is null",
     [cartId],
@@ -143,9 +150,11 @@ export async function holdCoupon(
     const personal = coupon.first_order_only || coupon.per_customer_limit !== null
     const problem = chosen.problem ?? (personal && !hash ? PHONE_NEEDED : null)
     await sql(
-      `update cart_coupon set held_until = case when ? then now() + make_interval(mins => ?) end,
+      // One that has ended isn't held any longer than it was
+      `update cart_coupon set held_until =
+           case when ? then held_until when ? then now() + make_interval(mins => ?) end,
          customer_id = ?, phone_hash = ?, updated_at = now() where cart_id = ?`,
-      [problem === null, reservation_minutes, buyer.customer_id, hash, cartId],
+      [chosen.kept, problem === null, reservation_minutes, buyer.customer_id, hash, cartId],
     )
     return problem
   })
@@ -178,7 +187,7 @@ export type Offers = {
   coupons: (ShownCoupon & { usable: boolean; problem: CouponProblem | null })[]
 }
 
-async function savingRules(sql: Sql) {
+export async function savingRules(sql: Sql) {
   const [payment, switches] = await Promise.all([
     readSetting(sql, "payment"),
     readSetting(sql, "switches"),

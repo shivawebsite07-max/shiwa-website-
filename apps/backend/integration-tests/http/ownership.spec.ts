@@ -63,6 +63,7 @@ medusaIntegrationTestRunner({
       "POST /store/carts/:id/line-items/:line_id": { quantity: 2 },
       "POST /store/carts/:id/tax-identity": { kind: "form97", no_pan: true },
       "POST /store/carts/:id/coupon": { code: "UNKNOWN" },
+      "POST /store/carts/:id/gift-wrap": { message: "Test" },
       "POST /store/payment-collections/:id/payment-sessions": { provider_id: "pp_system_default" },
       "POST /store/payment-collections/:id/payment-sessions/:session_id": { client_data: {} },
     }

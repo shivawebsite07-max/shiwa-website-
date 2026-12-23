@@ -15,7 +15,7 @@ const MUMBAI = { postal_code: "400001", city: "Mumbai" }
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
-    const { send, sql, address, shop } = shopVisitors(api, getContainer)
+    const { send, startPaying, sql, address, shop } = shopVisitors(api, getContainer)
     /** ₹500, five on the shelf */
     let bangle = ""
     beforeEach(async () => {
@@ -97,11 +97,12 @@ medusaIntegrationTestRunner({
       const asked = await send(
         `POST /store/shipping-options/${delivery.options[0].id}/calculate`,
         {},
-        { cart_id: cart.id, data: { amount: 1 } },
+        { cart_id: cart.id, data: { speed: "free" } },
       )
       expect([asked.status, asked.data.shipping_option.amount]).toEqual([200, 79])
-      // What a visitor sends along changes nothing
-      expect((await choose(cart.id, delivery.options[0].id, { amount: 1 })).status).toBe(200)
+      // What a visitor sends along changes nothing, and a price is refused (T33)
+      expect((await choose(cart.id, delivery.options[0].id, { amount: 1 })).status).toBe(400)
+      expect((await choose(cart.id, delivery.options[0].id, { speed: "free" })).status).toBe(200)
       expect(await chosen(cart.id)).toEqual([["Standard delivery", 79, {}]])
 
       await send(
@@ -220,12 +221,7 @@ medusaIntegrationTestRunner({
     it("an order keeps the fee, with its GST", async () => {
       const cart = await newCart(1, MUMBAI)
       await choose(cart.id, await idOf("standard"))
-      const pay = await send("POST /store/payment-collections", {}, { cart_id: cart.id })
-      await send(
-        `POST /store/payment-collections/${pay.data.payment_collection.id}/payment-sessions`,
-        {},
-        { provider_id: "pp_system_default" },
-      )
+      await startPaying(cart.id)
       const bought = await send(`POST /store/carts/${cart.id}/complete`)
       expect(bought.data.type).toBe("order")
       const [row] = await sql<{ amount: string; code: string; rate: string }>(

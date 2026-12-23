@@ -63,65 +63,82 @@ export async function exportData(container: MedusaContainer, customerId: string)
   const address = (name: string) => [...ADDRESS, "metadata"].map((field) => `${name}.${field}`)
   const items = ["title", "variant_sku", "quantity", "unit_price"].map((field) => `items.${field}`)
 
-  const [customers, orders, carts, sessions, consents, messages, guestOrders, pans, cod, coupons] =
-    await Promise.all([
-      query.graph({
-        entity: "customer",
-        fields: ["first_name", "last_name", "company_name", "created_at", ...address("addresses")],
-        filters: { id: customerId },
-      }),
-      query.graph({
-        entity: "order",
-        fields: [
-          "display_id",
-          "created_at",
-          "status",
-          "email",
-          "total",
-          ...items,
-          ...address("shipping_address"),
-          ...address("billing_address"),
-        ],
-        filters: { id: orderIds },
-      }),
-      query.graph({
-        entity: "cart",
-        fields: ["created_at", "completed_at", "email", ...items, ...address("shipping_address")],
-        filters: { customer_id: customerId },
-      }),
-      sqlFrom(container)<{ logged_in_at: Date; logged_out_at: Date | null }>(
-        `select created_at as logged_in_at, ended_at as logged_out_at from customer_session
+  const [
+    customers,
+    orders,
+    carts,
+    sessions,
+    consents,
+    messages,
+    guestOrders,
+    pans,
+    cod,
+    coupons,
+    cards,
+  ] = await Promise.all([
+    query.graph({
+      entity: "customer",
+      fields: ["first_name", "last_name", "company_name", "created_at", ...address("addresses")],
+      filters: { id: customerId },
+    }),
+    query.graph({
+      entity: "order",
+      fields: [
+        "display_id",
+        "created_at",
+        "status",
+        "email",
+        "total",
+        ...items,
+        ...address("shipping_address"),
+        ...address("billing_address"),
+      ],
+      filters: { id: orderIds },
+    }),
+    query.graph({
+      entity: "cart",
+      fields: ["created_at", "completed_at", "email", ...items, ...address("shipping_address")],
+      filters: { customer_id: customerId },
+    }),
+    sqlFrom(container)<{ logged_in_at: Date; logged_out_at: Date | null }>(
+      `select created_at as logged_in_at, ended_at as logged_out_at from customer_session
        where customer_id = ? order by created_at`,
-        [customerId],
-      ),
-      privacyOf(container).consentHistory([customerId, ...guestIds]),
-      container
-        .resolve<MessagesModuleService>(MESSAGES_MODULE)
-        .messagesTo(contacts.map(messageReceiverHash)),
-      sqlFrom(container)<{ number: string; placed_at: Date; status: string }>(
-        `select display_id::text as number, created_at as placed_at, status from "order"
+      [customerId],
+    ),
+    privacyOf(container).consentHistory([customerId, ...guestIds]),
+    container
+      .resolve<MessagesModuleService>(MESSAGES_MODULE)
+      .messagesTo(contacts.map(messageReceiverHash)),
+    sqlFrom(container)<{ number: string; placed_at: Date; status: string }>(
+      `select display_id::text as number, created_at as placed_at, status from "order"
        where id = any(?) order by display_id`,
-        [asGuest],
-      ),
-      sqlFrom(container)<{ kind: string; masked: string | null; given_at: Date }>(
-        `select t.kind, t.masked, t.updated_at as given_at from tax_identity t
+      [asGuest],
+    ),
+    sqlFrom(container)<{ kind: string; masked: string | null; given_at: Date }>(
+      `select t.kind, t.masked, t.updated_at as given_at from tax_identity t
        left join cart c on c.id = t.cart_id left join order_cart l on l.cart_id = t.cart_id
        where c.customer_id = ? or l.order_id = any(?) order by t.updated_at`,
-        [customerId, orderIds],
-      ),
-      codHistory(
-        sqlFrom(container),
-        customerId,
-        contacts.filter((contact) => !contact.includes("@")),
-      ),
-      sqlFrom(container)<{ code: string; ordered: boolean; chosen_at: Date }>(
-        `select p.code, l.order_id is not null as ordered, h.created_at as chosen_at from cart_coupon h
+      [customerId, orderIds],
+    ),
+    codHistory(
+      sqlFrom(container),
+      customerId,
+      contacts.filter((contact) => !contact.includes("@")),
+    ),
+    sqlFrom(container)<{ code: string; ordered: boolean; chosen_at: Date }>(
+      `select p.code, l.order_id is not null as ordered, h.created_at as chosen_at from cart_coupon h
        join promotion p on p.id = h.promotion_id left join cart c on c.id = h.cart_id
        left join order_cart l on l.cart_id = h.cart_id
        where c.customer_id = ? or h.customer_id = ? or l.order_id = any(?) order by h.created_at`,
-        [customerId, customerId, orderIds],
-      ),
-    ])
+      [customerId, customerId, orderIds],
+    ),
+    sqlFrom(container)<{ message: string | null; written_at: Date }>(
+      `select g.message, g.updated_at as written_at from cart_gift_wrap g
+       left join cart c on c.id = g.cart_id left join order_cart l on l.cart_id = g.cart_id
+       where c.customer_id = ? or l.order_id = any(?) order by g.updated_at`,
+      [customerId, orderIds],
+    ),
+  ])
 
   const [account] = customers.data as unknown as (Record<string, unknown> & {
     addresses: Address[]
@@ -166,6 +183,7 @@ export async function exportData(container: MedusaContainer, customerId: string)
     pan: pans,
     cash_on_delivery: { blocked_by_staff: cod.cod_blocked, refused_parcels: cod.refusals },
     coupons,
+    gift_cards: cards,
     logins: sessions,
     consents,
     messages,

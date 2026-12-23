@@ -7,6 +7,7 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 
 import { loginsOf } from "../auth/codes"
+import { forgetGiftWraps } from "../checkout/gift-wrap"
 import { forgetChecksOf } from "../checkout/signals"
 import { sqlFrom } from "../lib/db"
 import { requireEnv } from "../lib/env"
@@ -75,6 +76,7 @@ async function work(container: MedusaContainer, request: ErasureRow): Promise<vo
   // Needs the carts to know which PANs belong to an order
   await forgetChecksOf(sqlFrom(container), customerIds, person?.contacts ?? [])
   await forgetCouponsOf(sqlFrom(container), customerIds, person?.contacts ?? [])
+  await forgetGiftWraps(sqlFrom(container), { customerIds })
   const carts = await eraseCarts(container, customerIds)
   // Nothing new can be bought from here on. An order that slipped in keeps its address: the nightly job tries again
   // until it is delivered, and the owner hears of it.
@@ -242,6 +244,7 @@ async function eraseOrders(
   const sql = sqlFrom(container)
   const module = container.resolve(Modules.ORDER)
   const messages = await messagesOf(container).forgetReceivers([], orderIds)
+  await forgetGiftWraps(sql, { orderIds })
 
   // An address that was corrected later stays in the database; only the list of changes still knows its id
   const changes = await sql<{ id: string; type: string | null; address_ids: string[] }>(

@@ -236,22 +236,55 @@ export async function setShippingMethod({
     .catch(medusaError)
 }
 
+/** Everything a cart costs, worked out by the server in whole paise (docs/pricing.md in the project's root). */
+export type CheckoutTotals = {
+  version: string
+  subtotal_paise: number
+  discount_total_paise: number
+  prepaid_saving_paise: number
+  shipping_paise: number
+  shipping_is_estimate: boolean
+  gift_wrap_paise: number
+  cod_fee_paise: number
+  grand_total_paise: number
+  coupon: { code: string; label: string; free_delivery: boolean } | null
+  online_saving_text: string | null
+  warnings: { code: string; text: string; blocking: boolean; line_id?: string }[]
+  can_pay: boolean
+}
+
+/** Ask for this before `retrieveCart`: it also brings the prices of the cart up to date. */
+export async function getTotals(payment?: "online" | "cod"): Promise<CheckoutTotals | null> {
+  const cartId = await getCartId()
+  if (!cartId) return null
+  return sdk.client
+    .fetch<{ totals: CheckoutTotals }>(`/store/carts/${cartId}/totals`, {
+      query: payment ? { payment } : {},
+      headers: { ...(await getAuthHeaders()) },
+      cache: "no-store",
+    })
+    .then(({ totals }) => totals)
+    .catch(() => null)
+}
+
+/**
+ * `totalVersion` says which total the customer has in front of them. If another one is right by now, the server refuses
+ * and the page shows the new one. The error comes back as a value: Next.js hides the text of thrown ones.
+ */
 export async function initiatePaymentSession(
   cart: HttpTypes.StoreCart,
   data: HttpTypes.StoreInitializePaymentSession,
-) {
-  const headers = {
-    ...(await getAuthHeaders()),
+  totalVersion: string,
+): Promise<{ error: string | null }> {
+  const headers = { ...(await getAuthHeaders()), "x-total-version": totalVersion }
+  let error: string | null = null
+  try {
+    await sdk.store.payment.initiatePaymentSession(cart, data, {}, headers)
+  } catch (problem) {
+    error = errorMessage(problem)
   }
-
-  return sdk.store.payment
-    .initiatePaymentSession(cart, data, {}, headers)
-    .then(async (resp) => {
-      const cartCacheTag = await getCacheTag("carts")
-      revalidateTag(cartCacheTag, { expire: 0 })
-      return resp
-    })
-    .catch(medusaError)
+  revalidateTag(await getCacheTag("carts"), { expire: 0 })
+  return { error }
 }
 
 /** What the shop answers about the coupon of a cart (docs/adr/0022). Phase 13.3 also shows the list and the saving. */

@@ -24,3 +24,11 @@ export const convertToLocale = ({
       }).format(amount)
     : amount.toString()
 }
+
+/** Whole paise, as our own backend sends them, for showing only: 249750 → "₹2,497.50", 9900 → "₹99" */
+export const showPaise = (paise: number): string =>
+  new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    minimumFractionDigits: paise % 100 === 0 ? 0 : 2,
+  }).format(paise / 100)

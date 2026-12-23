@@ -176,6 +176,24 @@ export function toMedusaAmount(paise: Paise): string {
   return fromPaise(paise)
 }
 
+/**
+ * Whole parts of a whole: every exact value (counted in `unit`ths of a paisa) is cut off, and the paise that are
+ * missing go to the largest cut-off parts, the first one when they are equal.
+ */
+function wholeParts(exact: readonly bigint[], unit: bigint, whole: bigint): Paise[] {
+  const parts = exact.map((value) => value / unit)
+  let missing = whole - parts.reduce((sum, value) => sum + value, 0n)
+  const largestFirst = exact
+    .map((value, index) => ({ index, rest: value % unit }))
+    .sort((a, b) => (a.rest === b.rest ? a.index - b.index : a.rest > b.rest ? -1 : 1))
+  for (const { index } of largestFirst) {
+    if (missing <= 0n) break
+    parts[index] = (parts[index] as bigint) + 1n
+    missing -= 1n
+  }
+  return parts.map((value) => assertPaise(Number(value)))
+}
+
 const HAS_DECIMALS = /^(\d+)(?:\.(\d+))?$/
 
 /**
@@ -191,17 +209,22 @@ export function roundTogether(rupees: readonly string[]): Paise[] {
   })
   const paisa = 10n ** BigInt(DIGITS - 2)
   const total = exact.reduce((sum, value) => sum + value, 0n)
-  const parts = exact.map((value) => value / paisa)
-  let missing = (total + paisa / 2n) / paisa - parts.reduce((sum, value) => sum + value, 0n)
-  const largestFirst = exact
-    .map((value, index) => ({ index, rest: value % paisa }))
-    .sort((a, b) => (a.rest === b.rest ? a.index - b.index : a.rest > b.rest ? -1 : 1))
-  for (const { index } of largestFirst) {
-    if (missing <= 0n) break
-    parts[index] = (parts[index] as bigint) + 1n
-    missing -= 1n
+  return wholeParts(exact, paisa, (total + paisa / 2n) / paisa)
+}
+
+/** Shares an amount among lines in proportion to their prices. Exact in total, and no share is above its price. */
+export function shareOut(amountPaise: Paise, prices: readonly Paise[]): Paise[] {
+  const sum = prices.reduce((total, price) => total + BigInt(assertPaise(price)), 0n)
+  const amount = BigInt(assertPaise(amountPaise))
+  if (amount < 0n || amount > sum || prices.some((price) => price < 0)) {
+    throw new MoneyError(`Can't share ${amountPaise} among ${JSON.stringify(prices)}`)
   }
-  return parts.map((value) => assertPaise(Number(value)))
+  if (sum === 0n) return prices.map(() => 0)
+  return wholeParts(
+    prices.map((price) => amount * BigInt(price)),
+    sum,
+    amount,
+  )
 }
 
 /** A percentage of an amount, in hundredths of a percent (500 = 5%), rounded to the nearest paisa. */

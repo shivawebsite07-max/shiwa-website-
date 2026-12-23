@@ -140,7 +140,7 @@ Gate
 - [x] 5.3 Shipping options, delivery promises and same-day rules
 - [x] 5.4 COD rules engine and the PAN rule
 - [x] 5.5 Promotions, coupons and the prepaid saving
-- [ ] 5.6 One source of truth for totals
+- [x] 5.6 One source of truth for totals
 
 Gate
 - [ ] Settings module with every value from `docs/decisions.md`, admin page, audit trail

@@ -142,6 +142,9 @@ export const SETTINGS = {
     })
     .strict(),
 
+  /** CT-08. One wrap with a message card per order. 0 = not offered, until the owner names a price */
+  gift_wrap: z.object({ gift_wrap_price_paise: rupees(0, 10_000) }).strict(),
+
   returns: z
     .object({
       return_window_days: count(90, 7),

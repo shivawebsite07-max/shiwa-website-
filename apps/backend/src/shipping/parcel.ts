@@ -1,8 +1,8 @@
 /** What is in a parcel, from the database (Task 5.3, docs/adr/0020). */
 import { sellable } from "../catalogue/listing"
 import type { Sql } from "../lib/db"
-import { chosenCoupon } from "../offers/cart-coupon"
-import { cartLines } from "../offers/facts"
+import { chosenCoupon, type Chosen } from "../offers/cart-coupon"
+import { cartLines, type Line } from "../offers/facts"
 import { readSetting } from "../settings"
 import { deliveryOptions, freeShipping, type DeliveryOption, type FreeShipping } from "./options"
 import type { Parcel } from "./options"
@@ -11,7 +11,14 @@ import { serviceabilityFrom } from "./serviceability"
 /** Medusa's name for our provider: <identifier>_<id in medusa-config.ts> */
 export const DELIVERY_PROVIDER_ID = "shop_delivery"
 
-type Piece = { ready: boolean; lead_days: number; weight_g: number }
+export type Piece = {
+  ready: boolean
+  /** Can be bought now: on the shelf after the reserve for the shop counter */
+  can_sell: number
+  made_to_order: boolean
+  lead_days: number
+  weight_g: number
+}
 
 /** Live stock and lead time per size, or null for something that isn't in the shop. */
 export async function findPieces(
@@ -46,6 +53,8 @@ export async function findPieces(
         row.variant_id,
         {
           ready,
+          can_sell: row.can_sell,
+          made_to_order: row.made_to_order_days !== null,
           lead_days: ready ? 0 : (row.made_to_order_days ?? 0),
           weight_g: Math.ceil(((row.weight_dg ?? 0) * quantity) / 10),
         },
@@ -54,19 +63,36 @@ export async function findPieces(
   )
 }
 
-type CartParcel = Parcel & { weight_g: number; pincode: string | null; empty: boolean }
+type CartParcel = Parcel & {
+  weight_g: number
+  pincode: string | null
+  empty: boolean
+  /** With the discount of the coupon only if it fits this way of paying */
+  lines: Line[]
+  coupon: Chosen | null
+  /** By variant. One that is missing isn't sold any more. */
+  pieces: Map<string, Piece>
+  /** How many of each variant the cart has */
+  wanted: Map<string, number>
+}
 
-export async function cartParcel(sql: Sql, cartId: string): Promise<CartParcel | null> {
-  const [[cart], lines, coupon] = await Promise.all([
+export async function cartParcel(
+  sql: Sql,
+  cartId: string,
+  payment: Chosen["facts"]["payment"] = null,
+): Promise<CartParcel | null> {
+  const [[cart], saved, coupon] = await Promise.all([
     sql<{ channel: string | null; pincode: string | null }>(
       `select c.sales_channel_id as channel, a.postal_code as pincode
        from cart c left join cart_address a on a.id = c.shipping_address_id where c.id = ?`,
       [cartId],
     ),
     cartLines(sql, cartId),
-    chosenCoupon(sql, cartId, null),
+    chosenCoupon(sql, cartId, payment),
   ])
   if (!cart) return null
+  const fits = coupon !== null && coupon.problem === null
+  const lines = saved.map((line) => (fits ? line : { ...line, discount_paise: 0 }))
   const wanted = new Map<string, number>()
   for (const line of lines) {
     const key = line.variant_id ?? ""
@@ -76,13 +102,17 @@ export async function cartParcel(sql: Sql, cartId: string): Promise<CartParcel |
   const found = [...pieces.values()]
   return {
     subtotal_paise: lines.reduce((sum, l) => sum + l.gross_paise - l.discount_paise, 0),
-    free_by_coupon: coupon?.coupon.kind === "free_shipping" && coupon.problem === null,
+    free_by_coupon: fits && coupon.coupon.kind === "free_shipping",
     empty: lines.length === 0,
     // Something we don't know is never promised for today
     ready: lines.length > 0 && pieces.size === wanted.size && found.every((piece) => piece.ready),
     lead_days: Math.max(0, ...found.map((piece) => piece.lead_days)),
     weight_g: found.reduce((sum, piece) => sum + piece.weight_g, 0),
     pincode: cart.pincode,
+    lines,
+    coupon,
+    pieces,
+    wanted,
   }
 }
 

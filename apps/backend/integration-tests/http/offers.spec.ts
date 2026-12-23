@@ -26,7 +26,7 @@ const PERCENT = { kind: "percent", value_bp: 1000 }
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
-    const { send, sql, address, shop, logIn } = shopVisitors(api, getContainer)
+    const { send, startPaying, sql, address, shop, logIn } = shopVisitors(api, getContainer)
 
     async function piece(code: string, rupees: number, category = "Necklace Sets") {
       const price = { pricePaise: rupees * 100, mrpPaise: rupees * 100 }
@@ -64,14 +64,6 @@ medusaIntegrationTestRunner({
       roundMedusaAmount(String((await send(`GET /store/carts/${cart}`)).data.cart.total))
     const choose = (cart: string, option_id = shop().optionId) =>
       send(`POST /store/carts/${cart}/shipping-methods`, {}, { option_id })
-    async function startPaying(cart: string) {
-      const { data } = await send("POST /store/payment-collections", {}, { cart_id: cart })
-      return send(
-        `POST /store/payment-collections/${data.payment_collection.id}/payment-sessions`,
-        {},
-        { provider_id: "pp_system_default" },
-      )
-    }
     async function order(cart: string) {
       await choose(cart)
       const paying = await startPaying(cart)

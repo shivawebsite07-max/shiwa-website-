@@ -6,30 +6,16 @@
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { z } from "@medusajs/framework/zod"
 
-import { checkCart } from "../../../../../checkout/facts"
-import { sqlFrom } from "../../../../../lib/db"
+import { computeCheckoutTotals, showRules } from "../../../../../checkout/totals"
 import { clientIp, notFound, parse } from "../../../../_lib"
 
 export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void> {
   parse(z.object({}).strict(), req.query)
-  const checked = await checkCart(sqlFrom(req.scope), String(req.params.id), {
+  const totals = await computeCheckoutTotals(req.scope, String(req.params.id), {
+    paymentMethod: "online",
     ip: clientIp(req),
-    payment: "online",
   })
-  if (!checked) throw notFound("Cart")
-  const { decision, tax_identity } = checked
+  if (!totals) throw notFound("Cart")
   res.setHeader("Cache-Control", "no-store")
-  res.json({
-    checkout_rules: {
-      cod: {
-        allowed: decision.codAllowed,
-        reason: decision.codReason?.text ?? null,
-        reason_code: decision.codReason?.code ?? null,
-      },
-      tax_identity: {
-        required: decision.panRequired,
-        given: tax_identity && { kind: tax_identity.kind, masked: tax_identity.masked },
-      },
-    },
-  })
+  res.json({ checkout_rules: showRules(totals) })
 }

@@ -190,7 +190,7 @@ export const showCoupon = (coupon: Coupon): ShownCoupon => ({
   ...(coupon.ends_at ? { ends_at: coupon.ends_at } : {}),
 })
 
-type SavingRules = {
+export type SavingRules = {
   saving: Setting<"payment">["prepaid_saving"]
   online_payment_enabled: boolean
 }

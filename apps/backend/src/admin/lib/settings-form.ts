@@ -233,6 +233,18 @@ export const GROUPS: Group[] = [
     ],
   },
   {
+    name: "gift_wrap",
+    title: "Gift wrap",
+    fields: [
+      {
+        name: "gift_wrap_price_paise",
+        label: "Gift wrap with message card, per order (₹)",
+        kind: "rupees",
+        hint: "0: gift wrap isn't offered. Customers add it themselves, it is never ticked for them.",
+      },
+    ],
+  },
+  {
     name: "tax",
     title: "GST on extra charges",
     note: "Your CA must confirm these. Prices include GST, so customers pay the same; only the share of tax changes. The rate of a piece is in its Jewellery details.",

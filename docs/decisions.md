@@ -221,7 +221,7 @@ All defaults below, including the "Suggested" ones, were agreed on 21 Dec 2026. 
 | OTP: daily send cap, email (all addresses) | 300 a day | Part 0, item 8 |
 | Customer stays logged in | 30 days | Part 0, item 8 |
 | Order details open after a tracking code | 30 minutes | Part 0, item 8 |
-| Gift wrap + message card price | ₹____ | CT-08 (to decide) |
+| Gift wrap + message card price | ₹____ (one price per order; built in 5.6, not offered until a price is set in Shop settings) | CT-08 (to decide) |
 | Apology coupon for a late payment on a sold piece | ₹100 | Suggested (§10) |
 | Soft-launch thank-you coupon | ₹____ / ___% | §23 (to decide) |
 | Plating promise | None until decision 22 | Decision 22 |
