@@ -16,6 +16,10 @@ gate reports and this file into `docs/later.md`, sorted by task. CLAUDE.md and t
 `docs/tools/check_later.py` (also on GitHub) fails when a TODO in the code isn't listed there. Outdated open questions
 (Q6, Q7, Q11, already answered) are gone.
 
+**GitHub's test run crashed once (23 Dec 2026, run 51423863543), fixed.** All tests ran in one process, which ran out of memory in the
+last file; just before that, the speed test was slow for the same reason. The pull request's own run passed with the same code. The
+tests now run in a process that starts anew before its memory fills up (ADR 0004). No test and no limit was changed.
+
 **Phase 4 · Customer identity and privacy.** Plan approved by the owner on 22 Dec 2026, with email login first and
 WhatsApp from Phase 10 (`docs/decisions.md` Part 0, item 8).
 - [x] 4.1 Message sender · [x] 4.2 Login with a code · [x] 4.3 Ownership · [x] 4.4 Addresses · [x] 4.5 Privacy

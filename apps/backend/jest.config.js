@@ -16,6 +16,11 @@ module.exports = {
     ],
   },
   testEnvironment: "node",
+  // One file at a time, because they share one Redis database. Each file leaves 100 to 150 MB behind. In a single process all
+  // files together reached Node's limit of 4 GB: long pauses, then "heap out of memory" (GitHub, 23 Dec 2026). So the
+  // files run in a worker process, and a new one starts once it holds more than this. "--runInBand" would switch that off.
+  maxWorkers: 1,
+  workerIdleMemoryLimit: "1500MB",
   moduleFileExtensions: ["js", "ts", "json"],
   modulePathIgnorePatterns: ["dist/", "<rootDir>/.medusa/"],
   setupFiles: ["./integration-tests/setup.js"],
