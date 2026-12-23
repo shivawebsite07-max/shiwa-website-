@@ -71,6 +71,11 @@ module.exports = defineConfig({
       },
     },
     {
+      // Added to Medusa's own provider, which stays available as tp_system. Ours is "tp_gst_india" (ADR 0019)
+      resolve: "@medusajs/medusa/tax",
+      options: { providers: [{ resolve: "./src/modules/gst", id: "india" }] },
+    },
+    {
       resolve: "@medusajs/medusa/event-bus-redis",
       options: {
         redisUrl,

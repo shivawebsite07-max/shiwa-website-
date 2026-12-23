@@ -16,6 +16,9 @@ type RawConnection = {
   transaction: <T>(work: (trx: RawConnection) => Promise<T>) => Promise<T>
 }
 
+/** For code that only gets the database connection, such as a module provider. */
+export const sqlOn = (connection: unknown): Sql => wrap(connection as RawConnection)
+
 const wrap =
   (connection: RawConnection): Sql =>
   async <Row>(text: string, values: readonly SqlValue[] = []) =>

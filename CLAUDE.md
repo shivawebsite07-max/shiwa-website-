@@ -114,6 +114,8 @@
 - Customer login (ADR 0014): `src/auth`. Customers never use Medusa's `/auth` routes. Admin page Login codes. In tests: `integration-tests/helpers/login.ts`.
 - Shop settings (ADR 0018): `src/settings`; admin page Shop settings. To decide something use `getSetting()` (database), never
   `cachedSettings()` (Redis, only for showing). A new value needs a field in `src/admin/lib/settings-form.ts` (a test checks).
+- GST (ADR 0019): amounts only from `gstBreakdown()` in `src/tax/gst.ts` (whole paise). Never show, charge or print Medusa's
+  own tax totals: they aren't rounded. The provider `src/modules/gst` only gives Medusa the rates.
 - New `/store` route (ADR 0015): add it to `src/api/_guards/access.ts`, or it answers 404 and `ownership.spec.ts` fails.
   New kind of personal data: add its check to `ownership.ts` in the same folder.
 - Personal data (ADR 0017): `src/privacy`. A new table with personal data must be handled in `erase.ts` (T25 searches every table) and

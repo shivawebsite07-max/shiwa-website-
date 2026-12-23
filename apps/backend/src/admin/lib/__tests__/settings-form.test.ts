@@ -61,10 +61,25 @@ describe("shop settings page", () => {
     ["cod", "cod_max_refusals", "2.5"],
     ["cod", "cod_max_refusals", ""],
     ["order_checks", "qc_weight_tolerance_dg", "0.55"],
+    ["tax", "shipping_gst_rate_bp", "3.123"],
+    ["tax", "shipping_gst_rate_bp", ""],
   ] as const)("explains a wrong value in %s, %s: %j", (name, field, text) => {
     const value = standard(name)
     const typed = { ...toTexts(group(name), value), [field]: text }
     expect(() => toValues(group(name), value, typed)).toThrow(/please type/)
+  })
+
+  it("reads a percentage with or without its sign", () => {
+    const tax = standard("tax")
+    const texts = toTexts(group("tax"), tax)
+    expect(texts.shipping_gst_rate_bp).toBe("3")
+    expect(
+      toValues(group("tax"), tax, {
+        ...texts,
+        shipping_gst_rate_bp: "18 %",
+        cod_fee_gst_rate_bp: "0.25",
+      }),
+    ).toMatchObject({ shipping_gst_rate_bp: 1800, cod_fee_gst_rate_bp: 25 })
   })
 
   it("reads both kinds of saving", () => {

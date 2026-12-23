@@ -8,6 +8,7 @@ import {
   fromMedusaAmount,
   fromPaise,
   gstFromInclusive,
+  halves,
   splitInclusive,
   toMedusaAmount,
   toPaise,
@@ -214,5 +215,23 @@ describe("Medusa amount converters (Medusa 2.25 stores rupees as decimals)", () 
     expect(toMedusaAmount(124999)).toBe("1249.99")
     expect(new BigNumber(toMedusaAmount(124999)).raw?.value).toBe("1249.9900000000000000")
     expect(fromMedusaAmount(new BigNumber(toMedusaAmount(MAX_PAISE)))).toBe(MAX_PAISE)
+  })
+})
+
+describe("halves (CGST and SGST)", () => {
+  it.each([
+    [0, 0, 0],
+    [1, 1, 0],
+    [2, 1, 1],
+    [2913, 1457, 1456],
+    [-1, -1, 0],
+    [-2913, -1457, -1456],
+    [MAX_PAISE, 4503599627370496, 4503599627370495],
+  ])("%d is %d and %d", (amount, first, second) => {
+    expect(halves(amount)).toEqual([first, second])
+  })
+
+  it("refuses a part of a paisa", () => {
+    expect(() => halves(0.5)).toThrow(MoneyError)
   })
 })

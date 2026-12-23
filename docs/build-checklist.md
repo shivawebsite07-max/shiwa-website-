@@ -136,7 +136,7 @@ Gate
 ## Phase 5 · Cart, pricing, GST, promotions, shipping and COD
 
 - [x] 5.1 Store settings and switches module
-- [ ] 5.2 GST tax provider
+- [x] 5.2 GST tax provider (rates still to be confirmed by the CA, Q13)
 - [ ] 5.3 Shipping options, delivery promises and same-day rules
 - [ ] 5.4 COD rules engine and the PAN rule
 - [ ] 5.5 Promotions, coupons and the prepaid saving

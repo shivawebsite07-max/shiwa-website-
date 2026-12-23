@@ -55,6 +55,15 @@ describe("settings (Task 5.1, AD-13, AD-22)", () => {
       bestseller_buffer_default: 1,
       low_stock_threshold: 2,
     })
+    // Q4: the same as the jewellery until the CA answers
+    expect(SETTINGS.tax.parse({})).toEqual({
+      shipping_gst_rate_bp: 300,
+      shipping_hsn_sac: "7117",
+      cod_fee_gst_rate_bp: 300,
+      cod_fee_hsn_sac: "7117",
+      gift_wrap_gst_rate_bp: 300,
+      gift_wrap_hsn_sac: "7117",
+    })
     expect(PAN_ABOVE_PAISE).toBe(20_000_000)
   })
 
@@ -84,6 +93,9 @@ describe("settings (Task 5.1, AD-13, AD-22)", () => {
     ["payment", { prepaid_saving: { type: "percent", value_bp: 500 } }],
     ["payment", { prepaid_saving: { type: "percent", value_bp: 5001, cap_paise: 100 } }],
     ["payment", { prepaid_saving: { type: "flat", value_paise: 5000, cap_paise: 1 } }],
+    ["tax", { shipping_gst_rate_bp: 3.5 }],
+    ["tax", { shipping_gst_rate_bp: 4001 }],
+    ["tax", { shipping_hsn_sac: "71178" }],
     ["storefront", { announcement_bar: "x".repeat(121) }],
   ])("refuses a wrong value in %s: %j", (name, change) => {
     expect(accepts(name, change)).toBe(false)

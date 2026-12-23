@@ -131,6 +131,12 @@ export function splitInclusive(
   return { taxable: total - tax, tax, total }
 }
 
+/** Two halves that always add up to the amount. An odd paisa goes to the first one (CGST, ADR 0019). */
+export function halves(amountPaise: Paise): [Paise, Paise] {
+  const second = assertPaise(Math.trunc(assertPaise(amountPaise) / 2))
+  return [assertPaise(amountPaise - second), second]
+}
+
 /**
  * What Medusa 2.25 gives us for an amount: a number or decimal text in rupees, a raw value object
  * (`{ value: "1249.9900000000000000", precision: 20 }`), or a BigNumber (read through its exact `raw.value`).

@@ -1,7 +1,7 @@
 /** What the shop settings page shows and how typed text becomes the API's values. No React, so it is tested. */
 import { fromPaise, toPaise } from "../../lib/money"
 
-type Kind = "rupees" | "number" | "grams" | "text" | "long" | "pincodes"
+type Kind = "rupees" | "percent" | "number" | "grams" | "text" | "long" | "pincodes"
 export type SettingField = { name: string; label: string; kind: Kind; hint?: string }
 export type Group = { name: string; title: string; note?: string; fields: SettingField[] }
 
@@ -197,6 +197,33 @@ export const GROUPS: Group[] = [
     ],
   },
   {
+    name: "tax",
+    title: "GST on extra charges",
+    note: "Your CA must confirm these. Prices include GST, so customers pay the same; only the share of tax changes. The rate of a piece is in its Jewellery details.",
+    fields: [
+      ...(
+        [
+          ["shipping", "Shipping"],
+          ["cod_fee", "COD fee"],
+          ["gift_wrap", "Gift wrap"],
+        ] as const
+      ).flatMap(([name, label]): SettingField[] => [
+        {
+          name: `${name}_gst_rate_bp`,
+          label: `${label}: GST rate (%)`,
+          kind: "percent",
+          hint: "3 until the CA confirms",
+        },
+        {
+          name: `${name}_hsn_sac`,
+          label: `${label}: HSN or SAC code`,
+          kind: "text",
+          hint: "7117, like the jewellery, until the CA confirms",
+        },
+      ]),
+    ],
+  },
+  {
     name: "catalogue",
     title: "Catalogue",
     note: "The shop needs a moment to update all products after a change.",
@@ -249,6 +276,15 @@ export function readRupees(text: string, label: string): number {
   }
 }
 
+/** Hundredths of a percent have the same shape as paise: 5.5% is 550. */
+export function readPercent(text: string, label: string): number {
+  try {
+    return toPaise(text.replace(/[%\s]/g, ""))
+  } catch {
+    throw new Error(`${label}: please type a percentage such as 3 or 5.5.`)
+  }
+}
+
 export const showRupees = (paise: unknown): string => fromPaise(Number(paise)).replace(/\.00$/, "")
 
 function readWhole(text: string, label: string): number {
@@ -257,7 +293,7 @@ function readWhole(text: string, label: string): number {
 }
 
 function show(kind: Kind, value: unknown): string {
-  if (kind === "rupees") return showRupees(value)
+  if (kind === "rupees" || kind === "percent") return showRupees(value)
   if (kind === "grams") return `${Math.floor(Number(value) / 10)}.${Number(value) % 10}`
   if (kind === "pincodes") return (value as string[]).join("\n")
   return String(value)
@@ -265,6 +301,7 @@ function show(kind: Kind, value: unknown): string {
 
 function read({ kind, label }: SettingField, text: string): unknown {
   if (kind === "rupees") return readRupees(text, label)
+  if (kind === "percent") return readPercent(text, label)
   if (kind === "number") return readWhole(text, label)
   if (kind === "grams") {
     const [, whole = "", tenth = "0"] = /^(\d{1,3})(?:\.(\d))?$/.exec(text.trim()) ?? []
@@ -300,7 +337,6 @@ export const toSavingTexts = (saving: Saving): SavingTexts =>
     : {
         type: "percent",
         amount: "",
-        // Hundredths of a percent have the same shape as paise: 550 is 5.5
         percent: showRupees(saving.value_bp),
         cap: showRupees(saving.cap_paise),
       }
@@ -310,7 +346,7 @@ export const toSaving = (texts: SavingTexts): Saving =>
     ? { type: "flat", value_paise: readRupees(texts.amount, "Saving") }
     : {
         type: "percent",
-        value_bp: readRupees(texts.percent, "Saving in percent"),
+        value_bp: readPercent(texts.percent, "Saving in percent"),
         cap_paise: readRupees(texts.cap, "Highest saving"),
       }
 

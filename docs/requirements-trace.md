@@ -138,7 +138,7 @@ Last updated: 23 Dec 2026 (Phase 4, fixes after the gate). Paths without a folde
 | AD-02 | Stock: quantity per variant, live reservations visible, low-stock alert threshold, stock change history. (§17) | Must | P1 | 3 (stock data), 11.2, 11.4 | in progress (stock per size, reserved pieces respected; stock change history in 11.2, low-stock alert in 11.4) | `src/catalogue/listing.ts`, `src/catalogue/import/compare.ts`, Medusa Inventory in admin | `listing.spec.ts`: "says “Only N left”"; `import.spec.ts`: "never puts back stock that was sold" |
 | AD-03 | Orders: list with filters (status, payment method, date, pincode), order detail, only the status moves … (§17) | Must | P1 | 6 (status layer) | todo | | |
 | AD-04 | Shipping: push orders to Shiprocket, choose a courier (cheapest or fastest), bulk-print labels and manifest, … (§17) | Must | P1 | 9 | todo | | |
-| AD-05 | GST invoices and credit notes: sequential numbering per financial year with no gaps, GSTIN, HSN code, place … (§17) | Must | P1 | 8 | todo | | |
+| AD-05 | GST invoices and credit notes: sequential numbering per financial year with no gaps, GSTIN, HSN code, place … (§17) | Must | P1 | 8 | in progress (tax per line, CGST + SGST or IGST, HSN code; invoices in Phase 8) | `src/tax/gst.ts`, `src/modules/gst/`, ADR 0019 | `gst.test.ts`, `gst.spec.ts` |
 | AD-06 | Returns: request queue, approve or reject with a reason, reverse pickup, QC (AD-20), then refund, replacement … (§17) | Must | P1 | 7 | todo | | |
 | AD-07 | Customers: list, order history, total spent, tags (VIP, RTO risk, reseller), notes, block COD for a customer. (§17) | Must | P1 | 11 | todo | | |
 | AD-08 | Coupons and sales: every type in OF-01 and OF-02, with usage reports. (§17) | Must | P1 | 5 | todo | | |
@@ -146,7 +146,7 @@ Last updated: 23 Dec 2026 (Phase 4, fixes after the gate). Paths without a folde
 | AD-10 | Reports: daily and weekly sales; orders by status; prepaid vs COD; RTO %; top products and categories; low … (§17) | Must | P1 | 11 | todo | | |
 | AD-11 | Staff roles and two-factor login. (§17) | Must | P1 | 11 | todo | | |
 | AD-12 | On the phone: admin and staff screens work in a phone browser. (§17) | Must | P1 | 10 (alerts), 11 | in progress (Telegram alert client, Phase 2A; the alert events come in Phase 10) | `apps/backend/src/lib/telegram.ts` | `apps/backend/src/lib/__tests__/telegram.test.ts` |
-| AD-13 | Settings: shipping zones and rates, COD rules, tax, payment methods, email and WhatsApp templates. (§17) | Must | P1 | 5 | in progress (shipping, COD, payment, returns, checks and catalogue values; tax rates in 5.2, holidays in 5.3, templates in Phase 10) | `src/settings/`, `src/modules/shop-settings/`, admin page Shop settings, ADR 0018 | `settings.spec.ts`, `settings.test.ts`, `settings-form.test.ts` |
+| AD-13 | Settings: shipping zones and rates, COD rules, tax, payment methods, email and WhatsApp templates. (§17) | Must | P1 | 5 | in progress (shipping, COD, payment, returns, checks, catalogue and GST values; holidays in 5.3, templates in Phase 10) | `src/settings/`, `src/modules/shop-settings/`, admin page Shop settings, ADR 0018 | `settings.spec.ts`, `settings.test.ts`, `settings-form.test.ts` |
 | AD-15 | Audit log: every admin action, recording who, what, the old and new values, the time and the IP address. (§17) | Must | P1 | 11 | todo | | |
 | AD-16 | Refund approvals: request, then approve, with the two-person rule and the limit from section 11. (§17) | Must | P1 | 7, 11 (screens) | todo | | |
 | AD-17 | Review queue: some orders are held before packing for a manual check. (§17) | Must | P1 | 6 (lean hold), 11 (screens) | todo | | |
@@ -176,7 +176,7 @@ Last updated: 23 Dec 2026 (Phase 4, fixes after the gate). Paths without a folde
 | T12 | Unpaid order left alone → Stock released at 15 minutes; reminder only if still in stock; order closed at … | Launch gate | P1 | Task 6.4, 6.5; again in 13.3, 14 | todo | | |
 | T13 | COD order above the COD limit, and an order above ₹2 lakh → COD hidden with an explanation; PAN asked above ₹2 lakh | Launch gate | P1 | Task 5.4; again in 13.3, 14 | todo | | |
 | T14 | COD order: customer taps Cancel on WhatsApp → Order cancelled, stock released, admin sees the reason | Launch gate | P1 | Task 6.8 (API), 10.2 (buttons); again in 14 | todo | | |
-| T15 | Order to Delhi and to Maharashtra → Invoice shows CGST + SGST for Delhi and IGST for Maharashtra | Launch gate | P1 | Task 5.2 (tax), 8.1 (invoice); again in 14 | todo | | |
+| T15 | Order to Delhi and to Maharashtra → Invoice shows CGST + SGST for Delhi and IGST for Maharashtra | Launch gate | P1 | Task 5.2 (tax), 8.1 (invoice); again in 14 | in progress (tax on carts and orders passes; the invoice in 8.1) | `src/tax/gst.ts`, `src/modules/gst/` | `gst.test.ts` and `gst.spec.ts`: "T15: …" |
 | T16 | Order sent to Shiprocket, label printed, courier scan → Status changes to Shipped automatically; tracking page and WhatsApp updated | Launch gate | P1 | Task 9.3; again in 14 | todo | | |
 | T17 | Failed delivery (NDR) → Customer gets reattempt options; admin sees it in the daily list | Launch gate | P1 | Task 9.3, 10.2; again in 14 | todo | | |
 | T18 | Return request on day 6 and on day 8 → Allowed on day 6; not offered on day 8 | Launch gate | P1 | Task 7.4; again in 13.3, 14 | todo | | |

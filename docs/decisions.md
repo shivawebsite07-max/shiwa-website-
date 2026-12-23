@@ -248,7 +248,7 @@ The draft answers were agreed on 21 Dec 2026. The blanks (Q6, Q7, Q10) still nee
 | Q10 | Which staff need admin logins at launch, and with which role (owner / staff)? | Owner (me) as owner; backup person as staff: ________ | Phase 11 |
 | Q11 | Support hours (shown on policy pages, contact page and messages) | 11:00 am – 7:00 pm, every day, support and shop (owner, 22 Dec 2026). Support email shivawebsite07@gmail.com | Phase 2A (policy pages) |
 | Q12 | Date for the independent security review (conflict C2) | ________ | Book during Phase 12; review in Phase 14 |
-| Q13 | CA confirms GSTIN, HSN 7117 at 3%, and the tax on shipping / COD fee / gift wrap (Q4) | ________ | Phase 5 (tax code), final before Phase 8 |
+| Q13 | CA confirms GSTIN, HSN 7117 at 3%, and the tax on shipping / COD fee / gift wrap (Q4). Also: when the tax of a line is an odd number of paise, CGST gets the extra paisa (ADR 0019) | ________ | Phase 5 (tax code), final before Phase 8 |
 | Q14 | Partner signature on this file | ________ | Before launch (Phase 15) |
 | Q15 | OTP by email as well as WhatsApp? | Both: email first, WhatsApp from Phase 10 (owner, 22 Dec 2026; Part 0, item 8) | Answered |
 

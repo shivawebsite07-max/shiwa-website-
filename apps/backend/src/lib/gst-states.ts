@@ -65,6 +65,11 @@ const BY_NAME = new Map(
   ),
 )
 
+const CODES = new Set(GST_STATES.map((state) => state.code))
+
+export const isStateCode = (code: unknown): code is string =>
+  typeof code === "string" && CODES.has(code)
+
 export function findState(name: string): { code: string; name: string } | null {
   const state = BY_NAME.get(key(name))
   return state ? { code: state.code, name: state.name } : null

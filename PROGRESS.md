@@ -2,7 +2,7 @@
 
 ## Current phase
 **Phase 5 · Cart, pricing, GST, promotions, shipping and COD.** Started on 23 Dec 2026.
-- [x] 5.1 Settings and switches · [ ] 5.2 GST · [ ] 5.3 Shipping · [ ] 5.4 COD and PAN · [ ] 5.5 Offers · [ ] 5.6 Totals
+- [x] 5.1 Settings and switches · [x] 5.2 GST · [ ] 5.3 Shipping · [ ] 5.4 COD and PAN · [ ] 5.5 Offers · [ ] 5.6 Totals
 
 Placeholders until the owner answers: GST 3% everywhere (CA, Q13) · same-day pincodes empty, so same-day isn't offered ·
 no gift wrap price, so it isn't offered · the prepaid saving doesn't count against the free-shipping amount (to confirm).
@@ -56,6 +56,19 @@ Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026
   (guide parts 6 and 7) and runs `pnpm alert:test`
 
 ## Done
+
+### Phase 5, Task 5.2 · GST (23 Dec 2026)
+ADR 0019. AD-05 (tax part), AD-13 (tax settings), T15 (tax part; the invoice in 8.1).
+- **GST per line in whole paise,** after the discount: taxable value, tax, and CGST + SGST in Delhi or IGST elsewhere. The
+  lines always add up to the total. The delivery pincode decides the state. Prices for customers don't change.
+- Each product uses its own rate and HSN code. **New in Shop settings: "GST on extra charges"** for shipping, COD fee and
+  gift wrap (3% and 7117 until the CA confirms, Q4/Q13).
+- Medusa's carts and orders now show the right kind of tax through our provider (`tp_gst_india`). Its own tax totals have parts
+  of a paisa, so they are never used for charging or printing. The amounts reach the customer in 5.6.
+- **Existing databases:** run `pnpm db:seed` once (`pnpm dev:up` does it). It moves India's tax region to the new provider.
+- For the CA as well: when a line's tax is an odd number of paise, CGST gets the extra one.
+- No new packages, no new tables. Test results: backend unit 473 passed · shared 186 · coming-soon 72 · all 20 backend test
+  files (7 new tests) · scripts, pins, audit, format OK · backend build OK · settings page tried in a real browser.
 
 ### Phase 5, Task 5.1 · Shop settings and emergency switches (23 Dec 2026)
 ADR 0018. AD-13, AD-22, GL-02 (API); T41 follows in Phase 11.
@@ -515,7 +528,7 @@ Full phase-by-phase checklist (done, paused, left, and the information needed fr
 2. Owner: run `pnpm tunnel:up` and `pnpm alert:test` once on your computer (they can't run from the build sandbox).
 3. Owner: try the import and the admin pages (`pnpm dev:up`, then admin → Import catalogue).
 4. Owner: download the pincode file and load it once (`docs/pincode-list.md`).
-5. Phase 5, Task 5.2 (GST), then 5.3–5.6.
+5. Phase 5, Task 5.3 (shipping), then 5.4–5.6.
 
 ## Open questions for the owner
 Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.

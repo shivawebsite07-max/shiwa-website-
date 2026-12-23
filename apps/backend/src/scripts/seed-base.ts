@@ -10,7 +10,7 @@
  * - Publishable API key "Website storefront", linked to the Website channel (Medusa's
  *   "Default Publishable API Key" is renamed to it on first run)
  * - Region "India" (currency inr, country in, tax-inclusive prices, no payment provider until Razorpay)
- * - Tax region "in" with a 3% placeholder rate (decisions Q4/Q13; the real GST provider is Task 5.2)
+ * - Tax region "in" with our GST provider (Task 5.2, docs/adr/0019); its 3% is only for something without its own rate
  * - Stock location "Najafgarh store", linked to the Website channel and the manual fulfilment provider
  * - A small sample of pincodes when there is no list yet, only in development (Task 4.4, docs/pincode-list.md)
  *
@@ -31,10 +31,13 @@ import {
   updateRegionsWorkflow,
   updateSalesChannelsWorkflow,
   updateStoresWorkflow,
+  updateTaxRatesWorkflow,
+  updateTaxRegionsWorkflow,
 } from "@medusajs/medusa/core-flows"
 
 import { INDIA_REGION_STORE_POLICIES } from "../lib/region-store-policies"
 import { loadSampleIfEmpty } from "../pincodes/import"
+import { GST_PROVIDER_ID } from "../tax/facts"
 
 export const BASE = {
   storeName: "Shiva Jewel",
@@ -45,7 +48,7 @@ export const BASE = {
   medusaDefaultApiKeyTitle: "Default Publishable API Key",
   regionName: "India",
   countryCode: "in",
-  taxRate: { name: "GST 3% (placeholder until Task 5.2)", code: "GST3", rate: 3 },
+  taxRate: { name: "GST where a product has no rate of its own", code: "GST3", rate: 3 },
   stockLocationName: "Najafgarh store",
   // The shop's public business address (PRD §2).
   stockLocationAddress: {
@@ -192,23 +195,36 @@ export default async function seedBase({ container }: ExecArgs): Promise<void> {
       "seed-base: region missing after create",
     )
 
-  // 4. Tax region for India with the placeholder rate
+  // 4. Tax region for India, worked out by our own GST provider
   const { data: taxRegions } = await query.graph({
     entity: "tax_region",
-    fields: ["id", "country_code", "province_code"],
+    fields: ["id", "province_code", "provider_id", "tax_rates.id", "tax_rates.name"],
     filters: { country_code: BASE.countryCode },
   })
-  if (!taxRegions.some((t) => !t.province_code)) {
+  const india = taxRegions.find((t) => !t.province_code)
+  if (!india) {
     await createTaxRegionsWorkflow(container).run({
       input: [
         {
           country_code: BASE.countryCode,
-          provider_id: "tp_system",
+          provider_id: GST_PROVIDER_ID,
           default_tax_rate: { ...BASE.taxRate },
         },
       ],
     })
     logger.info(`seed-base: created tax region "${BASE.countryCode}" at ${BASE.taxRate.rate}%`)
+  } else if (india.provider_id !== GST_PROVIDER_ID) {
+    // A database from before Task 5.2 used Medusa's own provider, with one rate for everything
+    await updateTaxRegionsWorkflow(container).run({
+      input: [{ id: india.id, provider_id: GST_PROVIDER_ID }],
+    })
+    const placeholder = india.tax_rates?.find((rate) => rate?.name.includes("placeholder"))
+    if (placeholder) {
+      await updateTaxRatesWorkflow(container).run({
+        input: { selector: { id: placeholder.id }, update: { name: BASE.taxRate.name } },
+      })
+    }
+    logger.info("seed-base: tax region now uses the GST provider")
   }
 
   // 5. Stock location "Najafgarh store", linked to the channel and to manual fulfilment

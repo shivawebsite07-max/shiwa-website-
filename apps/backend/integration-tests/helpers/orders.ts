@@ -13,8 +13,8 @@ import {
 
 import { sqlFrom } from "../../src/lib/db"
 
-/** What tests need to buy something: Medusa's test payment and one free delivery option. Fake, tests only. */
-export async function openCheckout(container: MedusaContainer) {
+/** What tests need to buy something: Medusa's test payment and one delivery option (rupees). Fake, tests only. */
+export async function openCheckout(container: MedusaContainer, shippingFee = 0) {
   const sql = sqlFrom(container)
   const [region] = await sql<{ id: string }>("select id from region where deleted_at is null")
   const regionId = region?.id as string
@@ -51,7 +51,7 @@ export async function openCheckout(container: MedusaContainer) {
         shipping_profile_id: profile.id,
         provider_id: provider?.id as string,
         type: { label: "Test", description: "Test", code: "test" },
-        prices: [{ currency_code: "inr", amount: 0 }],
+        prices: [{ currency_code: "inr", amount: shippingFee }],
         rules: [],
       },
     ],

@@ -25,6 +25,13 @@ const rupees = (standard: number, max = 1_00_000) =>
     .max(max * 100)
     .default(standard * 100)
 
+/** GST rate in hundredths of a percent: 300 = 3%. Until the CA answers Q4 and Q13: the same as the jewellery */
+const gstRate = z.number().int().min(0).max(4000).default(300)
+const gstCode = z
+  .string()
+  .regex(/^\d{4}(\d{2}){0,2}$/, "must be an HSN or SAC code of 4, 6 or 8 digits")
+  .default("7117")
+
 /** Section 186, Income-tax Act 2025: no cash of ₹2 lakh or more, so COD always stays below it (CO-16). */
 export const LEGAL_CASH_LIMIT_PAISE = 2_00_000_00
 /** Rule 159, Income-tax Rules 2026: PAN or Form 97 above ₹2 lakh. Fixed by law, so it can't be changed. */
@@ -159,6 +166,18 @@ export const SETTINGS = {
       bestselling_days: count(365, 90),
       popular_search_days: count(365, 30),
       popular_search_min_visitors: count(1000, 3),
+    })
+    .strict(),
+
+  /** Only for what isn't a product: every product has its own rate and HSN code (Task 5.2, ADR 0019) */
+  tax: z
+    .object({
+      shipping_gst_rate_bp: gstRate,
+      shipping_hsn_sac: gstCode,
+      cod_fee_gst_rate_bp: gstRate,
+      cod_fee_hsn_sac: gstCode,
+      gift_wrap_gst_rate_bp: gstRate,
+      gift_wrap_hsn_sac: gstCode,
     })
     .strict(),
 
