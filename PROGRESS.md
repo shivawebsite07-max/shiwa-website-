@@ -2,7 +2,8 @@
 
 ## Current phase
 **Phase 5 · Cart, pricing, GST, promotions, shipping and COD.** Started on 23 Dec 2026.
-- [x] 5.1 Settings and switches · [x] 5.2 GST · [x] 5.3 Shipping · [x] 5.4 COD and PAN · [x] 5.5 Offers · [ ] 5.6 Totals
+- [x] 5.1 Settings and switches · [x] 5.2 GST · [x] 5.3 Shipping · [x] 5.4 COD and PAN · [x] 5.5 Offers · [x] 5.6 Totals
+- Next: the Phase 5 gate (prompt C.4)
 
 Placeholders until the owner answers: GST 3% everywhere (CA, Q13) · same-day pincodes empty, so same-day isn't offered ·
 no gift wrap price, so it isn't offered · the prepaid saving doesn't count against the free-shipping amount (told to the owner, ADR 0020).
@@ -56,6 +57,23 @@ Phase 2A milestone (adapted: no domain until the end, owner decision 21 Dec 2026
   (guide parts 6 and 7) and runs `pnpm alert:test`
 
 ## Done
+
+### Phase 5, Task 5.6 · One correct total (23 Dec 2026)
+ADR 0023, formula with three examples for the owner and CA: `docs/pricing.md`. CO-08, CO-15, CT-04, CT-05, CT-08, T33 at API level.
+- **One calculation on the server** for pieces, coupon, online saving, delivery, gift wrap, COD fee and the GST inside. The cart, the
+  checkout, the COD and PAN rules and the start of a payment use it. It adds up in two ways; if they ever differ, nobody is charged.
+- **If something changes, the customer sees it before paying:** "The price of … changed from ₹449 to ₹459." The payment is refused
+  until the new total was on the page. Sold out, less stock or no longer sold: said by name, and nobody can pay for it.
+- **A price or total sent by the browser is refused and noted** (names of the fields only). The owner gets an alert if one
+  visitor does it often.
+- **Gift wrap with a card** (up to 200 characters) works, but isn't offered until the owner sets a price in Shop settings. Staff
+  see the card at the order. The export, "Delete my data" and the 30-day clean-up cover it. The button comes in Phase 13.
+- Coupons: one that ends while a customer is paying still counts for them. Trying again doesn't make it last longer.
+- **For Phase 6:** the Razorpay order is made for `grand_total_paise`, not Medusa's own total; list in ADR 0023.
+- Test helper repaired: it could read an older login code when a message arrived exactly on a whole second. The login was right.
+- One small test tool added (fast-check, approved), two new tables. Test results: backend unit 650 passed · shared 186 ·
+  coming-soon 72 · database 3 · all 24 backend test files (255) · shop browser tests 22 (Cloudflare's robot check imitated) ·
+  scripts, pins, audit, format OK · backend build OK · price changed during a checkout in a real browser: refused, shown, then paid.
 
 ### Phase 5, Task 5.5 · Coupons and the saving for paying online (23 Dec 2026)
 ADR 0022. OF-01, OF-02, OF-03 (API), CT-03, CO-13, PD-16 (API), AD-08 (coupons), T08 and T35 at API level.
@@ -577,7 +595,7 @@ Full phase-by-phase checklist (done, paused, left, and the information needed fr
 2. Owner: run `pnpm tunnel:up` and `pnpm alert:test` once on your computer (they can't run from the build sandbox).
 3. Owner: try the import and the admin pages (`pnpm dev:up`, then admin → Import catalogue).
 4. Owner: download the pincode file and load it once (`docs/pincode-list.md`).
-5. Phase 5, Task 5.6 (totals): short plan first.
+5. Phase 5 gate (Prompt Book C.4), then Phase 6 (payments).
 
 ## Open questions for the owner
 Asked only when the phase that needs them starts (owner instruction, 21 Dec 2026). Full list: `docs/decisions.md` Part 4.
