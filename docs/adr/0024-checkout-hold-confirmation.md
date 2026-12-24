@@ -352,7 +352,10 @@ cancellation of a paid order (OP-04).
 ### 3.4 When the hold has ended
 - `expired` (15–60 minutes): reserve the same pieces again under the lock. There: continue with C4. The price and the coupon stay as paid.
 - `closed` (order closed after 60 minutes): *Closed* is final in the PRD. So a new hold with a new order id is made from the same snapshot, then the same way. This
-  happens only when we learned late of a payment that was on time.
+  happens when we learned late of a payment that was on time, and in the rare case that a payment started after the 15 minutes (2.1, weak `timeout`).
+- **Time limit at Razorpay (question 3):** it counts from the start of the *payment*, not from Pay. So we send `automatic_expiry_period` 45 **and**
+  `manual_expiry_period` 45: 15 minutes to start + 45 = the 60 minutes after which the order closes. Without the second value Razorpay would keep
+  the customer's money for 5 days (its default, 7200 minutes) before sending it back.
 - Sold: outcome `sold_out`, request for a full refund with the key `late:<payment id>`, `giveApologyCoupon()`, message, exception (T32). No order.
 - The customer has meanwhile bought the same cart in another way: `duplicate`.
 
@@ -592,7 +595,7 @@ countries' pages; add `.md` to an address to get the Indian one.
 | Which call after a timeout; `unique_receipt`; "one code path" for webhook and fetch; the browser's callback is only a hint | [Recover payment status](https://razorpay.com/docs/payments/payment-gateway/payment-status-recovery.md) |
 | Banks are asked for 3 days; `failed` can become `authorized` | [Late authorisation](https://razorpay.com/docs/payments/payments/late-authorisation.md) |
 | Capture by itself if authorised within a time (12 minutes to 3 days, **from the creation of the payment**); after that refunded, 5 to 7 working days | [Capture settings](https://razorpay.com/docs/payments/payments/capture-settings.md) |
-| The same per order: `payment.capture`, `automatic_expiry_period`, `manual_expiry_period`, `refund_speed` | [Orders API](https://razorpay.com/docs/payments/payments/capture-settings/api.md) |
+| The same per order: `payment.capture`, `automatic_expiry_period`, `manual_expiry_period`, `refund_speed`. The manual period must be at least the automatic one, default 7200 minutes; only after it the money goes back | [Orders API](https://razorpay.com/docs/payments/payments/capture-settings/api.md) |
 | Signature of the callback with the order id from **our** server; `timeout` and its weakness | [Integration steps](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps.md) |
 | `GET /orders/:id/payments`, `GET /payments/:id`, `GET /payments` with `from`, `to`, `count`, `skip` | [Payments of an order](https://razorpay.com/docs/api/orders/fetch-payments.md), [all payments](https://razorpay.com/docs/api/payments/fetch-all-payments.md) |
 | Refund: `X-Refund-Idempotency`, at least 10 characters (letters, digits, `-`, `_`), same body; 409 while in progress | [Create a refund](https://razorpay.com/docs/api/refunds/create-normal.md) |
@@ -614,6 +617,6 @@ countries' pages; add `.md` to an address to get the Indian one.
 1. **May we add the safety lock to Medusa's stock tables?** It is a rule inside the database that makes it impossible to promise a piece twice, even if our code has a mistake. It changes nothing else. *We recommend yes.*
    Without it, promise 3 rests on the Redis lock alone.
 2. **May we add the missing moves to the PRD's status list?** *We recommend:* Out for delivery → Delivered or Delivery failed · On hold → back to Paid / COD confirmed, or Cancelled · Return rejected → Closed · QC failed → Closed (the piece goes back to the customer, with the reason).
-3. **Money that the bank confirms more than 60 minutes after Pay:** the order is closed by then. *We recommend* that Razorpay sends such money back by itself (`automatic_expiry_period` 60 minutes; the customer has it in 5 to 7 working days), without an order. The other way: we still make the order if the piece is there. Payments that were on time are never affected.
+3. **Money that the bank confirms more than 60 minutes after Pay:** the order is closed by then. *We recommend* that Razorpay sends such money back by itself, without an order (setting: 3.4). The customer has it in 5 to 7 working days. The other way: we still make the order if the piece is there. Payments that were on time are never affected.
 
 **Next step:** the owner gives this file to the independent reviewer (Prompt Book C.5). Task 6.2 starts after both have agreed.
