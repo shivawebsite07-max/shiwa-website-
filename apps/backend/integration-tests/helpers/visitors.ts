@@ -51,14 +51,18 @@ export function shopVisitors(api: Api, getContainer: () => MedusaContainer) {
     sql: <Row>(text: string, values: string[] = []) => sqlFrom(getContainer())<Row>(text, values),
     send,
     /** Starts to pay as the shop does: with the total that the customer has just seen */
-    async startPaying(cart: string, headers: Headers = {}) {
+    async startPaying(
+      cart: string,
+      headers: Headers = {},
+      session: object = { provider_id: "pp_system_default" },
+    ) {
       const { data } = await send("POST /store/payment-collections", headers, { cart_id: cart })
       const { totals } = (await send(`GET /store/carts/${cart}/totals?payment=online`, headers))
         .data
       return send(
         `POST /store/payment-collections/${data.payment_collection.id}/payment-sessions`,
         { ...headers, [TOTAL_VERSION_HEADER]: totals.version },
-        { provider_id: "pp_system_default" },
+        session,
       )
     },
     address: (phone = newPhone()) => ({

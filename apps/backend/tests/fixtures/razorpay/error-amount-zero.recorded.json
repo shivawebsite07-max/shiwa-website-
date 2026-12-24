@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "BAD_REQUEST_ERROR",
+    "description": "Order amount less than minimum amount allowed",
+    "metadata": {},
+    "reason": "NA",
+    "source": "order",
+    "step": "NA"
+  }
+}

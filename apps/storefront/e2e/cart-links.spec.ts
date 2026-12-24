@@ -4,11 +4,7 @@ import { expect, test } from "@playwright/test"
 // and address that the visitor types at checkout, and open the order afterwards.
 const FOREIGN = "cart_01FOREIGNFOREIGNFOREIGNFOREI"
 
-for (const path of [
-  `/in/cart/resume/${FOREIGN}`,
-  `/api/payment-return?cart_id=${FOREIGN}&country_code=in&redirectResult=x`,
-  `/api/payment-return?cart_id=${FOREIGN}&country_code=in&payment_intent=a&payment_intent_client_secret=b`,
-]) {
+for (const path of [`/in/cart/resume/${FOREIGN}`]) {
   test(`${path.split("?")[0]} keeps the visitor's own cart (${path.length})`, async ({
     context,
     baseURL,
@@ -21,8 +17,10 @@ for (const path of [
   })
 }
 
-test("the starter's agent shopping pages are gone", async ({ request }) => {
-  for (const path of ["/ucp/v1", "/ucp/mcp", "/.well-known/ucp"]) {
+test("the starter's agent shopping pages and its way back from Stripe and Adyen are gone", async ({
+  request,
+}) => {
+  for (const path of ["/ucp/v1", "/ucp/mcp", "/.well-known/ucp", "/api/payment-return"]) {
     expect((await request.get(path)).status()).toBe(404)
   }
 })

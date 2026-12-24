@@ -135,7 +135,9 @@
 - Totals (ADR 0023, `docs/pricing.md`): what a cart costs comes only from `computeCheckoutTotals()` in `src/checkout/totals.ts`, never
   from Medusa's cart. A payment starts only with the `version` of the total that the customer has seen (`x-total-version`).
   Storefront: coupon, totals, payment and order calls send `callerHeaders()` (login + visitor's address).
-- Checkout, stock hold, payment and order status (Phase 6): ADR 0024, still a design. Read it before any code there; where a task text differs,
+- Razorpay (ADR 0025): only through `src/lib/razorpay` (`pnpm razorpay:check` tries the test keys). What is paid for is an attempt from `openAttempt()`
+  (`src/checkout/attempts.ts`); what a payment means says `judgePayment()`.
+- Checkout, stock hold, payment and order status (Phase 6): ADR 0024. Hold and confirmation are still a design. Read it before any code there; where a task text differs,
   the ADR wins. Medusa's `completeCartWorkflow` isn't used.
 - New `/store` route (ADR 0015): add it to `src/api/_guards/access.ts`, or it answers 404 and `ownership.spec.ts` fails.
   New kind of personal data: add its check to `ownership.ts` in the same folder.

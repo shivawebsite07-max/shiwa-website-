@@ -63,3 +63,16 @@ Look at Products, one product's "Jewellery details", and Import catalogue.
 - New version: `pnpm dev:down`, `git pull`, `pnpm install`, `pnpm dev:up`, in this order.
 - Products imported before R2 was on keep their photos on the computer: `pnpm dev:reset`, start, import again.
 - `pnpm dev:reset` deletes all shop data on your computer.
+
+## Step 6 · Razorpay test key (needed from Task 6.3 on)
+1. Razorpay's dashboard, switched to **Test mode** → Account & Settings → **API keys** → make a new key. Keep both parts in Bitwarden.
+2. Open the settings file (step 3) and fill in `RAZORPAY_KEY_ID` (starts with `rzp_test_`) and `RAZORPAY_KEY_SECRET`. Save. Never paste them in a chat.
+3. Put the same new key into the cloud environment "shiwa-website" (network secret for `api.razorpay.com`: user name = key id, password = secret).
+4. Start again and test:
+```bash
+pnpm dev:up
+```
+```bash
+pnpm razorpay:check
+```
+Expected: "Razorpay works (test mode): order order_… of ₹1 was made and read." No money moves.

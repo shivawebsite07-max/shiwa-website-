@@ -1,6 +1,6 @@
-# Razorpay fixtures (added in Phase 2A)
+# Razorpay fixtures (Task 6.2)
 
-Empty on purpose: no payload is written from memory (CLAUDE.md rule 14).
-When the Razorpay payment provider is built, add test-mode webhook bodies here, for example
-`payment.captured`, `payment.failed`, `refund.processed`, each with its signature header recorded in the test,
-taken from Razorpay's docs for the API version we use or from a real test-mode event.
+- `*.recorded.json`: answers of the shop's own **test** account, API v1, 24 Dec 2026, unchanged. No customer data was sent.
+- `*.docs.json`: copied from Razorpay's Indian documentation on 24 Dec 2026: [payments of an order](https://razorpay.com/docs/api/orders/fetch-payments.md)
+  and [payment events](https://razorpay.com/docs/webhooks/payments.md).
+- TODO(Task 6.9): replace the documentation's examples with answers from real test payments (paid, failed, refunded).

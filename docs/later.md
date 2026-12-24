@@ -77,27 +77,26 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ## 3 · By task
 
 ### Phase 6, whole phase
-- The next free ADR number is 0025. The Prompt Book's "ADR-010" is our 0024 (`docs/adr/0024-checkout-hold-confirmation.md`).
+- The next free ADR number is 0026. The Prompt Book's "ADR-010" is our 0024 (`docs/adr/0024-checkout-hold-confirmation.md`).
 - Where a task text says BullMQ, "Medusa cart completion" or "workflow with compensation", ADR 0024 differs on purpose and wins.
+- Razorpay **test** key: saved as a network secret of the cloud environment "shiwa-website" for `api.razorpay.com`. Don't ask for it again. The code can't read
+  it there, the proxy adds it: start with `RAZORPAY_KEY_ID=rzp_test_placeholder`, `RAZORPAY_KEY_SECRET=proxy-injected` and `NODE_USE_ENV_PROXY=1`. So the
+  callback's signature can only be tried on the owner's computer (same key in its `.env`, then `pnpm razorpay:check`).
+- Razorpay's Indian pages: add `.md` to the address. How its test account really behaves: ADR 0025.
 - After the phase: Prompt Book C.5 in a new chat. It must also read ADR 0024 (first 3.3 and E9): the owner skipped the review before the code. The money code of Phase 5 has only been checked by its author.
-
-### Task 6.2
-- Each Razorpay order: `automatic_expiry_period` 45, `manual_expiry_period` 45, `refund_speed` normal, `unique_receipt` (ADR 0024, 3.4 and 2.1).
-- Razorpay **test** key: saved on 24 Dec 2026 as a network secret of the cloud environment "shiwa-website" for `api.razorpay.com` (a reading call works).
-  Don't ask for it again. The code can't read it there: the proxy adds it to each call, so give the client a placeholder. The owner's computer
-  needs the same key in its `.env`, also for the signature of the callback. New settings in `.env.example`, with fake values.
-- The Razorpay order is for `grand_total_paise` of `computeCheckoutTotals()`, never Medusa's total
-  (`apps/backend/src/api/_middlewares.ts`, ADR 0023).
-- Remove the starter's Stripe and Adyen code from the storefront.
-- Try with test keys what ADR 0024 lists under "Not verified yet", first `unique_receipt`. Razorpay's Indian pages: add `.md` to the address.
-  Own small client, no Razorpay package. `cancelPayment` and `deletePayment` never move money.
 
 ### Task 6.3
 - The path is `/hooks/razorpay`; the tunnel (`pnpm tunnel:up`) already lets it through. The quick tunnel's address changes at every
   start, so it must be pasted into Razorpay's test dashboard again.
+- Medusa's own way for webhooks answers "not supported" (`apps/backend/src/modules/razorpay/service.ts`).
+- The signature check is ready: `hasSignature()` (`apps/backend/src/lib/razorpay/signature.ts`), over the raw body with the webhook's own secret.
 - Close Medusa's own `/hooks/payment/*`. Check on real test messages that every one carries `x-razorpay-event-id` (ADR 0024, section 4).
 
 ### Task 6.4
+- `startPayment` calls `openAttempt()` (`apps/backend/src/checkout/attempts.ts`) in its transaction with `grand_total_paise` and `version` of `computeCheckoutTotals()`, then makes Medusa's session with
+  `{ attempt_id }`. It takes over the checks of `checkTotalBeforePayment` (`apps/backend/src/api/_middlewares.ts`). ADR 0025.
+- `checkout_attempt` (`apps/backend/src/modules/checkout/models/attempt.ts`) still needs the snapshot with its privacy rules, and a foreign key to `checkout_hold`.
+- The answer to the browser needs the public key id for Razorpay's window; the payment session doesn't hold it.
 - Close the second-tab race: pieces, prices and coupon stay fixed while a payment is held.
 - `holdCoupon()` runs at the start of an online payment. Move it to where the stock is held, for cash too. After a failed or
   expired payment call `releaseCoupon()` (`apps/backend/src/offers/cart-coupon.ts`; built and tested, not called yet).
@@ -111,6 +110,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - The guard on Medusa's stock tables: a trigger, allowed by the owner (ADR 0024, 2.4). A plain CHECK would stop the last piece from being shipped.
 
 ### Task 6.5
+- The route for the browser's callback: `checkCallback()` is ready (`apps/backend/src/checkout/razorpay-callback.ts`). A payment with the verdict `paid` goes to
+  `confirmOrderFromPayment`; a wrong signature and an order of another cart are noted (`security-log.ts`).
 - One cart, one order: afterwards the cart is always closed, later pieces go to a new cart (ADR 0024, 2.2).
 - Only a clear "not enough stock" counts as sold, never a technical error. A coupon's use is recorded even above its limit (ADR 0024, 3.3, 3.4).
 - Never refuse a paid order: replace `holdCouponForOrder` (`apps/backend/src/api/_middlewares.ts`, ADR 0022).
@@ -143,7 +144,13 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - COD must stay possible while online payment is switched off (T41).
 - The WhatsApp buttons come in 10.2; build the service they will call.
 
+### Task 6.9
+- Record real test payments (paid, failed, authorized, refunded) as fixtures instead of the documentation's examples
+  (`apps/backend/tests/fixtures/razorpay/README.md`), and try the callback's signature with the real test secret on the owner's computer.
+- Owner's dashboard: does the account settle directly (ADR 0024, "Not verified yet")?
+
 ### Task 7.2
+- `refundPayment` of the Razorpay provider refuses until then (`apps/backend/src/modules/razorpay/service.ts`).
 - Carry out the refund requests that 6.6 saves (`duplicate`, `sold_out`). Until then the owner refunds in Razorpay's dashboard. The key has at least
   10 characters, only letters, digits, `-` and `_`; repeat with the same body; 409 means "still working" (ADR 0024).
 - Refund webhooks use the event log of 6.3.
@@ -225,6 +232,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Test alert (`pnpm alert:test`), a Sentry test error and `pnpm tunnel:up` once on the owner's computer.
 
 ### Task 2B.2
+- The live shop also refuses to start without Razorpay's live keys (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`; ADR 0025). Staging needs test keys.
 - The live shop refuses to start without `TRUSTED_IP_HEADER` (backend **and** storefront; our proxy must overwrite it) and the real
   Turnstile keys. Also set `CATALOGUE_IMPORT_DIR`.
 - `DATA_ENCRYPTION_KEY` must never change or get lost (`docs/secret-keys.md`).
@@ -262,6 +270,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - The line about the source of the pincode list on the terms page (`docs/pincode-list.md`).
 
 ### Task 13.3
+- The payment step of checkout only says that online payment isn't open yet (`apps/storefront/src/modules/checkout/components/payment/index.tsx`). Build the ways to pay, Razorpay's
+  window and the review of the order. The starter's Stripe and Adyen code is gone.
 - Login: designed screens for **email and WhatsApp**, "log out of all devices", add or change a phone or email.
 - PAN field: until it exists, orders above ₹2 lakh can't be paid (ADR 0021).
 - Gift-wrap button (never pre-ticked), list of coupons, bar for free delivery, delivery dates, COD fee next to the choice of payment.
