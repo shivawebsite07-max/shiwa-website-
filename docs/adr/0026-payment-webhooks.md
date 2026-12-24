@@ -44,5 +44,8 @@ Razorpay: [set up](https://razorpay.com/docs/webhooks/setup-edit-payments.md) (2
 [payment](https://razorpay.com/docs/webhooks/payments.md), [order](https://razorpay.com/docs/webhooks/orders.md), [refund](https://razorpay.com/docs/webhooks/refunds.md) and
 [dispute](https://razorpay.com/docs/webhooks/disputes.md) events. Medusa 2.25.1: `bodyParser.preserveRawBody` and `req.rawBody` (read in the installed package).
 
-**Not verified yet:** that every real message carries `x-razorpay-event-id`, and that Razorpay accepts an address of `trycloudflare.com`
-(not on its list of blocked ones). Both show in the owner's trial (`docs/owner-setup.md`, step 7).
+**Owner's trial (25 Dec 2026, IST):** Razorpay's dashboard accepts an address of `trycloudflare.com`, but **nothing was delivered** to it: two captured test payments and a refund,
+webhook in test mode, enabled, with secret and all 13 events. The same address took a POST from the internet and answered 400. Its log shows no request of Razorpay.
+Probably such addresses are blocked silently; its documentation says so of "many" tunnels, without naming this one. The cause isn't proven.
+
+**Not verified yet:** a real message from Razorpay, so also that each one carries `x-razorpay-event-id`. Task 6.9, or at the latest on the server with our own domain.

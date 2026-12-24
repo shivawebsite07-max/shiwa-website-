@@ -143,14 +143,19 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - The WhatsApp buttons come in 10.2; build the service they will call.
 
 ### Task 6.9
-- If the owner hasn't sent it yet: the output of `pnpm razorpay:events` after a real test payment (`docs/owner-setup.md`, step 7). Does every line say "event id: yes",
-  also for a refund? Did Razorpay accept the tunnel's address? Then correct "Not verified yet" in ADR 0026 and ADR 0024.
+- A real message from Razorpay. The owner's trial of 25 Dec 2026 got none through the `trycloudflare.com` tunnel (ADR 0026), so don't repeat it that way. Razorpay names the
+  tunnel zrok: a new service with an account, so check it and ask the owner first. Otherwise it waits for the server (2B.2). Then: does every line of `pnpm razorpay:events` say
+  "event id: yes", also for a refund? Correct "Not verified yet" in ADR 0026 and ADR 0024.
+- Until then a payment on the owner's computer is only confirmed by the browser's callback and by asking Razorpay (6.5, 6.7): both must work without any webhook.
+- UPI in test mode: on a payment link the owner got "invalid UPI ID", cause unknown. Razorpay's test ID is `success@razorpay`. Try it in our own checkout.
 - Record real test payments (paid, failed, authorized, refunded) as fixtures instead of the documentation's examples
   (`apps/backend/tests/fixtures/razorpay/README.md`), and try the callback's signature with the real test secret on the owner's computer.
 - Owner's dashboard: does the account settle directly (ADR 0024, "Not verified yet")?
 
 ### Task 7.2
 - `refundPayment` of the Razorpay provider refuses until then (`apps/backend/src/modules/razorpay/service.ts`).
+- Razorpay refused the full refund of a ₹1 test payment with only "invalid request sent" (400), and took one of ₹10 later. Probably the balance was too low after its fee.
+  Such a refund must stay open, be tried again and alert the owner; its text doesn't give the reason.
 - Carry out the refund requests that 6.6 saves (`duplicate`, `sold_out`). Until then the owner refunds in Razorpay's dashboard. The key has at least
   10 characters, only letters, digits, `-` and `_`; repeat with the same body; 409 means "still working" (ADR 0024).
 - Refund webhooks are saved and `noted` (`apps/backend/src/checkout/process-event.ts`): compare them with our refunds, by asking Razorpay how the refund is now. T39 for refunds.
@@ -233,6 +238,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Test alert (`pnpm alert:test`), a Sentry test error and `pnpm tunnel:up` once on the owner's computer.
 
 ### Task 2B.2
+- If 6.9 didn't get a real webhook from Razorpay: prove it on staging with a test payment and a refund, **before** live payments are switched on.
+- Razorpay's payment page shows a person's name instead of Shiva Jewel: the owner corrects the business or brand name in its dashboard before launch.
 - The live shop refuses to start without `RAZORPAY_WEBHOOK_SECRET` (ADR 0026). The webhook in Razorpay's **live** mode is a new one, with its own secret and the 13 events of
   `docs/owner-setup.md`, step 7.
 - The live shop also refuses to start without Razorpay's live keys (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`; ADR 0025). Staging needs test keys.
