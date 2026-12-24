@@ -1,0 +1,25 @@
+{
+  "count": 1,
+  "entity": "collection",
+  "items": [
+    {
+      "acquirer_data": {
+        "arn": "10000000000000"
+      },
+      "amount": 1000,
+      "batch_id": null,
+      "created_at": 1798146319,
+      "currency": "INR",
+      "entity": "refund",
+      "id": "rfnd_UG1fXMMAQWny55",
+      "notes": {
+        "comment": ""
+      },
+      "payment_id": "pay_UG1dqtfrR5PWdI",
+      "receipt": null,
+      "speed_processed": "normal",
+      "speed_requested": "normal",
+      "status": "processed"
+    }
+  ]
+}

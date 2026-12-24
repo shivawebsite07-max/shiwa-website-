@@ -159,26 +159,26 @@ Gate
 
 - [x] 6.1 Design first: checkout, hold and confirmation (ADR 0024 written, the owner agreed)
 - [x] 6.2 Razorpay payment module provider (ADR 0025; nobody can pay before 6.4 and 6.5)
-- [x] 6.3 Webhook endpoint, event log and queue processing (ADR 0026; no real message yet: Razorpay doesn't deliver to the quick tunnel, see 6.9)
+- [x] 6.3 Webhook endpoint, event log and queue processing (ADR 0026; no real message yet: Razorpay doesn't deliver to the quick tunnel, see 2B.2)
 - [x] 6.4 Stock holds and the expiry job (ADR 0027)
 - [x] 6.5 Order confirmation and the ops status machine (ADR 0028)
 - [x] 6.6 Payment failure, retries, double payment and late payment (ADR 0028; money goes back by hand in Razorpay's dashboard until 7.2)
 - [x] 6.7 Reconciliation jobs (ADR 0029, runbook 4)
 - [x] 6.8 COD flow, cancellation before dispatch and counter-sale API (ADR 0030)
-- [ ] 6.9 Bare test page to pay locally (temporary)
+- [x] 6.9 Bare test page to pay locally (temporary; ADR 0031). The owner still goes through `docs/payment-test-script.md`
 
 Gate
 - [~] Checkout design ADR approved by you (24 Dec 2026); the independent reviewer reads it after the phase (owner's choice)
-- [ ] Razorpay provider: order for the server amount, status fetch, refund, webhook mapping
+- [~] Razorpay provider: order for the server amount, status fetch, webhook mapping work; the refund comes in 7.2
 - [x] Stock holds: atomic, expire, released every minute (T07, T42)
-- [ ] Webhook: signature check, unique event log, fast 200, queue processing (T29, T39)
-- [ ] Confirm-order in one transaction; amount and currency checked (T09, T33)
-- [ ] Status machine with history; unpaid orders close at 60 minutes (T12)
-- [ ] Failure and retry make one order (T10); closed browser still confirms (T11); crash recovers (T31)
-- [ ] Second payment auto-refunded (T30); late payment after sale auto-refunded (T32)
-- [ ] COD: placed → confirm/cancel → auto-cancel at 24 h (T14); cancel before dispatch refunds (OP-04)
-- [ ] Reconciliation jobs write exceptions and alert
-- [ ] Counter sale racing an online payment: only one wins (T42)
+- [x] Webhook: signature check, unique event log, fast 200, queue processing (T29, T39)
+- [x] Confirm-order in one transaction; amount and currency checked (T09, T33)
+- [x] Status machine with history; unpaid orders close at 60 minutes (T12)
+- [x] Failure and retry make one order (T10); closed browser still confirms (T11); crash recovers (T31)
+- [~] Second payment auto-refunded (T30); late payment after sale auto-refunded (T32): the refund is asked for by itself, sent by hand until 7.2
+- [~] COD: placed → confirm/cancel → auto-cancel at 24 h (T14); cancel before dispatch asks for the refund (OP-04), sent in 7.2
+- [x] Reconciliation jobs write exceptions and alert
+- [x] Counter sale racing an online payment: only one wins (T42)
 - [ ] Real Razorpay **test** payment locally, webhook through the tunnel
 
 ## Phase 7 · Refunds, returns and the money ledger

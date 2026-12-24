@@ -56,6 +56,7 @@ Ask each one once, when it is due, and not before. Until then use the placeholde
 
 | Due | What | Until then |
 |---|---|---|
+| Before 7.1 | Razorpay dashboard, Account & Settings: is "direct settlement" (or "Settle to bank directly") on? | Built to work either way (ADR 0024, 3.4) |
 | Before 8.1 | CA: the four points at the end of `docs/pricing.md`, the GSTIN and rates (Q4, Q13), the invoice number (Q5), how long invoices are kept, whether a QR code is needed on the invoice | 3% and HSN 7117 everywhere; 72 months; no QR code |
 | Before 9.1 | Same-day pincodes | Empty list, so same-day isn't offered |
 | Before 10.1 | WhatsApp set-up at Meta and approved templates; a working email account for the shop | Everything lands in the test inbox |
@@ -77,23 +78,15 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ## 3 · By task
 
 ### Phase 6, whole phase
-- The next free ADR number is 0028. The Prompt Book's "ADR-010" is our 0024 (`docs/adr/0024-checkout-hold-confirmation.md`).
+- The next free ADR number is 0032. The Prompt Book's "ADR-010" is our 0024 (`docs/adr/0024-checkout-hold-confirmation.md`).
 - Where a task text says BullMQ, "Medusa cart completion" or "workflow with compensation", ADR 0024 differs on purpose and wins.
 - Razorpay **test** key: saved as a network secret of the cloud environment "shiwa-website" for `api.razorpay.com`. Don't ask for it again. The code can't read
   it there, the proxy adds it: start with `RAZORPAY_KEY_ID=rzp_test_placeholder`, `RAZORPAY_KEY_SECRET=proxy-injected` and `NODE_USE_ENV_PROXY=1`. So the
   callback's signature can only be tried on the owner's computer (same key in its `.env`, then `pnpm razorpay:check`).
 - Razorpay's Indian pages: add `.md` to the address. How its test account really behaves: ADR 0025.
+- The owner goes through `docs/payment-test-script.md` (10 scenarios with test cards). Until then nobody has paid in Razorpay's real window, and neither the callback's signature with the real
+  secret nor UPI in test mode (`success@razorpay`) is proven. Look at the results before the gate C.4.
 - After the phase: Prompt Book C.5 in a new chat. It must also read ADR 0024 (first 3.3 and E9): the owner skipped the review before the code. The money code of Phase 5 has only been checked by its author.
-
-### Task 6.9
-- A real message from Razorpay. The owner's trial of 25 Dec 2026 got none through the `trycloudflare.com` tunnel (ADR 0026), so don't repeat it that way. Razorpay names the
-  tunnel zrok: a new service with an account, so check it and ask the owner first. Otherwise it waits for the server (2B.2). Then: does every line of `pnpm razorpay:events` say
-  "event id: yes", also for a refund? Correct "Not verified yet" in ADR 0026 and ADR 0024.
-- Until then a payment on the owner's computer is only confirmed by the browser's callback and by asking Razorpay (6.5, 6.7): both must work without any webhook.
-- UPI in test mode: on a payment link the owner got "invalid UPI ID", cause unknown. Razorpay's test ID is `success@razorpay`. Try it in our own checkout.
-- Record real test payments (paid, failed, authorized, refunded) as fixtures instead of the documentation's examples
-  (`apps/backend/tests/fixtures/razorpay/README.md`), and try the callback's signature with the real test secret on the owner's computer.
-- Owner's dashboard: does the account settle directly (ADR 0024, "Not verified yet")?
 
 ### Task 7.1
 - The nightly checks "cash from couriers" and "settlements" run but do nothing (`apps/backend/src/reconciliation/later.ts`): fill them in (ADR 0029).
@@ -198,7 +191,10 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Test alert (`pnpm alert:test`), a Sentry test error and `pnpm tunnel:up` once on the owner's computer.
 
 ### Task 2B.2
-- If 6.9 didn't get a real webhook from Razorpay: prove it on staging with a test payment and a refund, **before** live payments are switched on.
+- No real webhook of Razorpay has ever arrived: `trycloudflare.com` gets none (ADR 0026), and the owner hasn't agreed to a new service (zrok). Prove it on staging with a test payment and a refund,
+  **before** live payments are switched on. Does every line of `pnpm razorpay:events` say "event id: yes"? Then correct "Not verified yet" in ADR 0024 and ADR 0026.
+- Record a failed, an authorized and a UPI payment and real webhooks as fixtures (`apps/backend/tests/fixtures/razorpay/README.md`).
+- The test page for payments (ADR 0031) needs `DEV_HARNESS=true` and `NEXT_PUBLIC_APP_ENV=staging` on staging, behind Cloudflare Access. Production: both settings must say so, or the build and the start stop.
 - Razorpay's payment page shows a person's name instead of Shiva Jewel: the owner corrects the business or brand name in its dashboard before launch.
 - The live shop refuses to start without `RAZORPAY_WEBHOOK_SECRET` (ADR 0026). The webhook in Razorpay's **live** mode is a new one, with its own secret and the 13 events of
   `docs/owner-setup.md`, step 7.
@@ -240,6 +236,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - The line about the source of the pincode list on the terms page (`docs/pincode-list.md`).
 
 ### Task 13.3
+- Use `apps/storefront/src/lib/data/payment.ts` (start, report, status, finish) and `src/modules/dev/checkout-harness/razorpay-window.ts` for the payment step (ADR 0031). Afterwards: is the test page still needed on staging? If not, remove it with its route.
 - The payment step of checkout only says that online payment isn't open yet (`apps/storefront/src/modules/checkout/components/payment/index.tsx`). Build the ways to pay, Razorpay's
   window and the review of the order. The starter's Stripe and Adyen code is gone. `POST /store/carts/:id/pay` gives everything for the window; pass `timeout_seconds` as `timeout`
   and `hidden_methods` as `config.display.hide` (ADR 0027). While a payment runs, the quantity of the same piece can't be raised: send the customer to payment or let them remove it.

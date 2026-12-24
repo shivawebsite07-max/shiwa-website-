@@ -80,7 +80,7 @@ Expected: "Razorpay works (test mode): order order_… of ₹1 was made and read
 ## Step 7 · Razorpay's messages to the shop (needed from Task 6.3 on)
 Razorpay tells the shop about each payment. The shop only believes messages that are signed with a secret that both know.
 
-**Tried on 25 Dec 2026: Razorpay saves the tunnel's address, but sends nothing to it.** Don't repeat steps 3 to 6 until Claude names another way in (Task 6.9).
+**Tried on 25 Dec 2026: Razorpay saves the tunnel's address, but sends nothing to it.** Don't repeat steps 3 to 6 before the shop has its own server (Task 2B.2). To try payments: `docs/payment-test-script.md`.
 
 1. Make the secret, and keep it in Bitwarden as "Razorpay webhook secret (test)":
 ```bash

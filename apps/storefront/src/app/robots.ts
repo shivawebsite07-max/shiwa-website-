@@ -16,6 +16,7 @@ export default async function robots(): Promise<MetadataRoute.Robots> {
         "/buy/",
         "/*/offers",
         "/*/pay",
+        "/*/dev/",
       ],
     },
     sitemap: `${origin}/sitemap.xml`,

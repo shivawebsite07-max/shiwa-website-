@@ -322,7 +322,9 @@ medusaIntegrationTestRunner({
       expect(fewLeft.text).toMatch(/^Only 1 of .+ can be ordered now, and your cart has 2\./)
       const { status, data } = await startPaying(cart)
       expect([status, data.type]).toEqual([409, "sold_out"])
-      expect(data.message).toBe(`${totals.warnings[0].text} Nothing was charged.`)
+      // The lines are saved in one moment, so any of the three can be the first warning
+      const first = totals.warnings.find((w: any) => w.code !== "unavailable")
+      expect(data.message).toBe(`${first.text} Nothing was charged.`)
     })
 
     it("delivery, switches and COD rules stand in the way with a reason", async () => {

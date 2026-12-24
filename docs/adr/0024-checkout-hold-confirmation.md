@@ -637,11 +637,11 @@ countries' pages; add `.md` to an address to get the Indian one.
 ### Not verified yet
 | What | When and how |
 |---|---|
-| `x-razorpay-event-id` on **every** real message, also refunds and disputes (the documentation says so) | 6.9; the owner's trial got no message through the tunnel (ADR 0026). The fallback of 4.3 covers it |
+| `x-razorpay-event-id` on **every** real message, also refunds and disputes (the documentation says so) | 2B.2; the owner's trial got no message through the tunnel (ADR 0026). The fallback of 4.3 covers it |
 | `unique_receipt` (not in Razorpay's list of order fields) | **Tried in 6.2:** works, with two traps, see ADR 0025. Several calls at the same moment can make two orders, and another amount gets the old order back |
 | 3 or 5 days for late confirmations: two of Razorpay's pages differ | the nightly check looks back 7 days |
-| Whether our account settles directly: then Razorpay captures everything, whatever we set | owner's dashboard, before 6.9. The design works either way (late money is then handled by 3.4 instead of going back by itself) |
-| Whether `from`/`to` filter by the creation of a payment. We assume so | 6.7 |
+| Whether our account settles directly: then Razorpay captures everything, whatever we set | owner's dashboard, before 7.1. The design works either way (late money is then handled by 3.4 instead of going back by itself) |
+| Whether `from`/`to` filter by the creation of a payment. We assume so | **Tried in 6.7:** yes, to the second (ADR 0029) |
 | Ids of our choice for orders and lines: work (E9), but aren't in Medusa's types | N9; reviewer |
 | What the Redis workflow engine does with a workflow whose process died: we read no resume, but didn't try it | not relied on |
 | `CHECK (stocked_quantity >= 0)` in all of Medusa's flows; Postgres 17 and Redis 7.4 | 6.4, tests |

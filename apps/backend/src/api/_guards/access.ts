@@ -135,6 +135,9 @@ export const STORE_ACCESS: Record<string, Access> = {
     owns: [id("address", "params", "address_id")],
   },
 
+  /** The test page for payments: closed in production by the route itself (docs/adr/0031) */
+  "GET /store/dev/checkouts/:id": { owns: [cart] },
+
   "POST /store/carts": { owns: cartAddresses },
   "GET /store/carts/:id": { owns: [cart] },
   "POST /store/carts/:id": { owns: [cart, ...cartAddresses] },

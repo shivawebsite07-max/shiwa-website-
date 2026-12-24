@@ -14,7 +14,7 @@
   isn't open yet. See below for 6.3.
 - [x] 6.3 Webhooks (24 Dec 2026): ADR 0026. `/hooks/razorpay` checks the signature, saves the event once and answers; the work comes afterwards, with 9 tries and an alert.
   Table `payment_event` without personal data, read-only admin API, `pnpm razorpay:events`. T29 and T39 are proven as far as orders and refunds don't exist yet.
-  Owner's trial (25 Dec 2026): test payments and a refund work, but Razorpay delivers nothing to the `trycloudflare.com` tunnel (ADR 0026). Again in 6.9 or 2B.2.
+  Owner's trial (25 Dec 2026): test payments and a refund work, but Razorpay delivers nothing to the `trycloudflare.com` tunnel (ADR 0026). Again in 2B.2.
 - [x] 6.4 Stock holds (24 Dec 2026): ADR 0027. `POST /store/carts/:id/pay` sets the pieces aside for 15 minutes, all or none, and only then asks Razorpay. What the customer saw is kept as a
   snapshot. A job gives unpaid pieces back every minute, after asking Razorpay whether somebody paid. The database itself refuses to promise more than there is. T07 (50 at once), T42 (counter
   against website) and T12 part 1 are proven. Tried with the owner's Razorpay test account: tapping Pay twice gives one order there.
@@ -27,6 +27,9 @@
   pieces and corrects it. Each run is written down. New for the owner: `pnpm razorpay:reconcile` and runbook 4 "Money taken, but no order" (`docs/runbooks/`).
 - [x] 6.8 Cash orders, cancelling and counter sales (24 Dec 2026): ADR 0030. Cash on delivery works on the server from the tap to "confirmed"; without an answer the order is on the call list after 12 hours and cancelled
   after 24. Customers can cancel until an order is packed (button on the order page); a paid order then asks for its refund by itself. `POST /admin/counter-sales` records a sale in the shop. Pages for staff: Phase 11.
+- [x] 6.9 Test page for payments (25 Dec 2026): ADR 0031. http://localhost:8000/dev/checkout-harness goes from an empty cart to the customer's order page and shows what the shop writes down. It can't get into
+  the real shop: a build with it stops. **The owner's part:** `docs/payment-test-script.md`, 10 scenarios with test cards. Not proven before that: a payment in Razorpay's real window. No real webhook yet (2B.2).
+  Not built: a test number without a login code, because a guest needs no code. The list of payments of Razorpay's real test account was read with our own client.
 - On 24 Dec 2026 the owner gave Tasks 6.4 to 6.9 in one go, to be built without a stop for approval between them.
 - Found by trying Medusa 2.25.1 on a temporary database: its own order completion can make two orders after a crash and refunds a paid
   customer after a short database error, so we build our own from its parts. A CHECK on the stock table would stop the last piece from being

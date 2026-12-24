@@ -48,5 +48,5 @@ ADR 0024 decided the steps C1 to C7 from a payment to an order. This one records
 `order-ops.spec.ts`: every pair of statuses against the database, the history, holds, 20 invoice numbers at once with failures in between.
 
 ## Not verified yet
-- A real payment through Razorpay's window: Task 6.9, on the owner's computer.
+- A real payment through Razorpay's window: docs/payment-test-script.md, on the owner's computer (6.9).
 - The texts of the messages are drafts until the owner has read them (`src/messaging/order-templates.ts`).

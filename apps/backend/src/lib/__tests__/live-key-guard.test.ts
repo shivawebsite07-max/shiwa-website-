@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { EnvError } from "../env"
-import { appEnv, assertNoLiveKeys, findLiveKeys } from "../live-key-guard"
+import { appEnv, assertNoLiveKeys, assertNoTestPage, findLiveKeys } from "../live-key-guard"
 
 describe("appEnv", () => {
   it("defaults to development", () => {
@@ -91,5 +91,17 @@ describe("assertNoLiveKeys", () => {
     expect(() =>
       assertNoLiveKeys({ APP_ENV: "production", RAZORPAY_KEY_ID: "rzp_live_x" }),
     ).not.toThrow()
+  })
+})
+
+describe("the test page for payments (docs/adr/0031)", () => {
+  it("stops the real shop from starting with it", () => {
+    expect(() => assertNoTestPage({ APP_ENV: "production", DEV_HARNESS: "true" })).toThrow(EnvError)
+    expect(() => assertNoTestPage({ APP_ENV: "production", DEV_HARNESS: "false" })).not.toThrow()
+    expect(() => assertNoTestPage({ APP_ENV: "production" })).not.toThrow()
+  })
+
+  it.each(["development", "staging"])("is allowed when APP_ENV=%s", (where) => {
+    expect(() => assertNoTestPage({ APP_ENV: where, DEV_HARNESS: "true" })).not.toThrow()
   })
 })
