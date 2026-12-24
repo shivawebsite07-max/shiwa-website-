@@ -168,7 +168,7 @@ Gate
 - [ ] 6.9 Bare test page to pay locally (temporary)
 
 Gate
-- [~] Checkout design ADR approved by you (24 Dec 2026) and the independent reviewer (open)
+- [~] Checkout design ADR approved by you (24 Dec 2026); the independent reviewer reads it after the phase (owner's choice)
 - [ ] Razorpay provider: order for the server amount, status fetch, refund, webhook mapping
 - [ ] Stock holds: atomic, expire, released every minute (T07, T42)
 - [ ] Webhook: signature check, unique event log, fast 200, queue processing (T29, T39)

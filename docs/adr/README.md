@@ -29,7 +29,7 @@ number, keep it to one page. Never rewrite an accepted ADR: write a new one that
 | [0021](0021-cod-and-pan-rules.md) | Cash on delivery, PAN and orders to check by hand | accepted (Task 5.4), CA to confirm Form 97 |
 | [0022](0022-offers.md) | Coupons and the saving for paying online | accepted (Task 5.5) |
 | [0023](0023-one-correct-total.md) | One correct total | accepted (Task 5.6) |
-| [0024](0024-checkout-hold-confirmation.md) | Checkout, stock hold and confirmation of an order | **proposed** (Task 6.1), the owner agreed; waits for the reviewer |
+| [0024](0024-checkout-hold-confirmation.md) | Checkout, stock hold and confirmation of an order | accepted (Task 6.1); not yet read by an independent reviewer, the owner moved that to after Phase 6 |
 
 Note: the Prompt Book names these "ADR-001 stack" and "ADR-002 money". Because 0001 was already used in Phase 0,
 the stack ADR is 0002 and the money ADR (Task 1.4) will be 0003 and the test-runner ADR 0004.

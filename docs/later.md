@@ -47,7 +47,7 @@ The 24 decisions and all numbers are in `docs/decisions.md`. These are the ones 
 | New packages | BullMQ, `csv-parse`, `yauzl` and `sharp` are allowed. Any other new package: ask | all |
 | Second gateway | Razorpay alone at launch; Cashfree in Task 16.4 | 6.2 |
 | Security test (VAPT) | Before launch if the budget allows, otherwise before the first festive sale (decision 5) | 14.3 |
-| Checkout design (ADR 0024) | Safety lock on Medusa's stock tables: yes. Missing order moves: added. Money confirmed after the order closed (60 minutes): Razorpay sends it back, no order. `docs/decisions.md` Part 0, item 9 | 6.2, 6.4, 6.5, 6.7 |
+| Checkout design (ADR 0024) | Accepted, code may start; the review before the code is skipped. Safety lock on Medusa's stock tables: yes. Missing order moves: added. Money confirmed after the order closed (60 minutes): Razorpay sends it back, no order. `docs/decisions.md` Part 0, item 9 | 6.2, 6.4, 6.5, 6.7 |
 | Policy texts | Wording approved by the owner; a lawyer's check is still recommended | 13.2, 14.4 |
 
 ## 2 · Still needed from the owner
@@ -56,7 +56,6 @@ Ask each one once, when it is due, and not before. Until then use the placeholde
 
 | Due | What | Until then |
 |---|---|---|
-| Before 6.2 | The independent reviewer's opinion on `docs/adr/0024-checkout-hold-confirmation.md` | No code of Phase 6 |
 | Before 8.1 | CA: the four points at the end of `docs/pricing.md`, the GSTIN and rates (Q4, Q13), the invoice number (Q5), how long invoices are kept, whether a QR code is needed on the invoice | 3% and HSN 7117 everywhere; 72 months; no QR code |
 | Before 9.1 | Same-day pincodes | Empty list, so same-day isn't offered |
 | Before 10.1 | WhatsApp set-up at Meta and approved templates; a working email account for the shop | Everything lands in the test inbox |
@@ -80,10 +79,9 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ### Phase 6, whole phase
 - The next free ADR number is 0025. The Prompt Book's "ADR-010" is our 0024 (`docs/adr/0024-checkout-hold-confirmation.md`).
 - Where a task text says BullMQ, "Medusa cart completion" or "workflow with compensation", ADR 0024 differs on purpose and wins.
-- After the phase: Prompt Book C.5 in a new chat. The money code of Phase 5 has only been checked by its author.
+- After the phase: Prompt Book C.5 in a new chat. It must also read ADR 0024 (first 3.3 and E9): the owner skipped the review before the code. The money code of Phase 5 has only been checked by its author.
 
 ### Task 6.2
-- **First:** the independent reviewer has agreed to ADR 0024 (part 2). Settle the findings in the ADR, then set it to "accepted".
 - Each Razorpay order: `automatic_expiry_period` 45, `manual_expiry_period` 45, `refund_speed` normal, `unique_receipt` (ADR 0024, 3.4 and 2.1).
 - Razorpay **test** key: saved on 24 Dec 2026 as a network secret of the cloud environment "shiwa-website" for `api.razorpay.com` (a reading call works).
   Don't ask for it again. The code can't read it there: the proxy adds it to each call, so give the client a placeholder. The owner's computer

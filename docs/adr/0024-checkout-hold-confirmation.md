@@ -1,6 +1,6 @@
 # ADR 0024: Checkout, stock hold and confirmation of an order
 
-Date: 24 Dec 2026 · Status: **proposed**, the owner agreed to the three questions, waits for the independent reviewer. No code exists yet · Task 6.1
+Date: 24 Dec 2026 · Status: **accepted** by the owner. The owner chose to go on without the independent review of the design; the review after the phase covers it. No code exists yet · Task 6.1
 PRD: §9 (10 steps), §10 (all), §15 Flow C and D, CO-10, CO-11, CO-15, OP-04, OP-05, AD-17, AD-21, AD-22, T07, T09–T12, T14, T29–T33,
 T39, T41, T42; builds on ADRs 0003, 0008, 0013, 0021, 0022, 0023. The Prompt Book calls this file `010-…`; that number was taken.
 
@@ -363,7 +363,7 @@ Everything runs under the lock `checkout:<cart id>`.
 **The PRD wants one transaction** for "reservation becomes a sale" and "order is created". Medusa's modules don't offer that. We keep the promise
 differently: the piece is already tied to this order since Pay (no step can fail there), and everything that makes the order *count* is in C6. Between C4 and C6 an order row
 exists that says *Pending payment*; lists, tracking, messages and invoices show only orders whose status says so. The invoice number is taken in C6,
-the last step that can fail, so its series has no gaps. **We ask the reviewer to look at this point first.**
+the last step that can fail, so its series has no gaps. **The review after the phase looks at this point first.**
 
 **No undoing.** Medusa workflows undo earlier steps when one fails. After a payment that is wrong (E2). So this is a plain function with steps that
 can be repeated. Our provider's `cancelPayment` and `deletePayment` never move money. A refund is asked for in one place only, for `duplicate` and `sold_out`, and for the
@@ -653,4 +653,6 @@ All three as recommended; recorded in `docs/decisions.md`, Part 0, item 9.
 2. **Moves missing from the PRD's status list: yes.** Out for delivery → Delivered or Delivery failed · On hold → back to Paid / COD confirmed, or Cancelled · Return rejected → Closed · QC failed → Closed (the piece goes back to the customer, with the reason).
 3. **Money that the bank confirms after the order has closed (about 60 minutes after Pay): Razorpay sends it back by itself, without an order** (setting: 3.4; 5 to 7 working days).
 
-**Next step:** the owner gives this file to the independent reviewer (Prompt Book C.5). Task 6.2 starts after the review; its findings are settled here first.
+4. **Independent review of this design before the code: skipped by the owner.** Only its author has checked it (self-review above). The review after Phase 6 (Prompt Book C.5) must therefore read this file too, first 3.3 (no single transaction) and the chosen ids (E9).
+
+**Next step:** Task 6.2.
