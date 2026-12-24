@@ -114,6 +114,16 @@ Things that need care while everything runs on your computer:
   100 emails a day (PRD §9), which may be too few for codes plus order emails.
 - The owner approved the Phase 4 plan (Tasks 4.1–4.5) with these changes.
 
+### 9 · Owner answers to the checkout design, Task 6.1 (24 Dec 2026)
+Details: `docs/adr/0024-checkout-hold-confirmation.md`. The independent reviewer still has to read it before Task 6.2.
+- **Safety lock on Medusa's stock tables: yes.** A rule in the database that refuses to promise a piece twice, and stock never
+  below zero. It adds no column and changes no value (permission needed by rule 15 of CLAUDE.md).
+- **Moves added to the PRD's order status list (section 10):** Out for delivery → Delivered or Delivery failed · On hold → back to
+  Paid or COD confirmed, or Cancelled · Return rejected → Closed · QC failed → Closed (the piece goes back to the customer, with
+  the reason).
+- **Money that the bank confirms after the unpaid order has closed (about 60 minutes after Pay):** Razorpay sends it back by itself, in 5
+  to 7 working days. No order is made.
+
 ---
 
 ## Part 1 · The 24 decisions

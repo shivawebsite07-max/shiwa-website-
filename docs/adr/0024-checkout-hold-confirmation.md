@@ -1,6 +1,6 @@
 # ADR 0024: Checkout, stock hold and confirmation of an order
 
-Date: 24 Dec 2026 · Status: **proposed**, waits for the owner and the independent reviewer. No code exists yet · Task 6.1
+Date: 24 Dec 2026 · Status: **proposed**, the owner agreed to the three questions, waits for the independent reviewer. No code exists yet · Task 6.1
 PRD: §9 (10 steps), §10 (all), §15 Flow C and D, CO-10, CO-11, CO-15, OP-04, OP-05, AD-17, AD-21, AD-22, T07, T09–T12, T14, T29–T33,
 T39, T41, T42; builds on ADRs 0003, 0008, 0013, 0021, 0022, 0023. The Prompt Book calls this file `010-…`; that number was taken.
 
@@ -11,7 +11,7 @@ T39, T41, T42; builds on ADRs 0003, 0008, 0013, 0021, 0022, 0023. The Prompt Boo
 - If the server stops at any point, a check every minute and another every 15 minutes finish the work or give the money back.
 - We don't use Medusa's ready-made way to finish an order. We tried it: after a crash it made **two orders**, and after a database error of
   a moment it **refunded a customer who had paid**. We use Medusa's building blocks, in our own order.
-- Three questions for you are at the end.
+- Your three answers are at the end.
 
 ## What we found in Medusa 2.25.1
 Read in the source of the pinned version and tried out on a temporary local Postgres 16 and Redis (production: 17 and 7.4). The trial
@@ -280,7 +280,7 @@ This is the PRD's "one atomic step": it waits for the row and refuses the second
 
 | Risk | Answer |
 |---|---|
-| It sits on a Medusa table (rule 15) | **Question 1.** It adds no column and changes no value |
+| It sits on a Medusa table (rule 15) | The owner agreed (24 Dec 2026). It adds no column and changes no value |
 | An update of Medusa changes these tables | The migration fails loudly; the tests of section 8 run on every update |
 | Order of migrations | Seen: Medusa's `inventory` runs before all our modules. A test builds an empty database |
 | The owner sets the stock lower than what is promised | Allowed (tried: new holds are then refused). The 15-minute check reports "promised more than in stock" |
@@ -353,7 +353,7 @@ cancellation of a paid order (OP-04).
 - `expired` (15–60 minutes): reserve the same pieces again under the lock. There: continue with C4. The price and the coupon stay as paid.
 - `closed` (order closed after 60 minutes): *Closed* is final in the PRD. So a new hold with a new order id is made from the same snapshot, then the same way. This
   happens when we learned late of a payment that was on time, and in the rare case that a payment started after the 15 minutes (2.1, weak `timeout`).
-- **Time limit at Razorpay (question 3):** it counts from the start of the *payment*, not from Pay. So we send `automatic_expiry_period` 45 **and**
+- **Time limit at Razorpay (the owner's answer 3):** it counts from the start of the *payment*, not from Pay. So we send `automatic_expiry_period` 45 **and**
   `manual_expiry_period` 45: 15 minutes to start + 45 = the 60 minutes after which the order closes. Without the second value Razorpay would keep
   the customer's money for 5 days (its default, 7200 minutes) before sending it back.
 - Sold: outcome `sold_out`, request for a full refund with the key `late:<payment id>`, `giveApologyCoupon()`, message, exception (T32). No order.
@@ -413,8 +413,9 @@ lose its content, the table can't. This matters: Razorpay never sends an event a
 | Received | QC passed, QC failed | QC screen |
 | QC passed | Refunded, Exchanged, Store credit | refund engine |
 
-**The PRD's list has holes:** nothing leads to *Delivered*, and nothing leads out of *Out for delivery*, *On hold*, *QC failed* or *Return rejected*. **Question 2** proposes the missing
-moves. Until it is answered they are not built.
+**The PRD's list has holes:** nothing leads to *Delivered*, and nothing leads out of *Out for delivery*, *On hold*, *QC failed* or *Return rejected*. The owner agreed to add
+these (24 Dec 2026): *Out for delivery → Delivered, Delivery failed* (courier) · *On hold → Paid or COD confirmed (where it came from), Cancelled* (staff) ·
+*Return rejected → Closed* (staff) · *QC failed → Closed* (staff, piece sent back).
 
 An event that doesn't fit is noted and ignored, never forced. If the courier skips a scan (*Shipped*, then *Delivered*), the service writes the moves in between, marked "scan missing".
 A cash order with a risk reason keeps the reason and goes *On hold* once it is *COD confirmed*, because the PRD has no move from *COD placed*.
@@ -606,17 +607,17 @@ countries' pages; add `.md` to an address to get the Indian one.
 | `x-razorpay-event-id` on **every** real message, also refunds and disputes (the documentation says so) | 6.3, first test messages. The fallback of 4.3 covers it |
 | `unique_receipt`: in Razorpay's advice on [retries](https://razorpay.com/docs/payments/payment-gateway/s2s-integration/test-s2s/best-practices/retries-and-idempotency.md), but not in its list of order fields or its package | 6.2, with test keys. Without it: Pay again makes a new order, and nobody can pay the old one |
 | 3 or 5 days for late confirmations: two of Razorpay's pages differ | the nightly check looks back 7 days |
-| Whether our account settles directly: then Razorpay captures everything, whatever we set | owner's dashboard, before 6.9. The design works either way (question 3 would then be answered by 3.4) |
+| Whether our account settles directly: then Razorpay captures everything, whatever we set | owner's dashboard, before 6.9. The design works either way (late money is then handled by 3.4 instead of going back by itself) |
 | Whether `from`/`to` filter by the creation of a payment. We assume so | 6.7 |
 | Ids of our choice for orders and lines: work (E9), but aren't in Medusa's types | N9; reviewer |
 | What the Redis workflow engine does with a workflow whose process died: we read no resume, but didn't try it | not relied on |
 | `CHECK (stocked_quantity >= 0)` in all of Medusa's flows; Postgres 17 and Redis 7.4 | 6.4, tests |
 | Speed of the counter sale and of 50 at once on the real server | T40, 14 |
 
-## Questions for the owner
-1. **May we add the safety lock to Medusa's stock tables?** It is a rule inside the database that makes it impossible to promise a piece twice, even if our code has a mistake. It changes nothing else. *We recommend yes.*
-   Without it, promise 3 rests on the Redis lock alone.
-2. **May we add the missing moves to the PRD's status list?** *We recommend:* Out for delivery → Delivered or Delivery failed · On hold → back to Paid / COD confirmed, or Cancelled · Return rejected → Closed · QC failed → Closed (the piece goes back to the customer, with the reason).
-3. **Money that the bank confirms more than 60 minutes after Pay:** the order is closed by then. *We recommend* that Razorpay sends such money back by itself, without an order (setting: 3.4). The customer has it in 5 to 7 working days. The other way: we still make the order if the piece is there. Payments that were on time are never affected.
+## Answered by the owner (24 Dec 2026)
+All three as recommended; recorded in `docs/decisions.md`, Part 0, item 9.
+1. **Safety lock on Medusa's stock tables: yes.** The trigger of 2.4 on `reservation_item` and `CHECK (stocked_quantity >= 0)` on `inventory_level`. No column is added, no value changed.
+2. **Moves missing from the PRD's status list: yes.** Out for delivery → Delivered or Delivery failed · On hold → back to Paid / COD confirmed, or Cancelled · Return rejected → Closed · QC failed → Closed (the piece goes back to the customer, with the reason).
+3. **Money that the bank confirms after the order has closed (about 60 minutes after Pay): Razorpay sends it back by itself, without an order** (setting: 3.4; 5 to 7 working days).
 
-**Next step:** the owner gives this file to the independent reviewer (Prompt Book C.5). Task 6.2 starts after both have agreed.
+**Next step:** the owner gives this file to the independent reviewer (Prompt Book C.5). Task 6.2 starts after the review; its findings are settled here first.

@@ -47,6 +47,7 @@ The 24 decisions and all numbers are in `docs/decisions.md`. These are the ones 
 | New packages | BullMQ, `csv-parse`, `yauzl` and `sharp` are allowed. Any other new package: ask | all |
 | Second gateway | Razorpay alone at launch; Cashfree in Task 16.4 | 6.2 |
 | Security test (VAPT) | Before launch if the budget allows, otherwise before the first festive sale (decision 5) | 14.3 |
+| Checkout design (ADR 0024) | Safety lock on Medusa's stock tables: yes. Missing order moves: added. Money confirmed after the order closed (60 minutes): Razorpay sends it back, no order. `docs/decisions.md` Part 0, item 9 | 6.2, 6.4, 6.5, 6.7 |
 | Policy texts | Wording approved by the owner; a lawyer's check is still recommended | 13.2, 14.4 |
 
 ## 2 · Still needed from the owner
@@ -55,7 +56,7 @@ Ask each one once, when it is due, and not before. Until then use the placeholde
 
 | Due | What | Until then |
 |---|---|---|
-| Before 6.2 | The three questions at the end of `docs/adr/0024-checkout-hold-confirmation.md`: safety lock on the stock tables, missing order moves, money confirmed after 60 minutes. And the reviewer's opinion | No code of Phase 6 |
+| Before 6.2 | The independent reviewer's opinion on `docs/adr/0024-checkout-hold-confirmation.md` | No code of Phase 6 |
 | Before 8.1 | CA: the four points at the end of `docs/pricing.md`, the GSTIN and rates (Q4, Q13), the invoice number (Q5), how long invoices are kept, whether a QR code is needed on the invoice | 3% and HSN 7117 everywhere; 72 months; no QR code |
 | Before 9.1 | Same-day pincodes | Empty list, so same-day isn't offered |
 | Before 10.1 | WhatsApp set-up at Meta and approved templates; a working email account for the shop | Everything lands in the test inbox |
@@ -106,7 +107,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Refuse an order without an address. Medusa allows it.
 - `version` of the total must also cover the delivery address (ADR 0024, 2.2).
 - Redis locks: one piece per call, nested and sorted. Several keys in one call block each other in Medusa 2.25.1 (ADR 0024, E8).
-- The guard on Medusa's stock tables needs the owner's yes (part 2). A plain CHECK would stop the last piece from being shipped.
+- The guard on Medusa's stock tables: a trigger, allowed by the owner (ADR 0024, 2.4). A plain CHECK would stop the last piece from being shipped.
 
 ### Task 6.5
 - Never refuse a paid order: replace `holdCouponForOrder` (`apps/backend/src/api/_middlewares.ts`, ADR 0022).

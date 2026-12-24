@@ -4,8 +4,8 @@
 
 ## Current phase
 **Phase 6 · Payments and order integrity.** Started on 24 Dec 2026.
-- [~] 6.1 Design (no code): `docs/adr/0024-checkout-hold-confirmation.md`, **proposed**. Before Task 6.2: the owner answers its three questions,
-  and the independent reviewer reads it (Prompt Book C.5).
+- [~] 6.1 Design (no code): `docs/adr/0024-checkout-hold-confirmation.md`, **proposed**. The owner agreed to its three
+  questions on 24 Dec 2026 (`docs/decisions.md` Part 0, item 9). Before Task 6.2: the independent reviewer reads it (Prompt Book C.5).
 - Found by trying Medusa 2.25.1 on a temporary database: its own order completion can make two orders after a crash and refunds a paid
   customer after a short database error, so we build our own from its parts. A CHECK on the stock table would stop the last piece from being
   shipped; a trigger on the reservations is proposed instead. The trial code isn't in the repository.
