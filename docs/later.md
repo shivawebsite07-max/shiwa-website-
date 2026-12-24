@@ -55,6 +55,7 @@ Ask each one once, when it is due, and not before. Until then use the placeholde
 
 | Due | What | Until then |
 |---|---|---|
+| Before 6.2 | The three questions at the end of `docs/adr/0024-checkout-hold-confirmation.md`: safety lock on the stock tables, missing order moves, money confirmed after 60 minutes. And the reviewer's opinion | No code of Phase 6 |
 | Before 8.1 | CA: the four points at the end of `docs/pricing.md`, the GSTIN and rates (Q4, Q13), the invoice number (Q5), how long invoices are kept, whether a QR code is needed on the invoice | 3% and HSN 7117 everywhere; 72 months; no QR code |
 | Before 9.1 | Same-day pincodes | Empty list, so same-day isn't offered |
 | Before 10.1 | WhatsApp set-up at Meta and approved templates; a working email account for the shop | Everything lands in the test inbox |
@@ -76,24 +77,25 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ## 3 · By task
 
 ### Phase 6, whole phase
-- The next free ADR number is 0024. The Prompt Book says `010-checkout-hold-confirmation.md`; 0010 is taken.
+- The next free ADR number is 0025. The Prompt Book's "ADR-010" is our 0024 (`docs/adr/0024-checkout-hold-confirmation.md`).
+- Where a task text says BullMQ, "Medusa cart completion" or "workflow with compensation", ADR 0024 differs on purpose and wins.
 - After the phase: Prompt Book C.5 in a new chat. The money code of Phase 5 has only been checked by its author.
 
 ### Task 6.1
-- The design must say how the points under 6.2 to 6.8 are solved, above all the **second tab**: between the check of the total
-  and the start of the payment, another tab can still change the cart (ADR 0023, risk: high).
-- Decide there: our jobs on Medusa's Redis queue, as messages do now (ADR 0013), or on BullMQ (allowed, not installed).
-- Own order status: PRD §10. Settings for all times exist (`src/settings`, group payment: 15, 60 and 15 minutes; group cod: 12 and 24 hours).
-- The owner sends the design to the independent reviewer before any code is written.
+- The design is written: `docs/adr/0024-checkout-hold-confirmation.md`, status "proposed". It says where each point below is solved.
+- Before 6.2: the owner answers its three questions (part 2) and the independent reviewer agrees (Prompt Book C.5). Then set it to "accepted".
 
 ### Task 6.2
 - The Razorpay order is for `grand_total_paise` of `computeCheckoutTotals()`, never Medusa's total
   (`apps/backend/src/api/_middlewares.ts`, ADR 0023).
 - Remove the starter's Stripe and Adyen code from the storefront.
+- First read the full pages at razorpay.com and docs.medusajs.com (list "Not verified yet" in ADR 0024) and correct the ADR. This cloud
+  environment could only search them. Own small client, no Razorpay package. `cancelPayment` and `deletePayment` never move money.
 
 ### Task 6.3
 - The path is `/hooks/razorpay`; the tunnel (`pnpm tunnel:up`) already lets it through. The quick tunnel's address changes at every
   start, so it must be pasted into Razorpay's test dashboard again.
+- Close Medusa's own `/hooks/payment/*`. Check on real test messages that every one carries `x-razorpay-event-id` (ADR 0024, section 4).
 
 ### Task 6.4
 - Close the second-tab race: pieces, prices and coupon stay fixed while a payment is held.
@@ -102,6 +104,9 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Apply the bestseller buffer in the reservation too (ADR 0008).
 - Hidden ways to pay (Shop settings → Switches) are saved but not enforced. Enforce them on the server (AD-22).
 - Refuse an order without an address. Medusa allows it.
+- `version` of the total must also cover the delivery address (ADR 0024, 2.2).
+- Redis locks: one piece per call, nested and sorted. Several keys in one call block each other in Medusa 2.25.1 (ADR 0024, E8).
+- The guard on Medusa's stock tables needs the owner's yes (part 2). A plain CHECK would stop the last piece from being shipped.
 
 ### Task 6.5
 - Never refuse a paid order: replace `holdCouponForOrder` (`apps/backend/src/api/_middlewares.ts`, ADR 0022).
@@ -113,6 +118,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Hold orders with a reason from `src/checkout/signals.ts` and alert the owner (AD-17). The reasons are worked out already.
 - Order and account pages still show Medusa's totals; show the saved ones.
 - "Delete my data" and the export must know every new table with personal data (`src/privacy`, test T25).
+- Close `/store/carts/:id/complete`, `/store/payment-collections` and Medusa's admin buttons for orders, payments, returns and
+  reservations (ADR 0024, section 5; `apps/backend/src/api/_guards/access.ts`).
 
 ### Task 6.6
 - Late payment on a sold piece: `giveApologyCoupon()` is ready and gives one coupon per payment
@@ -160,6 +167,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 
 ### Task 9.2
 - Bookings through our delivery provider (`apps/backend/src/modules/delivery/index.ts`). Medusa's manual provider stays for returns.
+- Packing a made-to-order piece first books the finished piece into the stock, otherwise the stock ends below zero (ADR 0024, 2.4).
+- Pack one order at a time: Medusa locks several pieces in one call (ADR 0024, E8).
 
 ### Task 9.3
 - The path is `/hooks/courier`, not `/hooks/shiprocket` as in the task text: Shiprocket is said to refuse addresses with its own name.

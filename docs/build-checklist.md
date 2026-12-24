@@ -157,7 +157,7 @@ Gate
 
 ## Phase 6 · Payments and order integrity (core of PRD M3)
 
-- [ ] 6.1 Design first: checkout, hold and confirmation (ADR, no code)
+- [~] 6.1 Design first: checkout, hold and confirmation (ADR 0024 written; waits for the owner and the reviewer)
 - [ ] 6.2 Razorpay payment module provider
 - [ ] 6.3 Webhook endpoint, event log and queue processing
 - [ ] 6.4 Stock holds and the expiry job

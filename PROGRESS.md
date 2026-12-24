@@ -3,10 +3,17 @@
 **New chat? Read `docs/later.md` too:** what earlier tasks left for your task, and what the owner has already answered.
 
 ## Current phase
+**Phase 6 · Payments and order integrity.** Started on 24 Dec 2026.
+- [~] 6.1 Design (no code): `docs/adr/0024-checkout-hold-confirmation.md`, **proposed**. Before Task 6.2: the owner answers its three questions,
+  and the independent reviewer reads it (Prompt Book C.5).
+- Found by trying Medusa 2.25.1 on a temporary database: its own order completion can make two orders after a crash and refunds a paid
+  customer after a short database error, so we build our own from its parts. A CHECK on the stock table would stop the last piece from being
+  shipped; a trigger on the reservations is proposed instead. The trial code isn't in the repository.
+
 **Phase 5 · Cart, pricing, GST, promotions, shipping and COD.** Started on 23 Dec 2026.
 - [x] 5.1 Settings and switches · [x] 5.2 GST · [x] 5.3 Shipping · [x] 5.4 COD and PAN · [x] 5.5 Offers · [x] 5.6 Totals
 - **Gate:** first run failed on one point, second run PASSED (`docs/reviews/phase-5-gate.md`)
-- Next: Phase 6, Task 6.1 (design of checkout, stock hold and confirmation; no code). Phase 6 hasn't been started
+- Next: Phase 6, see below
 
 Placeholders until the owner answers: GST 3% everywhere (CA, Q13) · same-day pincodes empty, so same-day isn't offered ·
 no gift wrap price, so it isn't offered · the prepaid saving doesn't count against the free-shipping amount (told to the owner, ADR 0020).
