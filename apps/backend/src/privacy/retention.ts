@@ -11,6 +11,7 @@ import { alertOwner } from "../lib/owner-alerts"
 import { forgetOldCartCoupons } from "../offers/cart-coupon"
 import { MESSAGES_MODULE } from "../modules/messages"
 import type MessagesModuleService from "../modules/messages/service"
+import { forgetOldRuns } from "../reconciliation/runs"
 import { privacyOf } from "./consent"
 import { eraseClosedGuestOrders } from "./erase"
 
@@ -66,6 +67,11 @@ export const RETENTION_RULES: RetentionRule[] = [
     name: "payment_events",
     about: "Log of messages from the payment gateway (ids and amounts only): after 1 year",
     run: (container) => forgetOldEvents(sqlFrom(container)),
+  },
+  {
+    name: "reconciliation_runs",
+    about: "Log of the regular checks of payments and stock (ids and numbers only): after 1 year",
+    run: (container) => forgetOldRuns(sqlFrom(container)),
   },
   {
     name: "tax_identity_of_orders",

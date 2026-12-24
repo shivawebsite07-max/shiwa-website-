@@ -85,9 +85,6 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Razorpay's Indian pages: add `.md` to the address. How its test account really behaves: ADR 0025.
 - After the phase: Prompt Book C.5 in a new chat. It must also read ADR 0024 (first 3.3 and E9): the owner skipped the review before the code. The money code of Phase 5 has only been checked by its author.
 
-### Task 6.7
-- Razorpay lists at most 100 payments per page: read all pages. Check that `from` and `to` go by the start of a payment (ADR 0024, section 6).
-
 ### Task 6.8
 - `startPayment()` holds pieces for cash too, but `POST /store/carts/:id/pay` refuses `cod` (`apps/backend/src/api/store/carts/[id]/pay/route.ts`): open it once the order can be made.
 - `sellAtCounter()` is ready and tested against a payment (`apps/backend/src/checkout/counter-sale.ts`). Missing: the route, a key per tap, the note in the audit log, T24.
@@ -109,7 +106,13 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
   (`apps/backend/tests/fixtures/razorpay/README.md`), and try the callback's signature with the real test secret on the owner's computer.
 - Owner's dashboard: does the account settle directly (ADR 0024, "Not verified yet")?
 
+### Task 7.1
+- The nightly checks "cash from couriers" and "settlements" run but do nothing (`apps/backend/src/reconciliation/later.ts`): fill them in (ADR 0029).
+- The ledger (`money_ledger`, `apps/backend/src/orders/books.ts`) has only "payment captured" yet.
+
 ### Task 7.2
+- The hourly check of refunds runs but does nothing (`apps/backend/src/reconciliation/later.ts`): fill it in. Also find refunds that somebody made in Razorpay's dashboard without a request of ours.
+- Step 3 of runbook 4 (`docs/runbooks/04-money-taken-no-order.md`) is by hand until then: rewrite it.
 - `refundPayment` of the Razorpay provider refuses until then (`apps/backend/src/modules/razorpay/service.ts`).
 - Razorpay refused the full refund of a ₹1 test payment with only "invalid request sent" (400), and took one of ₹10 later. Probably the balance was too low after its fee.
   Such a refund must stay open, be tried again and alert the owner; its text doesn't give the reason.
@@ -155,6 +158,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Pack one order at a time: Medusa locks several pieces in one call (ADR 0024, E8).
 
 ### Task 9.3
+- The hourly check of parcels runs but does nothing (`apps/backend/src/reconciliation/later.ts`): fill it in (ADR 0029).
 - The path is `/hooks/courier`, not `/hooks/shiprocket` as in the task text: Shiprocket is said to refuse addresses with its own name.
   Confirm this on its settings page.
 - A returned parcel calls `recordRefusal()` (`apps/backend/src/checkout/signals.ts`), which counts towards the COD block.
@@ -189,6 +193,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Screens for orders on hold (AD-17; `GET /admin/order-ops?to_check=true`, `release`), open points (`/admin/checkout-exceptions`) and refund requests (`/admin/refund-requests`). The APIs are ready. T41 with cash orders.
 
 ### Task 11.4
+- Page for the regular checks and for "look at this payment" (AD-18): `GET`/`POST /admin/reconciliation-runs`, `POST /admin/payment-checks`. Then rewrite step 2 of runbook 4 for the page.
 - Page for payment webhooks (AD-18): the API is `GET /admin/payment-events` with the filters `status`, `type` and `payment_id`; `failed` counts what needs a person.
 - Low-stock alert (AD-02); its limit is a setting. Texts of the category pages (PL-06).
 - Reports about coupons (AD-08). The number of uses is there.

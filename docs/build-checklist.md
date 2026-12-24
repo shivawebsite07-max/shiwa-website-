@@ -163,7 +163,7 @@ Gate
 - [x] 6.4 Stock holds and the expiry job (ADR 0027)
 - [x] 6.5 Order confirmation and the ops status machine (ADR 0028)
 - [x] 6.6 Payment failure, retries, double payment and late payment (ADR 0028; money goes back by hand in Razorpay's dashboard until 7.2)
-- [ ] 6.7 Reconciliation jobs
+- [x] 6.7 Reconciliation jobs (ADR 0029, runbook 4)
 - [ ] 6.8 COD flow, cancellation before dispatch and counter-sale API
 - [ ] 6.9 Bare test page to pay locally (temporary)
 

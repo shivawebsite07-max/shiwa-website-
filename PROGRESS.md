@@ -23,6 +23,8 @@
   checkout and order buttons are closed. **One more move than in the PRD:** "Pending payment" → "COD placed", because a customer may change to cash after a failed payment (CO-10).
 - [x] 6.6 Double and late payments (24 Dec 2026): ADR 0028. Second payment or sold piece: no second order, a request for a refund, an alert to the owner, a message to the customer (with an apology coupon when
   the piece was sold). Until Task 7.2 the owner sends that money back in Razorpay's dashboard.
+- [x] 6.7 Regular checks (24 Dec 2026): ADR 0029. Every 15 minutes the shop reads Razorpay's list of payments and makes every order that is missing; every night for 7 days. It also compares the count of reserved
+  pieces and corrects it. Each run is written down. New for the owner: `pnpm razorpay:reconcile` and runbook 4 "Money taken, but no order" (`docs/runbooks/`).
 - On 24 Dec 2026 the owner gave Tasks 6.4 to 6.9 in one go, to be built without a stop for approval between them.
 - Found by trying Medusa 2.25.1 on a temporary database: its own order completion can make two orders after a crash and refunds a paid
   customer after a short database error, so we build our own from its parts. A CHECK on the stock table would stop the last piece from being

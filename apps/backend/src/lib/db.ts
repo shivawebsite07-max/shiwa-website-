@@ -4,7 +4,8 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 /**
  * Plain SQL for reads that cross module borders (listing, search, price checks), with values always passed as
  * `?` bindings, never pasted into the text (docs/adr/0008). Writes to Medusa's own tables never
- * happen here, except for the address of a parcel when a customer is erased (docs/adr/0017).
+ * happen here, except for the address of a parcel when a customer is erased (docs/adr/0017) and for a wrong count of
+ * reserved pieces (docs/adr/0029).
  */
 export type SqlValue = string | number | boolean | null | Date | readonly string[]
 export type Sql = {

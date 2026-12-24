@@ -139,6 +139,7 @@
   (`src/checkout/attempts.ts`); what a payment means says `judgePayment()`.
 - Webhooks (ADR 0026): `/hooks/razorpay` only checks and saves; the work is in `src/checkout/process-event.ts` and may run twice. Every payment goes through
   `confirmOrderFromPayment()`, which asks Razorpay. `pnpm razorpay:events` shows what arrived. Things that are due every minute: `src/jobs/checkout-timers.ts`.
+- Regular checks (ADR 0029): `src/reconciliation`; a new one goes through `recordRun()`. `pnpm razorpay:reconcile [hours | pay_…]` makes missing orders now. Runbooks: `docs/runbooks`.
 - Stock holds (ADR 0027): a payment starts only through `startPayment()`; pieces are reserved, freed and counted only through `src/checkout/stock.ts` and `holds.ts`. Order of locks: cart
   (`withCartLock`), pieces (`withStockLocks`), database. Never a Medusa workflow inside a lock on pieces.
 - Orders (ADR 0028): a paid order is made only by `confirmOrderFromPayment()`; our own status is in `order_ops` and changes only through `OrderOpsService.transition()` (`src/orders`). The list of moves is in

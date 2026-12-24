@@ -83,6 +83,19 @@ export function fakeRazorpay() {
       return Response.json({ ...order, status: "created", amount_paid: 0, currency: "INR" })
     }
     const [, kind, id] = path.split("/")
+    if (path === "/payments") {
+      // As the real one does: newest first, by the start of the payment
+      const asked = new URL(url).searchParams
+      const [from, to, count, skip] = ["from", "to", "count", "skip"].map((name) =>
+        Number(asked.get(name)),
+      ) as [number, number, number, number]
+      if (count > 100) return Response.json({ error: {} }, { status: 400 })
+      const items = payments
+        .filter(({ created_at }) => created_at >= from && created_at <= to)
+        .sort((a, b) => b.created_at - a.created_at)
+        .slice(skip, skip + count)
+      return Response.json({ entity: "collection", count: items.length, items })
+    }
     if (kind === "orders") {
       return Response.json({ items: payments.filter(({ order_id }) => order_id === id) })
     }
