@@ -374,7 +374,7 @@ async function tunnelCheck() {
     }
   }
   if (failed)
-    fail("The tunnel check failed. Run `pnpm tunnel:down` and look at infra/tunnel/README.md.")
+    fail("The tunnel check failed. Run `pnpm tunnel:down` and look at infra/cloudflare/README-2A.md, part 5.")
   console.log("\n✔ Only /hooks/* is reachable.")
 }
 

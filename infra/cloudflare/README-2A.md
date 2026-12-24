@@ -209,7 +209,7 @@ Check it any time with `pnpm tunnel:check`.
 
 | Provider | Dashboard place (test mode) | URL | Needed from |
 |---|---|---|---|
-| Razorpay | Dashboard in **Test mode** → Account & Settings → Webhooks ⚑ | `https://<tunnel>/hooks/razorpay` (steps: `docs/owner-setup.md`, step 7) | Phase 6 |
+| Razorpay | Dashboard in **Test mode** → Account & Settings → Webhooks ⚑ | `https://<tunnel>/hooks/razorpay` (Razorpay sent nothing to it, 25 Dec 2026: `docs/owner-setup.md`, step 7) | Phase 6 |
 | Shiprocket | Settings → API → Webhooks ⚑ (no sandbox: use a test order) | `https://<tunnel>/hooks/courier` | Phase 9 |
 | Meta WhatsApp Cloud API | developers.facebook.com → your app → WhatsApp → Configuration → Webhook ⚑ | `https://<tunnel>/hooks/whatsapp` | Phase 10 |
 | Cashfree (backup gateway) | Sandbox dashboard → Developers → Webhooks ⚑ | `https://<tunnel>/hooks/cashfree` | Phase 16 |

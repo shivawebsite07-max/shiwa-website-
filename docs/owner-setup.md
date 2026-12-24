@@ -79,6 +79,9 @@ Expected: "Razorpay works (test mode): order order_… of ₹1 was made and read
 
 ## Step 7 · Razorpay's messages to the shop (needed from Task 6.3 on)
 Razorpay tells the shop about each payment. The shop only believes messages that are signed with a secret that both know.
+
+**Tried on 25 Dec 2026: Razorpay saves the tunnel's address, but sends nothing to it.** Don't repeat steps 3 to 6 until Claude names another way in (Task 6.9).
+
 1. Make the secret, and keep it in Bitwarden as "Razorpay webhook secret (test)":
 ```bash
 openssl rand -hex 32
@@ -99,7 +102,8 @@ pnpm tunnel:up
      `payment.dispute.created`, `payment.dispute.won`, `payment.dispute.lost`, `payment.dispute.closed`,
      `payment.dispute.under_review`, `payment.dispute.action_required`
    - Save. If it asks for an OTP in test mode: `754081` (from Razorpay's documentation).
-5. Try it: still in **Test mode**, make a **Payment Link** of ₹1, open it and pay with a test method. No real money moves.
+5. Try it: still in **Test mode**, make a **Payment Link** of ₹10, open it and pay with the test card
+   `4100 2800 0000 1007`, any later date, any CVV. No real money moves.
 6. After a minute, look at what arrived, and send Claude the lines:
 ```bash
 pnpm razorpay:events
