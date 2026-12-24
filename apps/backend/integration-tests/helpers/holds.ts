@@ -2,6 +2,7 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { Modules } from "@medusajs/framework/utils"
 import { addShippingMethodToCartWorkflow, createCartWorkflow } from "@medusajs/medusa/core-flows"
 
+import { refreshProducts } from "../../src/catalogue/indexer"
 import { sqlFrom } from "../../src/lib/db"
 import type { AttemptBuyer, Snapshot } from "../../src/checkout/snapshot"
 import type { Checkout } from "./orders"
@@ -76,4 +77,18 @@ export async function setStock(container: MedusaContainer, variantId: string, qu
     location_id: location,
     stocked_quantity: quantity,
   })
+}
+
+/** The reserve of a bestseller (decision 18). In the product's own details: the shop's index is made from them, also in the background. */
+export async function keepForCounter(
+  container: MedusaContainer,
+  variantId: string,
+  pieces: number,
+) {
+  const [variant] = await sqlFrom(container)<{ product_id: string }>(
+    `update jewellery_product_details d set stock_buffer = ? from product_variant v
+     where v.id = ? and d.product_id = v.product_id returning d.product_id`,
+    [pieces, variantId],
+  )
+  await refreshProducts(container, [variant?.product_id as string])
 }

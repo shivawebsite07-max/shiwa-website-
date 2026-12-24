@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 
 import { onlinePaymentPossible, HIDEABLE_PAYMENT_METHODS } from "../../settings"
 import { hasAddress, placesHash, type Buyer, type BuyerAddress } from "../buyer"
+import type { CartDetails } from "../cart-details"
 import { samePieces, type HoldLine } from "../holds"
 import { takeSnapshot } from "../snapshot"
 import type { CheckoutTotals } from "../totals"
@@ -97,15 +98,21 @@ it("the snapshot pairs each line with its future order line, and names nobody", 
     line("a", 1, { orderLineId: "ordli_1" }),
     line("a", 1, { orderLineId: "ordli_2" }),
   ]
-  const { snapshot, buyer: who } = takeSnapshot(totals, held)
+  const cart = {
+    pieces: new Map(["cali_1", "cali_2", "cali_3"].map((id) => [id, { sku: id }])),
+    source: { utm_source: "insta" },
+  } as unknown as CartDetails
+  const { snapshot, buyer: who } = takeSnapshot(totals, held, cart)
   expect(snapshot.lines.map((l) => [l.id, l.order_line_id, l.backorder])).toEqual([
     ["cali_1", "ordli_1", false],
     ["cali_2", "ordli_2", false],
     ["cali_3", "ordli_b_2", true],
   ])
+  expect(snapshot).toMatchObject({ source: { utm_source: "insta" }, grand_total_paise: 100 })
+  expect(snapshot.lines[2]?.details).toEqual({ sku: "cali_3" })
   expect(JSON.stringify(snapshot)).not.toMatch(/Asha|ABxxxxx4F|example/)
   expect(who.gift_message).toBe("For Asha")
-  expect(() => takeSnapshot(totals, held.slice(1))).toThrow("doesn't have the pieces")
+  expect(() => takeSnapshot(totals, held.slice(1), cart)).toThrow("doesn't have the pieces")
 })
 
 it("AD-22: online payment is off when it is switched off, or when every way to pay is hidden", () => {

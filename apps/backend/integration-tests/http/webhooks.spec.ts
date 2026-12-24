@@ -293,13 +293,13 @@ medusaIntegrationTestRunner({
     })
 
     describe("what comes out (rules 4 to 6)", () => {
-      it("a payment that is right is never taken for done while orders can't be confirmed yet", async () => {
+      it("a payment that is right is never taken for done when its order can't be made", async () => {
         withoutQueue()
         truth.status = "captured"
         await deliver(about(docsCaptured))
         await checkoutTimers(getContainer())
         expect(await events()).toMatchObject([
-          { status: "open", result: null, last_error: expect.stringContaining("Task 6.5") },
+          { status: "open", result: null, last_error: expect.any(String) },
         ])
       })
 

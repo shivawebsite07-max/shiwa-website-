@@ -160,14 +160,6 @@ export async function holdCoupon(
   })
 }
 
-/** A coupon held for this payment counts, even if it ended a minute ago. */
-export async function isHeld(sql: Sql, cartId: string): Promise<boolean> {
-  const held = await sql("select 1 from cart_coupon where cart_id = ? and held_until > now()", [
-    cartId,
-  ])
-  return held.length > 0
-}
-
 /**
  * The pieces of this cart were given back (Task 6.4). The cart keeps the coupon, but others can use it now. Not while the cart has another
  * hold: a changed cart takes the coupon along.

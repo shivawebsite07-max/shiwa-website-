@@ -1,17 +1,18 @@
 "use client"
 
 import { XMark } from "@medusajs/icons"
-import { HttpTypes } from "@medusajs/types"
+import type { Order, OrderSummary as Summary } from "@lib/data/orders"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import Help from "@modules/order/components/help"
 import Items from "@modules/order/components/items"
 import OrderDetails from "@modules/order/components/order-details"
 import OrderSummary from "@modules/order/components/order-summary"
+import PaymentDetails from "@modules/order/components/payment-details"
 import ShippingDetails from "@modules/order/components/shipping-details"
 import React from "react"
 
 type OrderDetailsTemplateProps = {
-  order: HttpTypes.StoreOrder
+  order: Order<Summary>
 }
 
 const OrderDetailsTemplate: React.FC<OrderDetailsTemplateProps> = ({ order }) => {
@@ -31,10 +32,11 @@ const OrderDetailsTemplate: React.FC<OrderDetailsTemplateProps> = ({ order }) =>
         className="flex flex-col gap-4 h-full bg-white w-full"
         data-testid="order-details-container"
       >
-        <OrderDetails order={order} showStatus />
-        <Items order={order} />
+        <OrderDetails order={order} />
+        <Items order={order.order} />
         <ShippingDetails order={order} />
-        <OrderSummary order={order} />
+        <OrderSummary summary={order.summary} />
+        <PaymentDetails summary={order.summary} />
         <Help />
       </div>
     </div>

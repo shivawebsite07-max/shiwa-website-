@@ -23,6 +23,14 @@ export const CheckoutHold = model.define(
     released_at: model.dateTime().nullable(),
     /** The clean-up job leaves the hold alone until then */
     check_at: model.dateTime().nullable(),
+    /** Made for a payment that arrived after this older hold had closed (ADR 0024, 3.4) */
+    revives_hold_id: model.text().nullable(),
+    /** When it was decided whether to remind the customer to pay (CO-10) */
+    reminder_at: model.dateTime().nullable(),
+    /** When the customer was told about the order. Empty on a converted hold: still to be done */
+    announced_at: model.dateTime().nullable(),
+    /** Pieces that were put into the cart during the payment are in this new one */
+    next_cart_id: model.text().nullable(),
   },
 )
 

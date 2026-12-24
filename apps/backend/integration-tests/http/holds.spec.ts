@@ -3,6 +3,7 @@
 import { TOTAL_VERSION_HEADER } from "../../src/api/_middlewares"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 
+import { savePayment } from "../../src/checkout/gateway-payments"
 import { endHold, expireHolds, WAIT_FOR_BANK_MS } from "../../src/checkout/expire-holds"
 import {
   convertHoldToOrder,
@@ -17,7 +18,7 @@ import { chooseCoupon } from "../../src/offers/cart-coupon"
 import { createCoupon, newCouponSchema } from "../../src/offers/coupons"
 import { exportData } from "../../src/privacy/export"
 import { SETTINGS, saveSetting, type Setting, type SettingName } from "../../src/settings"
-import { payableCart, setStock, stockOf } from "../helpers/holds"
+import { keepForCounter, payableCart, setStock, stockOf } from "../helpers/holds"
 import { fakeRazorpay } from "../helpers/razorpay"
 import { saveProduct, sheetProduct, variantIds } from "../helpers/shop"
 import { MARKER, shopVisitors } from "../helpers/visitors"
@@ -184,12 +185,11 @@ medusaIntegrationTestRunner({
 
     it("the reserve of a bestseller stays in the shop; made-to-order pieces need no stock", async () => {
       const best = await piece("SJ-RG-6408", 3)
-      await sql(
-        "update catalogue_product set stock_buffer = 1 where product_id = (select product_id from product_variant where id = ?)",
-        [best],
-      )
+      await keepForCounter(getContainer(), best, 1)
       const three = await cartOf([[best, 3]])
-      expect((await pay(three)).data.lines[0].text).toMatch(/^Only 2 of /)
+      const refused = (await pay(three)).data
+      expect(refused).toMatchObject({ type: "sold_out" })
+      expect(refused.lines[0].text).toMatch(/^Only 2 of /)
       expect((await pay(await cartOf([[best, 2]]))).status).toBe(200)
 
       const made = await piece("SJ-NS-6409", 0, { madeToOrderDays: 5, returnable: false })
@@ -335,13 +335,18 @@ medusaIntegrationTestRunner({
       const payment = razorpay.pay(order, { status: "authorized" })
       expect(await expireHolds(getContainer(), { now: later(16) })).toBe(0)
       expect((await stock(ring)).promised).toBe(1)
+      // Never decided by the bank: after 5 more minutes the piece is free again
+      await expireHolds(getContainer(), { now: later(15 + WAIT_FOR_BANK_MS / MINUTE + 1) })
+      expect((await stock(ring)).promised).toBe(0)
+
+      // The webhook got lost, and the job finds the money before it ends the hold (Task 6.5)
+      const second = (await pay(cart)).data.payment.razorpay.order_id
+      expect(second).toBe(order)
       payment.status = "captured"
       expect(await expireHolds(getContainer(), { now: later(18) })).toBe(0)
       expect((await stock(ring)).promised).toBe(1)
-      // Never decided by the bank: after 5 more minutes the piece is free again
-      payment.status = "authorized"
-      await expireHolds(getContainer(), { now: later(15 + WAIT_FOR_BANK_MS / MINUTE + 1) })
-      expect((await stock(ring)).promised).toBe(0)
+      expect((await holds(cart))[0]?.status).toBe("converted")
+      expect(await sql("select source from gateway_payment")).toEqual([{ source: "timer" }])
     })
 
     it("no answer from Razorpay doesn't keep a piece for ever", async () => {
@@ -387,7 +392,20 @@ medusaIntegrationTestRunner({
       expect(await keepHoldForPayment(getContainer(), id)).toBe("kept")
       expect(await expireHolds(getContainer(), { now: later(60) })).toBe(0)
       expect((await pay(cart)).data.type).toBe("already_paid")
-      expect(await convertHoldToOrder(sqlFrom(getContainer()), id)).toBe(true)
+      const db = sqlFrom(getContainer())
+      await expect(convertHoldToOrder(db, id)).rejects.toThrow("needs a payment")
+      const [attempt] = await sql<{ id: string; order: string }>(
+        `select a.id, h.order_id as "order" from checkout_attempt a join checkout_hold h on h.id = a.hold_id where h.id = ?`,
+        [id],
+      )
+      await savePayment(db, razorpay.pay("order_Fake000001"), {
+        attemptId: attempt?.id ?? null,
+        holdId: id,
+        orderId: attempt?.order ?? null,
+        outcome: "accepted",
+        source: "webhook",
+      })
+      expect(await convertHoldToOrder(db, id)).toBe(true)
       expect(await convertHoldToOrder(sqlFrom(getContainer()), id)).toBe(false)
       expect(await keepHoldForPayment(getContainer(), id)).toBe("converted")
       expect((await pay(cart)).data.type).toBe("already_paid")

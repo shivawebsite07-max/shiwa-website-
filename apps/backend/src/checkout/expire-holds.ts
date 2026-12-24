@@ -5,11 +5,13 @@
 import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
-import { sqlFrom, type Sql } from "../lib/db"
+import { inTransaction, sqlFrom, type Sql } from "../lib/db"
 import { alertOwner } from "../lib/owner-alerts"
 import { decidingPayment, razorpayFrom } from "../lib/razorpay"
 import { scrubText } from "../lib/scrub"
 import { assertPaise } from "../lib/money"
+import { SYSTEM } from "../orders/moves"
+import { getSetting } from "../settings"
 import { confirmOrderFromPayment, TryLater } from "./confirm-payment"
 import { closeHold, giveBack, holdById, HOLD, type Hold } from "./holds"
 import { LockBusy } from "./stock"
@@ -30,6 +32,8 @@ async function claimHold(sql: Sql, now: Date): Promise<Hold | undefined> {
          -- The process stopped between writing the hold and reserving its pieces
          or (status = 'opening' and updated_at <= ?::timestamptz - interval '1 minute')
          or (status in ('expired', 'closed') and released_at is null and updated_at <= ?::timestamptz - interval '10 seconds'))
+         -- Paid: it becomes an order (unfinished.ts)
+         and not exists (select 1 from gateway_payment p where p.hold_id = checkout_hold.id and p.outcome = 'accepted')
        order by expires_at limit 1 for update skip locked)
      returning ${HOLD}`,
     [now, now, now, now, now],
@@ -66,19 +70,22 @@ async function moneyFor(sql: Sql, holdId: string): Promise<Money> {
     : { state: "none" }
 }
 
-/** `paid`: the hold stays, and the payment is being turned into an order. */
+/**
+ * `close`: for good, with its unpaid order, and why. Otherwise the customer can still come back to it.
+ * `paid`: the hold stays, and the payment is being turned into an order.
+ */
 export type HoldEnd = "ended" | "paid" | "waits" | "changed"
 
 export async function endHold(
   container: MedusaContainer,
   hold: Hold,
-  { now = new Date(), close = false } = {},
+  { now = new Date(), close = null }: { now?: Date; close?: string | null } = {},
 ): Promise<HoldEnd> {
   const sql = sqlFrom(container)
-  if (hold.status === "active" || hold.status === "opening") {
+  if (close !== null || hold.status === "active" || hold.status === "opening") {
     const money = await moneyFor(sql, hold.id)
     if (money.state === "paid") {
-      await confirmOrderFromPayment(container, money.paymentId).catch((error: unknown) => {
+      await confirmOrderFromPayment(container, money.paymentId, "timer").catch((error: unknown) => {
         // It will be tried again: by the next run, or because the webhook is
         if (!(error instanceof TryLater)) throw error
       })
@@ -88,8 +95,9 @@ export async function endHold(
       return "waits"
     }
   }
-  if (close) {
-    if (!(await closeHold(sql, hold.id))) return "changed"
+  if (close !== null) {
+    const why = { actor: SYSTEM, reason: close }
+    if (!(await inTransaction(container, (tx) => closeHold(tx, hold.id, why)))) return "changed"
   } else if (hold.status === "active" || hold.status === "opening") {
     // A second try by the customer may have made the hold longer while we asked Razorpay
     const [still] = await sql(
@@ -143,6 +151,40 @@ export async function expireHolds(
 }
 
 /**
+ * An order that nobody has paid closes after 60 minutes (T12, second half; a setting), counted from Pay like the 15 minutes. Its pieces
+ * have been free since then. Money that still comes is dealt with by `confirmOrderFromPayment`. Returns how many closed.
+ */
+export async function closeUnpaidOrders(
+  container: MedusaContainer,
+  { now = new Date(), stopAt = Date.now() + 10_000 } = {},
+): Promise<number> {
+  const sql = sqlFrom(container)
+  const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
+  const { reservation_minutes, unpaid_order_close_minutes } = await getSetting(container, "payment")
+  const more = unpaid_order_close_minutes - reservation_minutes
+  let closed = 0
+  while (Date.now() < stopAt) {
+    const [hold] = await sql<Hold>(
+      `update checkout_hold set check_at = ?::timestamptz + interval '1 minute' where id = (
+         select h.id from checkout_hold h where h.status = 'expired' and h.released_at is not null
+           and h.expires_at <= ?::timestamptz - make_interval(mins => ?) and (h.check_at is null or h.check_at <= ?)
+           and not exists (select 1 from gateway_payment p where p.hold_id = h.id and p.outcome = 'accepted')
+         order by h.expires_at limit 1 for update skip locked)
+       returning ${HOLD}`,
+      [now, now, more, now],
+    )
+    if (!hold) break
+    try {
+      const close = `Not paid within ${unpaid_order_close_minutes} minutes`
+      if ((await endHold(container, hold, { now, close })) === "ended") closed += 1
+    } catch (error) {
+      logger.error(`Hold ${hold.id} could not be closed: ${scrubText(String(error))}`)
+    }
+  }
+  return closed
+}
+
+/**
  * Before a customer's data is deleted: ends their unpaid holds, for good. Throws while a payment of theirs is on its way to becoming an
  * order; the deletion is then tried again later.
  */
@@ -159,7 +201,9 @@ export async function endHoldsOf(
   )
   for (const hold of holds) {
     const end =
-      hold.status === "confirming" ? "paid" : await endHold(container, hold, { close: true })
+      hold.status === "confirming"
+        ? "paid"
+        : await endHold(container, hold, { close: "The customer's data was deleted" })
     if (end !== "ended" && (await holdById(sql, hold.id))?.status !== "closed") {
       throw new Error("A payment of this customer is still under way")
     }

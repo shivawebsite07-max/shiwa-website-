@@ -85,38 +85,6 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Razorpay's Indian pages: add `.md` to the address. How its test account really behaves: ADR 0025.
 - After the phase: Prompt Book C.5 in a new chat. It must also read ADR 0024 (first 3.3 and E9): the owner skipped the review before the code. The money code of Phase 5 has only been checked by its author.
 
-### Task 6.5
-- Holds are ready (ADR 0027): `keepHoldForPayment()` is C2 and C3 for the stock, `convertHoldToOrder()` belongs into C6 (`apps/backend/src/checkout/holds.ts`). Both expect the lock
-  `withCartLock()`. The order is made from `checkout_attempt.snapshot` and `buyer`, never from the cart.
-- `startPayment` (`apps/backend/src/checkout/start-payment.ts`) must also write *Pending payment* for our own order status, and first finish an older hold that is `confirming` and
-  answer with that order (ADR 0024, 2.1; test N15). Now it says "already paid". Still missing in `checkout_hold`: `revives_hold_id` and `announced_at`.
-- An `expired` hold becomes `closed` after 60 minutes, with its order. Until then it stays `expired`.
-- `confirmOrderFromPayment()` (`apps/backend/src/checkout/confirm-payment.ts`) has its reading half: it asks Razorpay and judges. Add steps C2 to C7 and `source`. Until then a payment
-  that is right stops with `TryLater`, stays open in `payment_event`, and is `failed` after about 4 hours. Work through such rows once 6.5 is done (set them to `open`).
-- T29 to the end: the same event 3 times gives one order, one ledger row, one message. A hold that stopped halfway and unpaid orders of 60 minutes go into
-  `apps/backend/src/jobs/checkout-timers.ts`.
-- The route for the browser's callback: `checkCallback()` is ready (`apps/backend/src/checkout/razorpay-callback.ts`). A payment with the verdict `paid` goes to
-  `confirmOrderFromPayment`; a wrong signature and an order of another cart are noted (`security-log.ts`).
-- One cart, one order: afterwards the cart is always closed, later pieces go to a new cart (ADR 0024, 2.2).
-- Only a clear "not enough stock" counts as sold, never a technical error. A coupon's use is recorded even above its limit (ADR 0024, 3.3, 3.4).
-- Never refuse a paid order: replace `holdCouponForOrder` (`apps/backend/src/api/_middlewares.ts`, ADR 0022).
-- Save with the order: all amounts of the total, the GST per line, gift wrap and card text, delivery fee and promised date.
-  Invoices print these numbers unchanged (ADR 0019).
-- Use our own order status for tracking and for "is this order still open" (`apps/backend/src/orders/find-for-tracking.ts`,
-  `apps/backend/src/privacy/person.ts`).
-- Order numbers: messages and tracking already show and accept `SJ10482`, which is Medusa's own running number with "SJ".
-- Hold orders with a reason from `src/checkout/signals.ts` and alert the owner (AD-17). The reasons are worked out already.
-- Order and account pages still show Medusa's totals; show the saved ones.
-- "Delete my data" and the export must know every new table with personal data (`src/privacy`, test T25).
-- Close `/store/carts/:id/complete`, `/store/payment-collections` and Medusa's admin buttons for orders, payments, returns and
-  reservations (ADR 0024, section 5; `apps/backend/src/api/_guards/access.ts`).
-
-### Task 6.6
-- An online payment that comes through after the customer ordered with cash, and money for a closed hold next to a newer one: both `duplicate`
-  (ADR 0024, 3.2 and 3.4; tests N7, N16).
-- Late payment on a sold piece: `giveApologyCoupon()` is ready and gives one coupon per payment
-  (`apps/backend/src/offers/apology.ts`; ₹100, a setting). Missing: the call and the message (T32).
-
 ### Task 6.7
 - Razorpay lists at most 100 payments per page: read all pages. Check that `from` and `to` go by the start of a payment (ADR 0024, section 6).
 
@@ -145,7 +113,9 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - `refundPayment` of the Razorpay provider refuses until then (`apps/backend/src/modules/razorpay/service.ts`).
 - Razorpay refused the full refund of a ₹1 test payment with only "invalid request sent" (400), and took one of ₹10 later. Probably the balance was too low after its fee.
   Such a refund must stay open, be tried again and alert the owner; its text doesn't give the reason.
-- Carry out the refund requests that 6.6 saves (`duplicate`, `sold_out`). Until then the owner refunds in Razorpay's dashboard. The key has at least
+- Carry out the refund requests that 6.6 saves (table `refund_request`, ADR 0028); those that are `done` already were sent by hand. Until then the owner refunds in Razorpay's dashboard
+  and marks them with `POST /admin/refund-requests/:id/done`. Files: `apps/backend/src/api/admin/refund-requests/[id]/done/route.ts`, `apps/backend/src/checkout/gateway-payments.ts`,
+  `apps/backend/src/checkout/tell.ts`, `apps/backend/src/modules/order-ops/models/open-points.ts`. The key has at least
   10 characters, only letters, digits, `-` and `_`; repeat with the same body; 409 means "still working" (ADR 0024).
 - Refund webhooks are saved and `noted` (`apps/backend/src/checkout/process-event.ts`): compare them with our refunds, by asking Razorpay how the refund is now. T39 for refunds.
 
@@ -155,11 +125,11 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ### Task 7.4
 - Medusa's own returns are switched off on purpose: there the browser sets the price (`apps/backend/src/api/_guards/access.ts`,
   ADR 0015). Build ours, with a check in `ownership.ts`. Some older notes say "returns in Phase 8"; they mean this task.
-- "Delete my data" must wait for open refunds and returns: extend `ordersOf()` (`apps/backend/src/privacy/person.ts`).
+- "Delete my data" waits for open returns already, by our own order status. It must also wait for open refunds: extend `ordersOf()` (`apps/backend/src/privacy/person.ts`).
 - Remind the owner of guest orders that were never closed. They keep the address (ADR 0017).
 
 ### Task 8.1
-- The invoice number of a paid order is taken in step C6 of the confirmation (ADR 0024, 3.3). Decide when a cash order gets its number.
+- The invoice number of a paid order is taken when it is confirmed (`reserveInvoiceNumber()`, `apps/backend/src/orders/books.ts`). A cash order must get its number when it is packed (ADR 0028).
 - Print the GST saved with the order, never Medusa's tax. Refuse an invoice when the state of delivery isn't known (ADR 0019).
 - The invoice keeps its own copy of the buyer's name, address and state, because "Delete my data" empties the order (ADR 0017).
 - The PAN is in `tax_identity`, encrypted. It is kept as long as the invoice (ADR 0021).
@@ -193,7 +163,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - **WhatsApp login codes** (moved here from Task 4.1): the sender "meta" (`apps/backend/src/lib/whatsapp/config.ts`),
   `POST /hooks/whatsapp` with Meta's signature check, and delivery reports in the message log. Login with a phone number is
   built and tested but switched off; so are tracking codes to the order's phone. Read Meta's documentation first (rule 14).
-- Submit the 19 templates (`docs/whatsapp-templates.md`), first `sj_login_otp`. Its text says "5 minutes" fixed, while the
+- Settle templates 4 and 20 (notes there: a link with `#`, texts that are mostly variables).
+- Submit the 20 templates (`docs/whatsapp-templates.md`), first `sj_login_otp`. Its text says "5 minutes" fixed, while the
   time is a setting.
 - When a real code has arrived on a phone: the owner switches WhatsApp login on (admin → Login codes).
 - Messages already go through `queueMessage()` with a log, retries and no double sending. Extend it. ADR 0013 says why Medusa's
@@ -214,8 +185,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - On the page Login codes the last save wins; the page Shop settings already refuses an outdated save.
 
 ### Task 11.3
-- From Task 6.5 on, Medusa's own order buttons (cancel, refund, fulfil, returns) are closed: our pages must offer them all (ADR 0024, section 5).
-- Screen for orders on hold (AD-17). T41 with cash orders.
+- Medusa's own order buttons (cancel, refund, fulfil, returns) are closed: our pages must offer them all (ADR 0028).
+- Screens for orders on hold (AD-17; `GET /admin/order-ops?to_check=true`, `release`), open points (`/admin/checkout-exceptions`) and refund requests (`/admin/refund-requests`). The APIs are ready. T41 with cash orders.
 
 ### Task 11.4
 - Page for payment webhooks (AD-18): the API is `GET /admin/payment-events` with the filters `status`, `type` and `payment_id`; `failed` counts what needs a person.
@@ -278,6 +249,10 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Line prices in the cart are Medusa's and can differ by a paisa when a coupon is used; take them from our totals.
 - Tests in a real browser for the cart in the header and for the visitor's address being passed on.
 - Name gift cards (the text on a gift) in the privacy notice, and add the date to `notice.ts`.
+
+- Messages about orders have no "View order" link yet (`apps/backend/src/messaging/order-templates.ts`).
+- Order pages and `/pay` (the page of the reminder's link) work but have the starter's look. After Razorpay's window: `POST /store/carts/:id/payment-callback`, then `GET …/payment-status` until it says
+  `confirmed`, then the guest's pass (`POST …/order-access`) and forget the cart's cookie.
 
 ### Task 13.4
 - Old product addresses answer with a 301 from our redirect list (T26).

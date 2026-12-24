@@ -10,6 +10,8 @@ import { toMedusaAmount, type Paise } from "../lib/money"
 import { razorpayConfig } from "../lib/razorpay"
 import { scrubText } from "../lib/scrub"
 import { holdCouponUntil, releaseCoupon } from "../offers/cart-coupon"
+import { SYSTEM } from "../orders/moves"
+import { noteOrderToPay } from "../orders/order-ops"
 import { getSetting } from "../settings"
 import {
   attemptById,
@@ -39,6 +41,8 @@ import {
   type HoldLine,
   type Person,
 } from "./holds"
+import { cartDetails } from "./cart-details"
+import { finishHold } from "./finish-order"
 import { Refusal, tryAgain } from "./refusal"
 import { networkHash, noteOrderSignals, phoneHash } from "./signals"
 import { takeSnapshot } from "./snapshot"
@@ -72,6 +76,8 @@ export type StartedPayment = {
   } | null
 }
 
+const CART_CHANGED = { actor: { type: "customer" }, reason: "The cart was changed" } as const
+
 type Wish = { method: PayBy; seen: string; ip: string; now?: Date }
 
 /** Null for an unknown cart. Throws a `Refusal` when the customer can't pay now, and says why. */
@@ -84,16 +90,20 @@ export async function startPayment(
     await refuseWhileSwitchedOff(container, method)
     return await withCartLock(container, cartId, async () => {
       const sql = sqlFrom(container)
-      refuseSecondOrder(await holdOfCart(sql, cartId))
+      const before = await holdOfCart(sql, cartId)
+      if (before?.status === "confirming") {
+        await finishHold(container, before.id).catch((error: unknown) => {
+          // The minute job goes on trying. The customer mustn't pay again
+          container
+            .resolve<Logger>(ContainerRegistrationKeys.LOGGER)
+            .error(`Hold ${before.id} could not be finished: ${scrubText(String(error))}`)
+        })
+        refuseSecondOrder(await holdOfCart(sql, cartId))
+      } else refuseSecondOrder(before)
       let started
       try {
         await holdCouponOrRefuse(container, cartId, method)
-        const totals = await checkedTotals(
-          container,
-          cartId,
-          { method, seen, ip },
-          { complete: true },
-        )
+        const totals = await checkedTotals(container, cartId, { method, seen, ip })
         if (!totals) return null
         started = await setAside(container, sql, cartId, totals, { method, seen, ip, now })
       } catch (error) {
@@ -120,7 +130,7 @@ const alreadyPaid = (): Refusal =>
       "We have received a payment for this order and are confirming it. Please don't pay again.",
   })
 
-/** Finish an older order first, then sell (ADR 0024, 2.1). TODO(Task 6.5): finish a `confirming` one here and answer with that order. */
+/** One cart, one order. The browser asks for the payment status and then shows that order. */
 function refuseSecondOrder(hold: Hold | undefined): void {
   if (hold?.status === "confirming" || hold?.status === "converted") throw alreadyPaid()
 }
@@ -156,6 +166,7 @@ async function setAside(
   const { reservation_minutes } = await getSetting(container, "payment")
   const until = new Date(now.getTime() + reservation_minutes * 60_000)
 
+  const details = await cartDetails(sql, cartId)
   const before = await holdOfCart(sql, cartId)
   const heldBefore = before ? await linesOfHold(sql, before.id) : []
   const items = await sql<{ id: string | null }>(
@@ -184,7 +195,7 @@ async function setAside(
             current = { hold: old, lines: heldBefore }
             if (!goesOn) current.hold = await reopen(tx, old, person, until)
           } else {
-            if (old && !(await closeHold(tx, old.id))) throw tryAgain()
+            if (old && !(await closeHold(tx, old.id, CART_CHANGED))) throw tryAgain()
             const places = pieces.map((piece) => {
               const place = look?.places.get(piece.variantId)
               if (!place) throw new Error(`No place for variant ${piece.variantId}`)
@@ -198,7 +209,14 @@ async function setAside(
             method,
             amountPaise: totals.grand_total_paise,
             version: totals.version,
-            ...takeSnapshot(totals, current.lines),
+            ...takeSnapshot(totals, current.lines, details),
+          })
+          await noteOrderToPay(tx, {
+            orderId: current.hold.orderId,
+            cartId,
+            holdId: current.hold.id,
+            attemptId: attempt.id,
+            method,
           })
           return { ...current, attempt }
         })
@@ -210,7 +228,9 @@ async function setAside(
           await reserveLines(container, sql, made.lines)
         } catch (error) {
           if (!(error instanceof NotEnoughStock)) throw error
-          await closeHold(sql, made.hold.id)
+          await inTransaction(container, (tx) =>
+            closeHold(tx, made.hold.id, { actor: SYSTEM, reason: "Sold out" }),
+          )
           await giveBackLocked(container, sql, made.hold.id, made.lines)
           const { short } = await lookAtStock(sql, cartId, wanted)
           throw soldOut(shortLines(totals, short), totals, seen)
@@ -302,7 +322,7 @@ const cantStart = (): Refusal =>
  * Medusa's record of the payment, with our amount. Not linked to the cart: Medusa would change or delete it together with the cart. The
  * provider makes the Razorpay order.
  */
-async function withSession(
+export async function withSession(
   container: MedusaContainer,
   sql: Sql,
   attempt: Attempt,

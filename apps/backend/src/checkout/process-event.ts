@@ -33,7 +33,7 @@ async function work(
     case "payment.captured":
     case "order.paid": {
       if (!paymentId) throw new NoUse("The message names no payment")
-      const result = await confirmOrderFromPayment(container, paymentId)
+      const result = await confirmOrderFromPayment(container, paymentId, "webhook")
       if (result === "not_yet") throw new TryLater("Razorpay hasn't captured the money yet")
       return result
     }

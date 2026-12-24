@@ -71,26 +71,6 @@ const CHECKS: Record<
     if (!carts.length) return "unknown"
     return carts.every((cart) => cart.id === cartId) ? "yours" : "foreign"
   },
-  async payment_collection(visitor, id) {
-    const [link] = await visitor.sql<{ cart_id: string | null; order_id: string | null }>(
-      `select (select cart_id from cart_payment_collection
-          where payment_collection_id = p.id and deleted_at is null limit 1) as cart_id,
-        (select order_id from order_payment_collection
-          where payment_collection_id = p.id and deleted_at is null limit 1) as order_id
-       from payment_collection p where p.id = ? and p.deleted_at is null`,
-      [id],
-    )
-    if (link?.order_id) return checkOrder(visitor, link.order_id)
-    return link?.cart_id ? checkCart(visitor, link.cart_id) : "unknown"
-  },
-  async payment_session({ sql }, id, collectionId) {
-    const [session] = await sql<{ payment_collection_id: string }>(
-      "select payment_collection_id from payment_session where id = ? and deleted_at is null",
-      [id],
-    )
-    if (!session) return "unknown"
-    return session.payment_collection_id === collectionId ? "yours" : "foreign"
-  },
   async address({ sql, customerId }, id) {
     const [address] = await sql<{ customer_id: string }>(
       "select customer_id from customer_address where id = ? and deleted_at is null",

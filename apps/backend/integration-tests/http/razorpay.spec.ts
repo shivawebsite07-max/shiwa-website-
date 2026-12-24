@@ -30,7 +30,7 @@ const wanted = {
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
-    const { sql, send, shop, startPaying, alerts } = shopVisitors(api, getContainer)
+    const { sql, send, shop, alerts } = shopVisitors(api, getContainer)
     const open = async (change: Partial<typeof wanted> = {}) => {
       const { holdId, cartId } = { ...wanted, ...change }
       await plainHold(getContainer(), holdId, cartId)
@@ -231,7 +231,7 @@ medusaIntegrationTestRunner({
       expect(await sql("select 1 from payment_session where deleted_at is null")).toEqual([])
     })
 
-    it("T33: Medusa's own route can't start a Razorpay payment past our checkout", async () => {
+    it("T33: Medusa's own payment routes are closed, so nobody can pay past our checkout", async () => {
       await updateRegionsWorkflow(getContainer()).run({
         input: { selector: { id: shop().regionId }, update: { payment_providers: [PROVIDER] } },
       })
@@ -244,17 +244,20 @@ medusaIntegrationTestRunner({
           items: [{ variant_id: shop().variantId, quantity: 1 }],
         },
       )
-      for (const [extra, why] of [
-        [{}, "only start at checkout"],
-        [{ data: { attempt_id: (await open()).id } }, "isn't the total"],
+      const cart = data.cart.id
+      const [collection] = await payments().createPaymentCollections([
+        { currency_code: "inr", amount: 1_500 },
+      ])
+      const sessions = `/store/payment-collections/${collection?.id}/payment-sessions`
+      for (const [route, body] of [
+        ["/store/payment-collections", { cart_id: cart }],
+        [sessions, { provider_id: PROVIDER, data: { attempt_id: (await open()).id } }],
+        [`/store/carts/${cart}/complete`, {}],
       ] as const) {
-        const answered = await startPaying(data.cart.id, {}, { provider_id: PROVIDER, ...extra })
-        expect(answered).toMatchObject({
-          status: 400,
-          data: { message: expect.stringContaining(why) },
-        })
+        expect((await send(`POST ${route}`, {}, body)).status).toBe(404)
       }
       expect(calls).toEqual([])
+      expect(await sql("select 1 from payment_session")).toEqual([])
     })
 
     it("an odd answer stops the payment, tells the owner, and saves nothing", async () => {

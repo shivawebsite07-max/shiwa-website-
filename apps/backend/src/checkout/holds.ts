@@ -8,6 +8,7 @@ import { generateEntityId } from "@medusajs/framework/utils"
 import { inTransaction, sqlFrom, type Sql } from "../lib/db"
 import { letterId } from "../lib/letter-id"
 import { releaseCoupon } from "../offers/cart-coupon"
+import { orderOpsOf, OrderOpsService, type Change } from "../orders/order-ops"
 import { Refusal } from "./refusal"
 import { freeLines, NotEnoughStock, reserveLines, withStockLocks, type Place } from "./stock"
 
@@ -113,10 +114,11 @@ export async function newHold(
   person: Person,
   expiresAt: Date,
   pieces: readonly Omit<HoldLine, "orderLineId">[],
+  revives: string | null = null,
 ): Promise<{ hold: Hold; lines: HoldLine[] }> {
   const [hold] = await sql<Hold>(
-    `insert into checkout_hold (id, cart_id, order_id, customer_id, phone_hash, network_hash, expires_at)
-     values (?, ?, ?, ?, ?, ?, ?) returning ${HOLD}`,
+    `insert into checkout_hold (id, cart_id, order_id, customer_id, phone_hash, network_hash, expires_at, revives_hold_id)
+     values (?, ?, ?, ?, ?, ?, ?, ?) returning ${HOLD}`,
     [
       letterId("hold"),
       cartId,
@@ -125,6 +127,7 @@ export async function newHold(
       person.phoneHash,
       person.networkHash,
       expiresAt,
+      revives,
     ],
   )
   const lines = pieces.map((piece) => ({
@@ -164,14 +167,27 @@ export async function moveHold(
   return moved.length > 0
 }
 
-/** For good: nothing of it can be paid as "the newest" any more. Its pieces are given back by `giveBack`. */
-export async function closeHold(sql: Sql, id: string): Promise<boolean> {
-  const closed = await moveHold(sql, id, ["opening", "active", "expired"], "closed")
+/**
+ * For good, with its order that was never paid: nothing of it can be paid as "the newest" any more. Its pieces are given back by
+ * `giveBack`. Call it in a transaction. The database refuses it for a hold that is paid.
+ */
+export async function closeHold(
+  sql: Sql,
+  id: string,
+  why: Change,
+  from: readonly HoldStatus[] = ["opening", "active", "expired"],
+): Promise<boolean> {
+  const closed = await moveHold(sql, id, from, "closed")
   if (closed) {
     await sql(
       "update checkout_attempt set status = 'superseded', superseded_at = now(), updated_at = now() where hold_id = ? and status = 'open'",
       [id],
     )
+    const { orderId } = (await holdById(sql, id)) as Hold
+    const order = await orderOpsOf(sql, orderId)
+    if (order?.status === "pending_payment") {
+      await OrderOpsService.transition(sql, orderId, "closed", why)
+    }
   }
   return closed
 }
@@ -222,29 +238,37 @@ export async function keepHoldForPayment(
   return withStockLocks(
     container,
     lines.map(({ itemId }) => itemId),
-    async () => {
-      const hold = await holdById(sql, holdId)
-      if (!hold) throw new Error(`Hold ${holdId} doesn't exist`)
-      if (hold.status === "confirming") return "kept"
-      if (hold.status === "converted" || hold.status === "closed") return hold.status
-      // The usual case, in one statement: the clean-up job can't come in between
-      if (await moveHold(sql, holdId, ["active"], "confirming")) return "kept"
-      // Ended. Until it is `confirming` the clean-up job may give the pieces back again, should we stop halfway
-      await moveHold(sql, holdId, ["opening"], "expired")
-      await sql("update checkout_hold set released_at = null where id = ? and status = 'expired'", [
-        holdId,
-      ])
-      try {
-        await reserveLines(container, sql, lines)
-      } catch (error) {
-        if (!(error instanceof NotEnoughStock)) throw error
-        await giveBackLocked(container, sql, holdId, lines)
-        return "sold_out"
-      }
-      if (await moveHold(sql, holdId, ["expired"], "confirming")) return "kept"
-      throw new Error(`Hold ${holdId} changed under its lock`)
-    },
+    () => keepHoldLocked(container, sql, holdId, lines),
   )
+}
+
+/** The same for a caller who has the stock locks of these lines already */
+export async function keepHoldLocked(
+  container: MedusaContainer,
+  sql: Sql,
+  holdId: string,
+  lines: readonly HoldLine[],
+): Promise<"kept" | "converted" | "closed" | "sold_out"> {
+  const hold = await holdById(sql, holdId)
+  if (!hold) throw new Error(`Hold ${holdId} doesn't exist`)
+  if (hold.status === "confirming") return "kept"
+  if (hold.status === "converted" || hold.status === "closed") return hold.status
+  // The usual case, in one statement: the clean-up job can't come in between
+  if (await moveHold(sql, holdId, ["active"], "confirming")) return "kept"
+  // Ended. Until it is `confirming` the clean-up job may give the pieces back again, should we stop halfway
+  await moveHold(sql, holdId, ["opening"], "expired")
+  await sql("update checkout_hold set released_at = null where id = ? and status = 'expired'", [
+    holdId,
+  ])
+  try {
+    await reserveLines(container, sql, lines)
+  } catch (error) {
+    if (!(error instanceof NotEnoughStock)) throw error
+    await giveBackLocked(container, sql, holdId, lines)
+    return "sold_out"
+  }
+  if (await moveHold(sql, holdId, ["expired"], "confirming")) return "kept"
+  throw new Error(`Hold ${holdId} changed under its lock`)
 }
 
 /**

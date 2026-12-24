@@ -1,6 +1,5 @@
 /**
- * The checks before a payment (Tasks 5.1, 5.5, 5.6 and 6.4; CO-15, CO-16, CT-05, AD-22, T13, T33, T35). One set, used by `startPayment` and
- * by Medusa's own payment route until Task 6.5 closes it. Each throws a `Refusal` with the answer for the browser.
+ * The checks before a payment (Tasks 5.1, 5.5, 5.6 and 6.4; CO-15, CO-16, CT-05, AD-22, T13, T33, T35), used by `startPayment`. Each throws a `Refusal` with the answer for the browser.
  */
 import type { MedusaContainer } from "@medusajs/framework/types"
 
@@ -71,25 +70,22 @@ export async function checkedTotals(
   container: MedusaContainer,
   cartId: string,
   { method, seen, ip }: { method: PayBy; seen: string; ip: string },
-  { complete = false } = {},
 ): Promise<CheckoutTotals | null> {
   const totals = await computeCheckoutTotals(container, cartId, { paymentMethod: method, ip })
   if (!totals) return null
   const refuse = (type: string, message: string) =>
     new Refusal(409, { type, message, totals: showTotals(totals, seen) })
-  if (complete) {
-    const lines = totals.warnings.flatMap(({ code, text, line_id }) =>
-      line_id && (code === "sold_out" || code === "less_stock")
-        ? [{ line_id, reason: code, text }]
-        : [],
-    )
-    if (lines.length > 0) throw soldOut(lines, totals, seen)
-    if (totals.lines.length > 0 && !hasAddress(totals.buyer)) {
-      throw refuse("address_needed", "Please enter your delivery address first.")
-    }
-    if (totals.lines.length > 0 && totals.shipping_is_estimate) {
-      throw refuse("delivery_needed", "Please choose how we should deliver first.")
-    }
+  const lines = totals.warnings.flatMap(({ code, text, line_id }) =>
+    line_id && (code === "sold_out" || code === "less_stock")
+      ? [{ line_id, reason: code, text }]
+      : [],
+  )
+  if (lines.length > 0) throw soldOut(lines, totals, seen)
+  if (totals.lines.length > 0 && !hasAddress(totals.buyer)) {
+    throw refuse("address_needed", "Please enter your delivery address first.")
+  }
+  if (totals.lines.length > 0 && totals.shipping_is_estimate) {
+    throw refuse("delivery_needed", "Please choose how we should deliver first.")
   }
   if (totals.decision.panRequired && !totals.tax_identity) {
     throw new Refusal(400, {

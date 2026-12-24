@@ -33,6 +33,7 @@ number, keep it to one page. Never rewrite an accepted ADR: write a new one that
 | [0025](0025-razorpay-provider.md) | Razorpay provider: own small client, attempts to pay, what its test account really does | accepted (Task 6.2) |
 | [0026](0026-payment-webhooks.md) | Razorpay's webhooks: check, save, answer, work later | accepted (Task 6.3) |
 | [0027](0027-stock-holds.md) | Stock holds: pieces set aside while somebody pays, and the snapshot of what they pay for | accepted (Task 6.4) |
+| [0028](0028-order-confirmation.md) | From a payment to an order, the status of an order, money that goes back | accepted (Tasks 6.5, 6.6) |
 
 Note: the Prompt Book names these "ADR-001 stack" and "ADR-002 money". Because 0001 was already used in Phase 0,
 the stack ADR is 0002 and the money ADR (Task 1.4) will be 0003 and the test-runner ADR 0004.

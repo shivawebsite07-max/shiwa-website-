@@ -5,6 +5,7 @@ import { loginsOf } from "../auth/codes"
 import type { Receiver } from "../auth/receiver"
 import { sqlFrom } from "../lib/db"
 import { parseIndianMobile } from "../lib/phone"
+import { DONE } from "../orders/moves"
 
 export type Person = {
   id: string
@@ -58,8 +59,8 @@ export type OrderOfPerson = {
   id: string
   number: string
   /**
-   * Still needs the buyer's name and address (AC-05): not cancelled, and a piece is not delivered yet or on its way
-   * back. TODO(Task 6.5): use our own order status (PRD §10). TODO(Task 7.4): also open refunds and return requests.
+   * Still needs the buyer's name and address (AC-05), by our own order status: not delivered, cancelled or closed yet, or on its way back.
+   * TODO(Task 7.4): also open refunds.
    */
   open: boolean
   /**
@@ -69,9 +70,7 @@ export type OrderOfPerson = {
   proven: boolean
 }
 
-const OPEN = `(o.deleted_at is null and o.is_draft_order = false and o.status <> 'canceled' and exists (
-  select 1 from order_item i where i.order_id = o.id and i.version = o.version and i.deleted_at is null
-    and (i.return_requested_quantity > 0 or i.delivered_quantity < i.quantity)))`
+const OPEN = `exists (select 1 from order_ops s where s.order_id = o.id and s.status not in (${DONE.map((status) => `'${status}'`).join(", ")}))`
 
 export async function ordersOf(
   container: MedusaContainer,

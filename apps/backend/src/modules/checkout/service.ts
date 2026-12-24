@@ -2,6 +2,7 @@ import { MedusaService } from "@medusajs/framework/utils"
 
 import { CheckoutAttempt } from "./models/attempt"
 import { CartGiftWrap, CartShownPrice } from "./models/cart-extras"
+import { GatewayPayment } from "./models/gateway-payment"
 import { CheckoutHold, CheckoutHoldLine } from "./models/hold"
 import { PaymentEvent } from "./models/payment-event"
 
@@ -12,6 +13,7 @@ class CheckoutModuleService extends MedusaService({
   CheckoutAttempt,
   CheckoutHold,
   CheckoutHoldLine,
+  GatewayPayment,
   PaymentEvent,
 }) {}
 

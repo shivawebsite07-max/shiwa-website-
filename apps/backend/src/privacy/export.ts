@@ -4,6 +4,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { codHistory } from "../checkout/cod-blocks"
 import { sqlFrom } from "../lib/db"
+import { shownStatus, type OrderStatus } from "../orders/moves"
 import { assertPaise, fromMedusaAmount, fromPaise, type MedusaAmount } from "../lib/money"
 import { messageReceiverHash } from "../messaging/queue"
 import { MESSAGES_MODULE } from "../modules/messages"
@@ -70,12 +71,13 @@ export async function exportData(container: MedusaContainer, customerId: string)
     sessions,
     consents,
     messages,
-    guestOrders,
+    states,
     pans,
     cod,
     coupons,
     cards,
     payments,
+    received,
   ] = await Promise.all([
     query.graph({
       entity: "customer",
@@ -85,9 +87,9 @@ export async function exportData(container: MedusaContainer, customerId: string)
     query.graph({
       entity: "order",
       fields: [
+        "id",
         "display_id",
         "created_at",
-        "status",
         "email",
         "total",
         ...items,
@@ -110,10 +112,11 @@ export async function exportData(container: MedusaContainer, customerId: string)
     container
       .resolve<MessagesModuleService>(MESSAGES_MODULE)
       .messagesTo(contacts.map(messageReceiverHash)),
-    sqlFrom(container)<{ number: string; placed_at: Date; status: string }>(
-      `select display_id::text as number, created_at as placed_at, status from "order"
-       where id = any(?) order by display_id`,
-      [asGuest],
+    // Our own status of every order; for guest orders this is all that is shown
+    sqlFrom(container)<{ id: string; number: string; placed_at: Date; status: OrderStatus }>(
+      `select o.id, o.display_id::text as number, o.created_at as placed_at, s.status from "order" o join order_ops s on s.order_id = o.id
+       where o.id = any(?) order by o.display_id`,
+      [[...orderIds, ...asGuest]],
     ),
     sqlFrom(container)<{ kind: string; masked: string | null; given_at: Date }>(
       `select t.kind, t.masked, t.updated_at as given_at from tax_identity t
@@ -150,11 +153,21 @@ export async function exportData(container: MedusaContainer, customerId: string)
       `select a.created_at as started_at, a.method, a.amount_paise::text as amount, a.buyer->>'email' as email,
          a.buyer->'shipping_address' as delivery_address, a.buyer->'billing_address' as billing_address
        from checkout_attempt a join checkout_hold h on h.id = a.hold_id
-       where h.customer_id = ? or h.order_id = any(?) order by a.created_at`,
+       where (h.customer_id = ? or h.order_id = any(?)) and a.buyer is not null order by a.created_at`,
+      [customerId, orderIds],
+    ),
+    sqlFrom(container)<{ noted_at: Date; amount: string; method: string | null; back: boolean }>(
+      `select p.created_at as noted_at, p.amount_paise::text as amount, p.method, p.outcome in ('duplicate', 'sold_out') as back
+       from gateway_payment p join checkout_hold h on h.id = p.hold_id
+       where h.customer_id = ? or h.order_id = any(?) order by p.created_at`,
       [customerId, orderIds],
     ),
   ])
 
+  const statusOf = (id: string) => {
+    const state = states.find((one) => one.id === id)
+    return state ? shownStatus(state.status) : null
+  }
   const [account] = customers.data as unknown as (Record<string, unknown> & {
     addresses: Address[]
   })[]
@@ -173,7 +186,7 @@ export async function exportData(container: MedusaContainer, customerId: string)
     orders: (orders.data as unknown as Record<string, any>[]).map((order) => ({
       number: String(order.display_id),
       placed_at: order.created_at,
-      status: order.status,
+      status: statusOf(order.id),
       email: order.email,
       total: rupees(order.total),
       items: linesOf(order.items),
@@ -192,13 +205,25 @@ export async function exportData(container: MedusaContainer, customerId: string)
     guest_orders: {
       about:
         "Orders placed without logging in, with your email address. We can't be sure that you placed them. To see the details, use Track order with the order number and the phone number of the order.",
-      orders: guestOrders,
+      orders: states
+        .filter(({ id }) => asGuest.includes(id))
+        .map(({ number, placed_at, status }) => ({
+          number,
+          placed_at,
+          status: shownStatus(status),
+        })),
     },
     /** Only for orders above ₹2 lakh. Shown in part, in case this file gets into the wrong hands. */
     pan: pans,
     cash_on_delivery: { blocked_by_staff: cod.cod_blocked, refused_parcels: cod.refusals },
     coupons,
     gift_cards: cards,
+    /** Money that arrived. `sent_back`: it came twice, or too late */
+    payments: received.map(({ amount, back, ...one }) => ({
+      ...one,
+      amount: fromPaise(assertPaise(Number(amount))),
+      sent_back: back,
+    })),
     /** Every time Pay was tapped, with what it was for */
     started_payments: payments.map(({ amount, delivery_address, billing_address, ...one }) => ({
       ...one,

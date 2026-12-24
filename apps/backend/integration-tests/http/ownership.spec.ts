@@ -45,8 +45,6 @@ medusaIntegrationTestRunner({
         cart: cart.cartId,
         cart_item: cart.itemId,
         cart_address: cart.addressId,
-        payment_collection: cart.collectionId,
-        payment_session: cart.sessionId,
         order: bought.orderId,
       }
       return { ...me, ids, bought }
@@ -64,8 +62,12 @@ medusaIntegrationTestRunner({
       "POST /store/carts/:id/tax-identity": { kind: "form97", no_pan: true },
       "POST /store/carts/:id/coupon": { code: "UNKNOWN" },
       "POST /store/carts/:id/gift-wrap": { message: "Test" },
-      "POST /store/payment-collections/:id/payment-sessions": { provider_id: "pp_system_default" },
-      "POST /store/payment-collections/:id/payment-sessions/:session_id": { client_data: {} },
+      "POST /store/carts/:id/pay": { method: "online" },
+      "POST /store/carts/:id/payment-callback": {
+        razorpay_payment_id: "pay_Fake000001",
+        razorpay_order_id: "order_Fake000001",
+        razorpay_signature: "0".repeat(64),
+      },
     }
     function request(route: string, owns: OwnedId[], ids: Customer["ids"]) {
       const inParams = new Map(owns.filter((o) => o.from === "params").map((o) => [o.name, o]))
@@ -227,10 +229,10 @@ medusaIntegrationTestRunner({
           (select jsonb_agg(to_jsonb(i) - 'updated_at') from cart_line_item i where i.cart_id = ?) as items,
           (select to_jsonb(d) from cart_address d where d.id = ?) as cart_address,
           (select jsonb_agg(to_jsonb(d)) from customer_address d where d.customer_id = ?) as addresses,
-          (select to_jsonb(s) from payment_session s where s.id = ?) as session,
+          (select jsonb_agg(to_jsonb(h)) from checkout_hold h where h.cart_id = ?) as holds,
           (select to_jsonb(o) from "order" o where o.id = ?) as "order",
           (select to_jsonb(u) from customer u where u.id = ?) as customer`,
-        [ids.cart, ids.cart, ids.cart_address, id, ids.payment_session, ids.order, id],
+        [ids.cart, ids.cart, ids.cart_address, id, ids.cart, ids.order, id],
       )
 
     describe("tricks with the address", () => {

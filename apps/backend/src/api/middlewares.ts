@@ -19,16 +19,12 @@ import {
   checkSavedAddress,
   closedRoute,
   limitPerMinute,
-  holdCouponForOrder,
-  holdCouponForPayment,
-  noteOrderAttempt,
   noteWhoChangedPrices,
   refusePromoCodes,
   refuseUnprovenContact,
-  refuseWhilePaymentIsOff,
-  checkTotalBeforePayment,
   refusePrices,
   useCouponsPage,
+  readOnlyRoute,
   receiveImportFiles,
 } from "./_middlewares"
 
@@ -91,21 +87,6 @@ export default defineMiddlewares({
       matcher,
       middlewares: [checkCartAddresses],
     })),
-    // Emergency switches (Task 5.1, AD-22): nobody can start paying while checkout or online payment is off
-    ...["/store/payment-collections", "/store/payment-collections/:id/payment-sessions"].map(
-      (matcher) => ({ method: ["POST" as const], matcher, middlewares: [refuseWhilePaymentIsOff] }),
-    ),
-    // The coupon is held first, so that the total is the one with the coupon (Tasks 5.4 to 5.6, ADRs 0021 to 0023)
-    {
-      method: ["POST"],
-      matcher: "/store/payment-collections/:id/payment-sessions",
-      middlewares: [holdCouponForPayment, checkTotalBeforePayment],
-    },
-    {
-      method: ["POST"],
-      matcher: "/store/carts/:id/complete",
-      middlewares: [holdCouponForOrder, noteOrderAttempt],
-    },
     // Coupons (Task 5.5, ADR 0022): only our own routes and our own admin page, and nobody can guess codes for long
     ...["/store/carts", "/store/carts/:id"].map((matcher) => ({
       method: ["POST" as const],
@@ -113,6 +94,43 @@ export default defineMiddlewares({
       middlewares: [refusePromoCodes],
     })),
     { method: ["POST"], matcher: "/store/carts/:id/pay", middlewares: [limitPerMinute(20)] },
+    {
+      method: ["POST"],
+      matcher: "/store/carts/:id/payment-callback",
+      middlewares: [limitPerMinute(30)],
+    },
+    {
+      method: ["POST"],
+      matcher: "/store/payment-link",
+      middlewares: [
+        limitPerMinute(20),
+        authenticate("customer", ["bearer"], { allowUnauthenticated: true }),
+      ],
+    },
+    // Orders change only through OrderOpsService, and pieces only through our locks (Task 6.5, ADR 0024, section 5; test N13)
+    ...[
+      "orders",
+      "draft-orders",
+      "order-edits",
+      "order-changes",
+      "payments",
+      "payment-collections",
+      "returns",
+      "claims",
+      "exchanges",
+      "reservations",
+      "fulfillments",
+    ].flatMap((name) =>
+      [`/admin/${name}`, `/admin/${name}/{*splat}`].map((matcher) => ({
+        matcher,
+        middlewares: [readOnlyRoute],
+      })),
+    ),
+    {
+      method: ["POST"],
+      matcher: "/admin/order-ops/:id/release",
+      middlewares: [ownerOnly],
+    },
     { method: ["POST"], matcher: "/store/carts/:id/coupon", middlewares: [limitPerMinute(30)] },
     { method: ["POST"], matcher: "/store/carts/:id/gift-wrap", middlewares: [limitPerMinute(30)] },
     ...["promotions", "campaigns"].flatMap((name) =>

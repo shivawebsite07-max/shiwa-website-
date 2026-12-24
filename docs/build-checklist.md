@@ -161,8 +161,8 @@ Gate
 - [x] 6.2 Razorpay payment module provider (ADR 0025; nobody can pay before 6.4 and 6.5)
 - [x] 6.3 Webhook endpoint, event log and queue processing (ADR 0026; no real message yet: Razorpay doesn't deliver to the quick tunnel, see 6.9)
 - [x] 6.4 Stock holds and the expiry job (ADR 0027)
-- [ ] 6.5 Order confirmation workflow and the ops status machine
-- [ ] 6.6 Payment failure, retries, double payment and late payment
+- [x] 6.5 Order confirmation and the ops status machine (ADR 0028)
+- [x] 6.6 Payment failure, retries, double payment and late payment (ADR 0028; money goes back by hand in Razorpay's dashboard until 7.2)
 - [ ] 6.7 Reconciliation jobs
 - [ ] 6.8 COD flow, cancellation before dispatch and counter-sale API
 - [ ] 6.9 Bare test page to pay locally (temporary)

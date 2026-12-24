@@ -1,14 +1,9 @@
-import { convertToLocale } from "@lib/util/money"
-import { HttpTypes } from "@medusajs/types"
+import type { Order, OrderSummary } from "@lib/data/orders"
 import { Heading, Text } from "@modules/common/components/ui"
 
 import Divider from "@modules/common/components/divider"
 
-type ShippingDetailsProps = {
-  order: HttpTypes.StoreOrder
-}
-
-const ShippingDetails = ({ order }: ShippingDetailsProps) => {
+const ShippingDetails = ({ order: { order, summary } }: { order: Order<OrderSummary> }) => {
   return (
     <div>
       <Heading level="h2" className="flex flex-row text-3xl-regular my-6">
@@ -40,12 +35,9 @@ const ShippingDetails = ({ order }: ShippingDetailsProps) => {
         <div className="flex flex-col w-1/3" data-testid="shipping-method-summary">
           <Text className="txt-medium-plus text-ui-fg-base mb-1">Method</Text>
           <Text className="txt-medium text-ui-fg-subtle">
-            {(order.shipping_methods?.[0] as { name?: string })?.name} (
-            {convertToLocale({
-              amount: order.shipping_methods?.[0]?.total ?? 0,
-              currency_code: order.currency_code,
-            })}
-            )
+            {summary.delivery
+              ? `${summary.delivery.label}, by ${summary.delivery.by}`
+              : "We will tell you soon"}
           </Text>
         </div>
       </div>

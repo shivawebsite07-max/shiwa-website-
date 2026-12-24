@@ -235,6 +235,7 @@ export type CheckoutTotals = Omit<OrderAmounts, "lines"> &
     can_pay: boolean
     /** For the snapshot of a payment, never for the browser */
     chosen_delivery: DeliveryOption | null
+    coupon_id: string | null
     buyer: Buyer | null
   }
 
@@ -381,6 +382,7 @@ async function readTotals(
     online_saving_text: onlineSavingText(saving, onlineSaving(afterCoupon, saving)),
     warnings,
     can_pay: lines.length > 0 && !warnings.some(({ blocking }) => blocking),
+    coupon_id: coupon && !coupon.problem ? coupon.coupon.promotion_id : null,
     chosen_delivery:
       (delivery.option_id && possible.options.find(({ code }) => code === delivery.code)) || null,
     buyer,
@@ -410,7 +412,7 @@ export async function acceptPrices(sql: Sql, totals: CheckoutTotals): Promise<vo
 /** What the shop may show. Not that an order will be checked by hand: that would show how to get around it. */
 export function showTotals(totals: CheckoutTotals, seen?: string) {
   const { gst, decision, tax_identity, lines, gift_wrap, gift_wrap_paise, ...more } = totals
-  const { buyer: _buyer, chosen_delivery: _delivery, ...rest } = more
+  const { buyer: _buyer, chosen_delivery: _delivery, coupon_id: _coupon, ...rest } = more
   const { totals: tax, supply, place_of_supply } = gst
   return {
     ...rest,

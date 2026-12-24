@@ -4,6 +4,7 @@
  */
 import type { Paise } from "../lib/money"
 import type { Buyer } from "./buyer"
+import type { CartDetails, PieceDetails } from "./cart-details"
 import type { HoldLine } from "./holds"
 import type { CheckoutTotals } from "./totals"
 
@@ -19,7 +20,11 @@ type Kept = Omit<
   | "shipping_is_estimate"
 >
 export type Snapshot = Kept & {
+  region_id: string | null
+  sales_channel_id: string | null
+  source: Record<string, string>
   lines: (CheckoutTotals["lines"][number] & {
+    details: PieceDetails
     order_line_id: string
     /** Made to order */
     backorder: boolean
@@ -30,10 +35,21 @@ export type Snapshot = Kept & {
 /** The part that names a person. Emptied by the retention rules and by "Delete my data". Never the PAN: that has its own table. */
 export type AttemptBuyer = Buyer & { gift_message: string | null }
 
+/** The line was taken out of the cart in the same moment. What was bought is still known by its name and variant. */
+const NO_DETAILS: PieceDetails = {
+  product_id: null,
+  handle: null,
+  variant_title: null,
+  sku: null,
+  thumbnail: null,
+  requires_shipping: true,
+}
+
 /** Each line of the cart gets one line of the hold with the same piece and quantity. */
 export function takeSnapshot(
   totals: CheckoutTotals,
   held: readonly HoldLine[],
+  { pieces, ...cart }: CartDetails,
 ): { snapshot: Snapshot; buyer: AttemptBuyer } {
   const {
     lines,
@@ -51,13 +67,19 @@ export function takeSnapshot(
   return {
     snapshot: {
       ...kept,
+      ...cart,
       lines: lines.map((line) => {
         const at = left.findIndex(
           (one) => one.variantId === line.variant_id && one.quantity === line.quantity,
         )
         const [mine] = at < 0 ? [] : left.splice(at, 1)
         if (!mine) throw new Error("The hold doesn't have the pieces of the cart")
-        return { ...line, order_line_id: mine.orderLineId, backorder: mine.backorder }
+        return {
+          ...line,
+          details: pieces.get(line.id) ?? NO_DETAILS,
+          order_line_id: mine.orderLineId,
+          backorder: mine.backorder,
+        }
       }),
       gift_wrap: gift_wrap?.chosen ? { price_paise: gift_wrap.price_paise } : null,
     },

@@ -7,6 +7,7 @@ import { sqlFrom } from "../../src/lib/db"
 import { OwnerAlerts } from "../../src/lib/telegram"
 import { IP_HEADER, fakeTurnstile, newEmail, newIp, newPhone, quiet } from "./login"
 import { openCheckout, type Checkout } from "./orders"
+import { fakeRazorpay, razorpayNow } from "./razorpay"
 import { saveProduct, seedShop, sheetProduct, variantIds } from "./shop"
 
 /** The first name in every test address, so it shows wherever somebody's data leaks. */
@@ -20,8 +21,10 @@ export function shopVisitors(api: Api, getContainer: () => MedusaContainer) {
   let key = ""
   let shop: Checkout
   let alerts: jest.SpyInstance
+  let razorpay: ReturnType<typeof fakeRazorpay>
   beforeEach(async () => {
     fakeTurnstile()
+    razorpay = fakeRazorpay()
     alerts = jest.spyOn(OwnerAlerts.prototype, "send").mockResolvedValue({ status: "disabled" })
     const container = getContainer()
     const seeded = await seedShop(container)
@@ -31,7 +34,10 @@ export function shopVisitors(api: Api, getContainer: () => MedusaContainer) {
     const [variantId = ""] = await variantIds(container, productId)
     shop = { ...checkout, variantId, channelId: seeded.channelId }
   })
-  afterEach(() => jest.restoreAllMocks())
+  afterEach(() => {
+    razorpay.stop()
+    jest.restoreAllMocks()
+  })
 
   /** For example send("GET /store/orders/order_1", { authorization: "…" }) */
   const send = (route: string, headers: Headers = {}, data?: unknown) => {
@@ -45,25 +51,26 @@ export function shopVisitors(api: Api, getContainer: () => MedusaContainer) {
     })
   }
 
+  /** Taps Pay with the total that the customer has just seen */
+  async function startPaying(cart: string, headers: Headers = {}) {
+    const { totals } = (await send(`GET /store/carts/${cart}/totals?payment=online`, headers)).data
+    const seen = { ...headers, [TOTAL_VERSION_HEADER]: totals?.version ?? "" }
+    return send(`POST /store/carts/${cart}/pay`, seen, { method: "online" })
+  }
+
   return {
     shop: () => shop,
     alerts: () => alerts,
     sql: <Row>(text: string, values: string[] = []) => sqlFrom(getContainer())<Row>(text, values),
     send,
-    /** Starts to pay as the shop does: with the total that the customer has just seen */
-    async startPaying(
-      cart: string,
-      headers: Headers = {},
-      session: object = { provider_id: "pp_system_default" },
-    ) {
-      const { data } = await send("POST /store/payment-collections", headers, { cart_id: cart })
-      const { totals } = (await send(`GET /store/carts/${cart}/totals?payment=online`, headers))
-        .data
-      return send(
-        `POST /store/payment-collections/${data.payment_collection.id}/payment-sessions`,
-        { ...headers, [TOTAL_VERSION_HEADER]: totals.version },
-        session,
-      )
+    startPaying,
+    /** Taps Pay, pays, and comes back from Razorpay's window. A refusal at Pay is the answer. */
+    async pay(cart: string, headers: Headers = {}) {
+      const started = await startPaying(cart, headers)
+      if (started.status !== 200) return started
+      const razorpay = razorpayNow()
+      const payment = razorpay.pay(started.data.payment.razorpay.order_id)
+      return send(`POST /store/carts/${cart}/payment-callback`, headers, razorpay.callback(payment))
     },
     address: (phone = newPhone()) => ({
       first_name: MARKER,

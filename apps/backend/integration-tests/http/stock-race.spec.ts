@@ -15,7 +15,7 @@ import { expireHolds } from "../../src/checkout/expire-holds"
 import { holdOfCart, keepHoldForPayment } from "../../src/checkout/holds"
 import { sqlFrom } from "../../src/lib/db"
 import { runConcurrently } from "../../tests/helpers/concurrency"
-import { payableCart, setStock, stockOf } from "../helpers/holds"
+import { keepForCounter, payableCart, setStock, stockOf } from "../helpers/holds"
 import { newEmail } from "../helpers/login"
 import { buy } from "../helpers/orders"
 import { fakeRazorpay } from "../helpers/razorpay"
@@ -148,10 +148,7 @@ medusaIntegrationTestRunner({
 
     it("T42: the counter hears that somebody is paying, and may sell the reserve of a bestseller", async () => {
       const last = await piece("SJ-RG-6505", 2)
-      await sql(
-        "update catalogue_product set stock_buffer = 1 where product_id = (select product_id from product_variant where id = ?)",
-        [last],
-      )
+      await keepForCounter(getContainer(), last, 1)
       const { item, location } = await stock(last)
       const sell = (quantity: number) =>
         sellAtCounter(getContainer(), { itemId: item, locationId: location, quantity })

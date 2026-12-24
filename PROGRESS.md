@@ -18,6 +18,11 @@
 - [x] 6.4 Stock holds (24 Dec 2026): ADR 0027. `POST /store/carts/:id/pay` sets the pieces aside for 15 minutes, all or none, and only then asks Razorpay. What the customer saw is kept as a
   snapshot. A job gives unpaid pieces back every minute, after asking Razorpay whether somebody paid. The database itself refuses to promise more than there is. T07 (50 at once), T42 (counter
   against website) and T12 part 1 are proven. Tried with the owner's Razorpay test account: tapping Pay twice gives one order there.
+- [x] 6.5 Order confirmation (24 Dec 2026): ADR 0028. A payment that Razorpay confirms becomes exactly one order, through the webhook or the browser's callback. If the server stops at any step, the
+  minute job finishes it. New: our own order status with a history, the ledger, invoice numbers without gaps, orders on hold for the owner, reminder after 15 minutes and closing after 60. Medusa's own
+  checkout and order buttons are closed. **One more move than in the PRD:** "Pending payment" → "COD placed", because a customer may change to cash after a failed payment (CO-10).
+- [x] 6.6 Double and late payments (24 Dec 2026): ADR 0028. Second payment or sold piece: no second order, a request for a refund, an alert to the owner, a message to the customer (with an apology coupon when
+  the piece was sold). Until Task 7.2 the owner sends that money back in Razorpay's dashboard.
 - On 24 Dec 2026 the owner gave Tasks 6.4 to 6.9 in one go, to be built without a stop for approval between them.
 - Found by trying Medusa 2.25.1 on a temporary database: its own order completion can make two orders after a crash and refunds a paid
   customer after a short database error, so we build our own from its parts. A CHECK on the stock table would stop the last piece from being

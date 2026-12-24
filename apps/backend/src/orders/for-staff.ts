@@ -1,0 +1,70 @@
+/** Orders with our own status, for the staff (Task 6.5; OP-01, AD-17). The pages come in Phase 11. No names or addresses in the list. */
+import type { Snapshot } from "../checkout/snapshot"
+import type { Sql } from "../lib/db"
+import { invoiceNumberText } from "./books"
+import { orderNumber } from "./find-for-tracking"
+import type { OrderStatus } from "./moves"
+import { historyOf } from "./order-ops"
+
+export type StaffFilter = {
+  status?: OrderStatus | undefined
+  /** Only orders that somebody must still look at */
+  to_check?: boolean | undefined
+  limit: number
+  offset: number
+}
+
+const FROM = `from order_ops s left join "order" o on o.id = s.order_id left join checkout_attempt a on a.id = s.attempt_id`
+const COLUMNS = `s.order_id, o.display_id, s.status, s.payment_method, s.review_reasons, s.review_cleared_at, s.review_cleared_by,
+  s.placed_at, s.created_at, (a.snapshot->>'grand_total_paise')::float8 as total_paise`
+type Row = { order_id: string; display_id: number | null; status: OrderStatus }
+const named = <T extends Row>({ display_id, ...row }: T) => ({
+  ...row,
+  number: display_id === null ? null : orderNumber(display_id),
+})
+
+export async function listOrderOps(sql: Sql, { status, to_check, limit, offset }: StaffFilter) {
+  const where = `(?::text is null or s.status = ?) and (? = false or (s.review_reasons <> '[]'::jsonb and s.review_cleared_at is null
+    and s.status not in ('cancelled', 'closed')))`
+  const values = [status ?? null, status ?? null, to_check ?? false]
+  const rows = await sql<Row>(
+    `select ${COLUMNS} ${FROM} where ${where} order by s.created_at desc, s.order_id limit ? offset ?`,
+    [...values, limit, offset],
+  )
+  const [all] = await sql<{ count: number }>(
+    `select count(*)::int as count ${FROM} where ${where}`,
+    values,
+  )
+  return { orders: rows.map(named), count: all?.count ?? 0 }
+}
+
+export async function readOrderOps(sql: Sql, orderId: string) {
+  const [row] = await sql<Row & { snapshot: Snapshot | null }>(
+    `select ${COLUMNS}, a.snapshot ${FROM} where s.order_id = ?`,
+    [orderId],
+  )
+  if (!row) return null
+  const [history, ledger, payments, [invoice]] = await Promise.all([
+    historyOf(sql, orderId),
+    sql(
+      "select type, amount_paise::float8 as amount_paise, reference, occurred_at from money_ledger where order_id = ? order by created_at, id",
+      [orderId],
+    ),
+    sql(
+      `select payment_id, method, amount_paise::float8 as amount_paise, outcome, source, created_at from gateway_payment
+       where order_id = ? order by created_at, id`,
+      [orderId],
+    ),
+    sql<{ series: string; number: number }>(
+      "select series, number from invoice_number where order_id = ?",
+      [orderId],
+    ),
+  ])
+  return {
+    ...named(row),
+    invoice_number: invoice ? invoiceNumberText(invoice.series, invoice.number) : null,
+    history,
+    payments,
+    ledger,
+  }
+}
