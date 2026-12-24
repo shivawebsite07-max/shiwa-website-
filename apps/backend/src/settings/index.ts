@@ -225,6 +225,13 @@ export type SettingName = keyof typeof SETTINGS
 export type Setting<Name extends SettingName> = z.output<(typeof SETTINGS)[Name]>
 export type AllSettings = { [Name in SettingName]: Setting<Name> }
 
+/** Can anybody pay online now? Not if it is switched off, and not if every way to pay is hidden (AD-22). */
+export const onlinePaymentPossible = (
+  switches: Pick<Setting<"switches">, "online_payment_enabled" | "payment_methods_hidden">,
+): boolean =>
+  switches.online_payment_enabled &&
+  HIDEABLE_PAYMENT_METHODS.some((method) => !switches.payment_methods_hidden.includes(method))
+
 /** Rules between two values of one group. The answer is what is wrong, in plain words. */
 const RULES: { [Name in SettingName]?: (value: Setting<Name>) => string | null } = {
   cod: (v) =>

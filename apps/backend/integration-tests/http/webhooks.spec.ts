@@ -25,6 +25,7 @@ import docsDispute from "../../tests/fixtures/razorpay/event-payment-dispute-cre
 import docsFailed from "../../tests/fixtures/razorpay/event-payment-failed.docs.json"
 import docsOrderPaid from "../../tests/fixtures/razorpay/event-order-paid.docs.json"
 import docsRefund from "../../tests/fixtures/razorpay/event-refund-processed.docs.json"
+import { NO_BUYER, NO_SNAPSHOT, plainHold } from "../helpers/holds"
 import { quiet } from "../helpers/login"
 import { adminHeaders } from "../helpers/shop"
 
@@ -123,6 +124,7 @@ medusaIntegrationTestRunner({
         asked += 1
         return razorpay()
       })
+      await plainHold(getContainer(), "hold_1", "cart_1")
       const attempt = await inTransaction(getContainer(), (tx) =>
         openAttempt(tx, {
           holdId: "hold_1",
@@ -130,6 +132,8 @@ medusaIntegrationTestRunner({
           method: "online",
           amountPaise: AMOUNT,
           version: "v1",
+          snapshot: NO_SNAPSHOT,
+          buyer: NO_BUYER,
         }),
       )
       await saveGatewayOrder(sqlFrom(getContainer()), attempt.id, ORDER)

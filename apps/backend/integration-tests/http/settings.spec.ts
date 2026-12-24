@@ -253,10 +253,11 @@ medusaIntegrationTestRunner({
         expect(
           await sql("select stock_buffer from catalogue_product where product_id = ?", [id]),
         ).toEqual([{ stock_buffer: 2 }])
+        // The product can be refreshed for another reason first, so this may come later
+        expect(await sql("select rule from shop_collection where handle = 'new-arrivals'")).toEqual(
+          [{ rule: { new_within_days: 10 } }],
+        )
       })
-      expect(await sql("select rule from shop_collection where handle = 'new-arrivals'")).toEqual([
-        { rule: { new_within_days: 10 } },
-      ])
       const { data } = await api.get("/store/catalog/products", visitor())
       expect(data.products[0].stock).toEqual({
         status: "low_stock",

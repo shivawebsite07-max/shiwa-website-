@@ -152,6 +152,7 @@ export const STORE_ACCESS: Record<string, Access> = {
   "POST /store/carts/:id/consent": { owns: [cart] },
   "POST /store/carts/:id/order-access": { owns: [cart] },
   "GET /store/carts/:id/totals": { owns: [cart] },
+  "POST /store/carts/:id/pay": { owns: [cart] },
   "POST /store/carts/:id/gift-wrap": { owns: [cart] },
   "DELETE /store/carts/:id/gift-wrap": { owns: [cart] },
   "GET /store/carts/:id/offers": { owns: [cart] },

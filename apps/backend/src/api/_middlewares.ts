@@ -14,15 +14,19 @@ import {
   pricesOfList,
   type WantedPrice,
 } from "../catalogue/mrp-check"
-import { acceptPrices, computeCheckoutTotals, showTotals } from "../checkout/totals"
+import {
+  checkedTotals,
+  holdCouponOrRefuse,
+  refuseWhileSwitchedOff,
+} from "../checkout/before-payment"
+import { Refusal } from "../checkout/refusal"
 import { noteBlockedPincode, noteOrderSignals } from "../checkout/signals"
 import { recordPriceChange, variantsOfPriceLists } from "../catalogue/price-history"
 import { sqlFrom } from "../lib/db"
-import { holdCoupon, isHeld, removeCoupon } from "../offers/cart-coupon"
+import { isHeld } from "../offers/cart-coupon"
 import { RateLimiter } from "../lib/rate-limit"
 import { reportTampering } from "../lib/security-log"
 import { checkAddress } from "../pincodes/check-address"
-import { getSetting } from "../settings"
 import { findAccess } from "./_guards/access"
 import { adminId, clientIp } from "./_lib"
 
@@ -279,29 +283,25 @@ export function receiveImportFiles(
   })
 }
 
-/**
- * The emergency switches, enforced on the server (rule 13, AD-22). Read from the database, never from the cache.
- * Only starting a payment is refused: a payment already made must still become an order (Phase 6).
- */
+/** Answers with a `Refusal`; everything else is an error */
+async function unlessRefused(res: MedusaResponse, work: () => Promise<unknown>): Promise<boolean> {
+  try {
+    await work()
+    return true
+  } catch (error) {
+    if (!(error instanceof Refusal)) throw error
+    res.status(error.status).json(error.body)
+    return false
+  }
+}
+
+/** The switches for Medusa's own payment routes. TODO(Task 6.5): these routes close; POST /store/carts/:id/pay has all checks. */
 export async function refuseWhilePaymentIsOff(
   req: MedusaRequest,
   res: MedusaResponse,
   next: MedusaNextFunction,
 ): Promise<void> {
-  const switches = await getSetting(req.scope, "switches")
-  if (switches.checkout_paused) {
-    res.status(503).json({ type: "checkout_paused", message: switches.checkout_paused_message })
-    return
-  }
-  // TODO(Task 6.8): cash on delivery starts here too, and must then stay possible (T41)
-  if (!switches.online_payment_enabled) {
-    res.status(503).json({
-      type: "online_payment_off",
-      message: "Online payment isn't available right now. Please try again later.",
-    })
-    return
-  }
-  next()
+  if (await unlessRefused(res, () => refuseWhileSwitchedOff(req.scope, "online"))) next()
 }
 
 /** The cart that this payment collection belongs to */
@@ -313,81 +313,30 @@ async function cartOfPayment(req: MedusaRequest): Promise<string | undefined> {
   return link?.cart_id
 }
 
-/**
- * Holds the coupon for this payment (T35). If it can't be used any more, the customer is told once and sees the new
- * total before trying again; nobody ever pays more than what was shown.
- */
-async function couponIsFine(
-  req: MedusaRequest,
-  res: MedusaResponse,
-  cartId: string,
-): Promise<boolean> {
-  const problem = await holdCoupon(req.scope, cartId, "online")
-  if (!problem) return true
-  const { text, ...rest } = problem
-  const keep = problem.code === "phone_needed"
-  if (!keep) await removeCoupon(req.scope, cartId)
-  res.status(409).json({
-    type: "coupon_problem",
-    message: keep ? text : `${text} We removed the coupon, so please check the new total.`,
-    ...rest,
-  })
-  return false
-}
-
 export async function holdCouponForPayment(
   req: MedusaRequest,
   res: MedusaResponse,
   next: MedusaNextFunction,
 ): Promise<void> {
   const cartId = await cartOfPayment(req)
-  if (!cartId || (await couponIsFine(req, res, cartId))) next()
+  const work = async () => cartId && holdCouponOrRefuse(req.scope, cartId, "online")
+  if (await unlessRefused(res, work)) next()
 }
 
 /** The `version` of the totals that the customer has in front of them */
 export const TOTAL_VERSION_HEADER = "x-total-version"
 
-/**
- * The last look before a payment (Task 5.6; CO-15, CT-05, CO-16, T13, T33): the PAN is there, every piece can still be
- * bought, and the total is the one the customer has seen. The answer has the new totals, for the page to show.
- * Razorpay is asked only for an attempt with `grand_total_paise` of these totals, never for Medusa's total (ADR 0025).
- * TODO(Task 6.4): `startPayment` makes that attempt and takes over these checks.
- */
+/** The last look before a payment (src/checkout/before-payment.ts), for Medusa's own payment route. */
 export async function checkTotalBeforePayment(
   req: MedusaRequest,
   res: MedusaResponse,
   next: MedusaNextFunction,
 ): Promise<void> {
   const cartId = await cartOfPayment(req)
-  const totals =
-    cartId &&
-    (await computeCheckoutTotals(req.scope, cartId, {
-      paymentMethod: "online",
-      ip: clientIp(req),
-    }))
-  if (!totals) return next()
-  if (totals.decision.panRequired && !totals.tax_identity) {
-    res.status(400).json({
-      type: "pan_required",
-      message: "Orders above ₹2,00,000 need your PAN. It is required by law.",
-    })
-    return
-  }
   const seen = String(req.headers[TOTAL_VERSION_HEADER] ?? "")
-  const refuseWith = (type: string, message: string) =>
-    res.status(409).json({ type, message, totals: showTotals(totals, seen) })
-  if (!totals.can_pay) {
-    const problem = totals.warnings.find(({ blocking }) => blocking)
-    refuseWith("cannot_pay", problem?.text ?? "Your cart is empty. Add a piece first.")
-    return
-  }
-  if (seen !== totals.version) {
-    const text = "The total of your order has changed. Please check it before you pay."
-    refuseWith("total_changed", text)
-    return
-  }
-  await acceptPrices(sqlFrom(req.scope), totals)
-  next()
+  const work = async () =>
+    cartId && checkedTotals(req.scope, cartId, { method: "online", seen, ip: clientIp(req) })
+  if (await unlessRefused(res, work)) next()
 }
 
 const BUYING = /^\/store\/(carts|payment-collections|shipping-options|orders)(\/|$)/i
@@ -428,7 +377,9 @@ export async function holdCouponForOrder(
   const cartId = String(req.params.id)
   const sql = sqlFrom(req.scope)
   const [open] = await sql("select 1 from cart where id = ? and completed_at is null", [cartId])
-  if (!open || (await isHeld(sql, cartId)) || (await couponIsFine(req, res, cartId))) next()
+  const work = async () =>
+    open && !(await isHeld(sql, cartId)) && holdCouponOrRefuse(req.scope, cartId, "online")
+  if (await unlessRefused(res, work)) next()
 }
 
 /** Medusa's own way to add coupons to a cart knows nothing of our conditions. */

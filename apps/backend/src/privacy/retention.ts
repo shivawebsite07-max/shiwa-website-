@@ -3,6 +3,7 @@ import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { forgetOldCartExtras } from "../checkout/gift-wrap"
+import { forgetOldHolds } from "../checkout/holds"
 import { forgetOldEvents } from "../checkout/payment-events"
 import { forgetOldChecks } from "../checkout/signals"
 import { sqlFrom } from "../lib/db"
@@ -55,6 +56,11 @@ export const RETENTION_RULES: RetentionRule[] = [
     name: "cart_extras",
     about: "Gift cards and prices shown in carts that were never ordered: after 30 days",
     run: (container) => forgetOldCartExtras(sqlFrom(container)),
+  },
+  {
+    name: "checkout_holds",
+    about: "Address, email and card text of payments that ended without an order: after 7 days",
+    run: (container) => forgetOldHolds(sqlFrom(container)),
   },
   {
     name: "payment_events",

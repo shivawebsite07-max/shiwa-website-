@@ -112,6 +112,7 @@ export default defineMiddlewares({
       matcher,
       middlewares: [refusePromoCodes],
     })),
+    { method: ["POST"], matcher: "/store/carts/:id/pay", middlewares: [limitPerMinute(20)] },
     { method: ["POST"], matcher: "/store/carts/:id/coupon", middlewares: [limitPerMinute(30)] },
     { method: ["POST"], matcher: "/store/carts/:id/gift-wrap", middlewares: [limitPerMinute(30)] },
     ...["promotions", "campaigns"].flatMap((name) =>

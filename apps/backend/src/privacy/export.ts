@@ -4,7 +4,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { codHistory } from "../checkout/cod-blocks"
 import { sqlFrom } from "../lib/db"
-import { fromMedusaAmount, fromPaise, type MedusaAmount } from "../lib/money"
+import { assertPaise, fromMedusaAmount, fromPaise, type MedusaAmount } from "../lib/money"
 import { messageReceiverHash } from "../messaging/queue"
 import { MESSAGES_MODULE } from "../modules/messages"
 import type MessagesModuleService from "../modules/messages/service"
@@ -75,6 +75,7 @@ export async function exportData(container: MedusaContainer, customerId: string)
     cod,
     coupons,
     cards,
+    payments,
   ] = await Promise.all([
     query.graph({
       entity: "customer",
@@ -138,6 +139,20 @@ export async function exportData(container: MedusaContainer, customerId: string)
        where c.customer_id = ? or l.order_id = any(?) order by g.updated_at`,
       [customerId, orderIds],
     ),
+    sqlFrom(container)<{
+      started_at: Date
+      method: string
+      amount: string
+      email: string | null
+      delivery_address: Address | null
+      billing_address: Address | null
+    }>(
+      `select a.created_at as started_at, a.method, a.amount_paise::text as amount, a.buyer->>'email' as email,
+         a.buyer->'shipping_address' as delivery_address, a.buyer->'billing_address' as billing_address
+       from checkout_attempt a join checkout_hold h on h.id = a.hold_id
+       where h.customer_id = ? or h.order_id = any(?) order by a.created_at`,
+      [customerId, orderIds],
+    ),
   ])
 
   const [account] = customers.data as unknown as (Record<string, unknown> & {
@@ -184,6 +199,13 @@ export async function exportData(container: MedusaContainer, customerId: string)
     cash_on_delivery: { blocked_by_staff: cod.cod_blocked, refused_parcels: cod.refusals },
     coupons,
     gift_cards: cards,
+    /** Every time Pay was tapped, with what it was for */
+    started_payments: payments.map(({ amount, delivery_address, billing_address, ...one }) => ({
+      ...one,
+      amount: fromPaise(assertPaise(Number(amount))),
+      delivery_address: addressOf(delivery_address),
+      billing_address: addressOf(billing_address),
+    })),
     logins: sessions,
     consents,
     messages,

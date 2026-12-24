@@ -13,6 +13,7 @@ import { inTransaction, sqlFrom } from "../../src/lib/db"
 import { toMedusaAmount } from "../../src/lib/money"
 import { RAZORPAY_API, razorpayFrom } from "../../src/lib/razorpay"
 import { runConcurrently } from "../../tests/helpers/concurrency"
+import { NO_BUYER, NO_SNAPSHOT, plainHold } from "../helpers/holds"
 import { shopVisitors } from "../helpers/visitors"
 
 jest.setTimeout(120 * 1000)
@@ -30,8 +31,13 @@ const wanted = {
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
     const { sql, send, shop, startPaying, alerts } = shopVisitors(api, getContainer)
-    const open = (change: Partial<typeof wanted> = {}) =>
-      inTransaction(getContainer(), (tx) => openAttempt(tx, { ...wanted, ...change }))
+    const open = async (change: Partial<typeof wanted> = {}) => {
+      const { holdId, cartId } = { ...wanted, ...change }
+      await plainHold(getContainer(), holdId, cartId)
+      return inTransaction(getContainer(), (tx) =>
+        openAttempt(tx, { ...wanted, ...change, snapshot: NO_SNAPSHOT, buyer: NO_BUYER }),
+      )
+    }
     const payments = () => getContainer().resolve(Modules.PAYMENT)
 
     /** A small Razorpay: remembers orders, and answers with the payments that the test gives it */
@@ -166,6 +172,7 @@ medusaIntegrationTestRunner({
           amount_paise: "100",
           currency: "'INR'",
           version: "'v1'",
+          snapshot: "'{}'",
           [column]: value,
         }
         await expect(

@@ -139,7 +139,9 @@
   (`src/checkout/attempts.ts`); what a payment means says `judgePayment()`.
 - Webhooks (ADR 0026): `/hooks/razorpay` only checks and saves; the work is in `src/checkout/process-event.ts` and may run twice. Every payment goes through
   `confirmOrderFromPayment()`, which asks Razorpay. `pnpm razorpay:events` shows what arrived. Things that are due every minute: `src/jobs/checkout-timers.ts`.
-- Checkout, stock hold, payment and order status (Phase 6): ADR 0024. Hold and confirmation are still a design. Read it before any code there; where a task text differs,
+- Stock holds (ADR 0027): a payment starts only through `startPayment()`; pieces are reserved, freed and counted only through `src/checkout/stock.ts` and `holds.ts`. Order of locks: cart
+  (`withCartLock`), pieces (`withStockLocks`), database. Never a Medusa workflow inside a lock on pieces.
+- Checkout, stock hold, payment and order status (Phase 6): ADR 0024. Read it before any code there; where a task text differs,
   the ADR wins. Medusa's `completeCartWorkflow` isn't used.
 - New `/store` route (ADR 0015): add it to `src/api/_guards/access.ts`, or it answers 404 and `ownership.spec.ts` fails.
   New kind of personal data: add its check to `ownership.ts` in the same folder.

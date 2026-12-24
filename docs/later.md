@@ -77,7 +77,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ## 3 · By task
 
 ### Phase 6, whole phase
-- The next free ADR number is 0027. The Prompt Book's "ADR-010" is our 0024 (`docs/adr/0024-checkout-hold-confirmation.md`).
+- The next free ADR number is 0028. The Prompt Book's "ADR-010" is our 0024 (`docs/adr/0024-checkout-hold-confirmation.md`).
 - Where a task text says BullMQ, "Medusa cart completion" or "workflow with compensation", ADR 0024 differs on purpose and wins.
 - Razorpay **test** key: saved as a network secret of the cloud environment "shiwa-website" for `api.razorpay.com`. Don't ask for it again. The code can't read
   it there, the proxy adds it: start with `RAZORPAY_KEY_ID=rzp_test_placeholder`, `RAZORPAY_KEY_SECRET=proxy-injected` and `NODE_USE_ENV_PROXY=1`. So the
@@ -85,25 +85,12 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Razorpay's Indian pages: add `.md` to the address. How its test account really behaves: ADR 0025.
 - After the phase: Prompt Book C.5 in a new chat. It must also read ADR 0024 (first 3.3 and E9): the owner skipped the review before the code. The money code of Phase 5 has only been checked by its author.
 
-### Task 6.4
-- The job of every minute exists (`apps/backend/src/jobs/checkout-timers.ts`): add the end of holds there. It works on payment webhooks for up to 45 seconds, so holds go first.
-- `startPayment` calls `openAttempt()` (`apps/backend/src/checkout/attempts.ts`) in its transaction with `grand_total_paise` and `version` of `computeCheckoutTotals()`, then makes Medusa's session with
-  `{ attempt_id }`. It takes over the checks of `checkTotalBeforePayment` (`apps/backend/src/api/_middlewares.ts`). ADR 0025.
-- `checkout_attempt` (`apps/backend/src/modules/checkout/models/attempt.ts`) still needs the snapshot with its privacy rules, and a foreign key to `checkout_hold`.
-- The answer to the browser needs the public key id for Razorpay's window; the payment session doesn't hold it.
-- Close the second-tab race: pieces, prices and coupon stay fixed while a payment is held.
-- `holdCoupon()` runs at the start of an online payment. Move it to where the stock is held, for cash too. After a failed or
-  expired payment call `releaseCoupon()` (`apps/backend/src/offers/cart-coupon.ts`; built and tested, not called yet).
-- Apply the bestseller buffer in the reservation too (ADR 0008).
-- Hidden ways to pay (Shop settings → Switches) are saved but not enforced. Enforce them on the server (AD-22).
-- Refuse an order without an address. Medusa allows it.
-- `startPayment` first finishes an older hold of the cart that stopped halfway (ADR 0024, 2.1; test N15).
-- The new routes with owner, input and limits: ADR 0024, 2.7. The guard must refuse a piece without a stock row (2.4).
-- `version` of the total must also cover the delivery address (ADR 0024, 2.2).
-- Redis locks: one piece per call, nested and sorted. Several keys in one call block each other in Medusa 2.25.1 (ADR 0024, E8).
-- The guard on Medusa's stock tables: a trigger, allowed by the owner (ADR 0024, 2.4). A plain CHECK would stop the last piece from being shipped.
-
 ### Task 6.5
+- Holds are ready (ADR 0027): `keepHoldForPayment()` is C2 and C3 for the stock, `convertHoldToOrder()` belongs into C6 (`apps/backend/src/checkout/holds.ts`). Both expect the lock
+  `withCartLock()`. The order is made from `checkout_attempt.snapshot` and `buyer`, never from the cart.
+- `startPayment` (`apps/backend/src/checkout/start-payment.ts`) must also write *Pending payment* for our own order status, and first finish an older hold that is `confirming` and
+  answer with that order (ADR 0024, 2.1; test N15). Now it says "already paid". Still missing in `checkout_hold`: `revives_hold_id` and `announced_at`.
+- An `expired` hold becomes `closed` after 60 minutes, with its order. Until then it stays `expired`.
 - `confirmOrderFromPayment()` (`apps/backend/src/checkout/confirm-payment.ts`) has its reading half: it asks Razorpay and judges. Add steps C2 to C7 and `source`. Until then a payment
   that is right stops with `TryLater`, stays open in `payment_event`, and is `failed` after about 4 hours. Work through such rows once 6.5 is done (set them to `open`).
 - T29 to the end: the same event 3 times gives one order, one ledger row, one message. A hold that stopped halfway and unpaid orders of 60 minutes go into
@@ -134,6 +121,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Razorpay lists at most 100 payments per page: read all pages. Check that `from` and `to` go by the start of a payment (ADR 0024, section 6).
 
 ### Task 6.8
+- `startPayment()` holds pieces for cash too, but `POST /store/carts/:id/pay` refuses `cod` (`apps/backend/src/api/store/carts/[id]/pay/route.ts`): open it once the order can be made.
+- `sellAtCounter()` is ready and tested against a payment (`apps/backend/src/checkout/counter-sale.ts`). Missing: the route, a key per tap, the note in the audit log, T24.
 - "Place order" and the counter sale tapped twice sell once (ADR 0024, 2.7; test N15).
 - Placing a cash order asks `checkCart()` again. The way is the start of a payment: `apps/backend/src/api/_middlewares.ts`.
 - Note phone, address and connection for the order checks, also for cash orders (same file, AD-17).
@@ -281,7 +270,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 
 ### Task 13.3
 - The payment step of checkout only says that online payment isn't open yet (`apps/storefront/src/modules/checkout/components/payment/index.tsx`). Build the ways to pay, Razorpay's
-  window and the review of the order. The starter's Stripe and Adyen code is gone.
+  window and the review of the order. The starter's Stripe and Adyen code is gone. `POST /store/carts/:id/pay` gives everything for the window; pass `timeout_seconds` as `timeout`
+  and `hidden_methods` as `config.display.hide` (ADR 0027). While a payment runs, the quantity of the same piece can't be raised: send the customer to payment or let them remove it.
 - Login: designed screens for **email and WhatsApp**, "log out of all devices", add or change a phone or email.
 - PAN field: until it exists, orders above ₹2 lakh can't be paid (ADR 0021).
 - Gift-wrap button (never pre-ticked), list of coupons, bar for free delivery, delivery dates, COD fee next to the choice of payment.

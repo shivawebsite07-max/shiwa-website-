@@ -10,7 +10,7 @@ import { phoneHash } from "../checkout/signals"
 import { inTransaction, sqlFrom, type Sql } from "../lib/db"
 import { letterId } from "../lib/letter-id"
 import type { Paise } from "../lib/money"
-import { getSetting, readSetting } from "../settings"
+import { getSetting, onlinePaymentPossible, readSetting } from "../settings"
 import { readCoupons } from "./coupons"
 import { buyerOf, cartFacts, cartLines, couponFacts, type CartFacts } from "./facts"
 import {
@@ -168,11 +168,24 @@ export async function isHeld(sql: Sql, cartId: string): Promise<boolean> {
   return held.length > 0
 }
 
-/** After a failed payment (TODO(Task 6.4): nobody calls this yet). The cart keeps the coupon, but others can use it now. */
+/**
+ * The pieces of this cart were given back (Task 6.4). The cart keeps the coupon, but others can use it now. Not while the cart has another
+ * hold: a changed cart takes the coupon along.
+ */
 export async function releaseCoupon(sql: Sql, cartId: string): Promise<void> {
-  await sql("update cart_coupon set held_until = null, updated_at = now() where cart_id = ?", [
-    cartId,
-  ])
+  await sql(
+    `update cart_coupon set held_until = null, updated_at = now() where cart_id = ? and not exists (
+       select 1 from checkout_hold h where h.cart_id = cart_coupon.cart_id and h.status in ('opening', 'active', 'confirming', 'converted'))`,
+    [cartId],
+  )
+}
+
+/** The coupon is kept exactly as long as the pieces. One that has ended isn't held any longer than it was. */
+export async function holdCouponUntil(sql: Sql, cartId: string, until: Date): Promise<void> {
+  await sql(
+    "update cart_coupon set held_until = least(held_until, ?::timestamptz) where cart_id = ? and held_until is not null",
+    [until, cartId],
+  )
 }
 
 export type Offers = {
@@ -194,7 +207,7 @@ export async function savingRules(sql: Sql) {
   ])
   return {
     saving: payment.prepaid_saving,
-    online_payment_enabled: switches.online_payment_enabled,
+    online_payment_enabled: onlinePaymentPossible(switches),
   }
 }
 

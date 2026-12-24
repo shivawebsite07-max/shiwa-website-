@@ -20,11 +20,21 @@ export type Piece = {
   weight_g: number
 }
 
+/**
+ * Pieces set aside for the holds of one cart. They are free for that customer: otherwise the last piece would look sold out to the
+ * one who is paying for it (Task 6.4).
+ */
+export const heldByCart = (itemId: string, locationId: string): string =>
+  `coalesce((select sum(r.quantity) from checkout_hold h join checkout_hold_line hl on hl.hold_id = h.id
+     join reservation_item r on r.line_item_id = hl.order_line_id and r.deleted_at is null
+     where h.cart_id = ? and r.inventory_item_id = ${itemId} and r.location_id = ${locationId}), 0)`
+
 /** Live stock and lead time per size, or null for something that isn't in the shop. */
 export async function findPieces(
   sql: Sql,
   salesChannelIds: string[],
   wanted: ReadonlyMap<string, number>,
+  cartId: string | null = null,
 ): Promise<Map<string, Piece>> {
   const rows = await sql<{
     variant_id: string
@@ -35,7 +45,8 @@ export async function findPieces(
     `select s.*, (${sellable("s.real_units", "s.stock_buffer")})::int as can_sell from (
        select v.variant_id, c.stock_buffer, c.made_to_order_days, coalesce(vd.weight_dg, pd.weight_dg) as weight_dg,
               case when v.manage_inventory then greatest(coalesce((
-                select sum(l.stocked_quantity - l.reserved_quantity) from inventory_level l
+                select sum(l.stocked_quantity - l.reserved_quantity + ${heldByCart("l.inventory_item_id", "l.location_id")})
+                from inventory_level l
                 where l.inventory_item_id = v.inventory_item_id and l.deleted_at is null and l.location_id in (
                   select stock_location_id from sales_channel_stock_location
                   where sales_channel_id = any(?) and deleted_at is null)), 0), 0)::int else 100000 end as real_units
@@ -43,7 +54,7 @@ export async function findPieces(
        left join jewellery_product_details pd on pd.product_id = v.product_id and pd.deleted_at is null
        left join jewellery_variant_details vd on vd.variant_id = v.variant_id and vd.deleted_at is null
        where v.variant_id = any(?) and c.sales_channel_ids && ?::text[]) s`,
-    [salesChannelIds, [...wanted.keys()], salesChannelIds],
+    [cartId, salesChannelIds, [...wanted.keys()], salesChannelIds],
   )
   return new Map(
     rows.map((row) => {
@@ -98,7 +109,7 @@ export async function cartParcel(
     const key = line.variant_id ?? ""
     wanted.set(key, (wanted.get(key) ?? 0) + line.quantity)
   }
-  const pieces = await findPieces(sql, cart.channel ? [cart.channel] : [], wanted)
+  const pieces = await findPieces(sql, cart.channel ? [cart.channel] : [], wanted, cartId)
   const found = [...pieces.values()]
   return {
     subtotal_paise: lines.reduce((sum, l) => sum + l.gross_paise - l.discount_paise, 0),

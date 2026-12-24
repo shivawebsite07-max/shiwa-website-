@@ -160,7 +160,7 @@ Gate
 - [x] 6.1 Design first: checkout, hold and confirmation (ADR 0024 written, the owner agreed)
 - [x] 6.2 Razorpay payment module provider (ADR 0025; nobody can pay before 6.4 and 6.5)
 - [x] 6.3 Webhook endpoint, event log and queue processing (ADR 0026; no real message yet: Razorpay doesn't deliver to the quick tunnel, see 6.9)
-- [ ] 6.4 Stock holds and the expiry job
+- [x] 6.4 Stock holds and the expiry job (ADR 0027)
 - [ ] 6.5 Order confirmation workflow and the ops status machine
 - [ ] 6.6 Payment failure, retries, double payment and late payment
 - [ ] 6.7 Reconciliation jobs
@@ -170,7 +170,7 @@ Gate
 Gate
 - [~] Checkout design ADR approved by you (24 Dec 2026); the independent reviewer reads it after the phase (owner's choice)
 - [ ] Razorpay provider: order for the server amount, status fetch, refund, webhook mapping
-- [ ] Stock holds: atomic, expire, released every minute (T07, T42)
+- [x] Stock holds: atomic, expire, released every minute (T07, T42)
 - [ ] Webhook: signature check, unique event log, fast 200, queue processing (T29, T39)
 - [ ] Confirm-order in one transaction; amount and currency checked (T09, T33)
 - [ ] Status machine with history; unpaid orders close at 60 minutes (T12)

@@ -1,0 +1,167 @@
+/**
+ * Ends holds that nobody paid for (Task 6.4; CO-10, T12; ADR 0024, 2.6; ADR 0027). Runs every minute. Two runs at once are harmless: each
+ * hold has one worker, and every step looks again whether it is still needed.
+ */
+import type { Logger, MedusaContainer } from "@medusajs/framework/types"
+import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
+
+import { sqlFrom, type Sql } from "../lib/db"
+import { alertOwner } from "../lib/owner-alerts"
+import { decidingPayment, razorpayFrom } from "../lib/razorpay"
+import { scrubText } from "../lib/scrub"
+import { assertPaise } from "../lib/money"
+import { confirmOrderFromPayment, TryLater } from "./confirm-payment"
+import { closeHold, giveBack, holdById, HOLD, type Hold } from "./holds"
+import { LockBusy } from "./stock"
+
+/** So long Razorpay may take to say what became of a payment that is under way */
+export const WAIT_FOR_BANK_MS = 5 * 60_000
+/** For the question whether somebody paid. No answer: the hold ends; a payment that comes later is dealt with then */
+const ASK_MS = 3_000
+/** Something is wrong if a hold is still here so long after its end */
+const STUCK_MS = 15 * 60_000
+
+/** Holds to look at. Taking one keeps other workers away from it for a minute. */
+async function claimHold(sql: Sql, now: Date): Promise<Hold | undefined> {
+  const [hold] = await sql<Hold>(
+    `update checkout_hold set check_at = ?::timestamptz + interval '1 minute' where id = (
+       select id from checkout_hold where (check_at is null or check_at <= ?) and (
+         (status = 'active' and expires_at <= ?)
+         -- The process stopped between writing the hold and reserving its pieces
+         or (status = 'opening' and updated_at <= ?::timestamptz - interval '1 minute')
+         or (status in ('expired', 'closed') and released_at is null and updated_at <= ?::timestamptz - interval '10 seconds'))
+       order by expires_at limit 1 for update skip locked)
+     returning ${HOLD}`,
+    [now, now, now, now, now],
+  )
+  return hold
+}
+
+type Money = { state: "none" } | { state: "coming" } | { state: "paid"; paymentId: string }
+
+/** Has anybody paid for this hold? Also asked for replaced attempts: their window can still be open in another tab. */
+async function moneyFor(sql: Sql, holdId: string): Promise<Money> {
+  const client = razorpayFrom(process.env)
+  const attempts = await sql<{ order: string; amount: string }>(
+    `select gateway_order_id as "order", amount_paise::text as amount from checkout_attempt
+     where hold_id = ? and gateway_order_id is not null order by created_at desc limit 5`,
+    [holdId],
+  )
+  if (!client) return { state: "none" }
+  const found = await Promise.all(
+    attempts.map(async ({ order, amount }) => {
+      try {
+        const expected = { gatewayOrderId: order, amountPaise: assertPaise(Number(amount)) }
+        return decidingPayment(await client.paymentsOf(order, ASK_MS), expected)
+      } catch {
+        return undefined
+      }
+    }),
+  )
+  const paid = found.find((one) => one?.verdict === "paid")
+  if (paid) return { state: "paid", paymentId: paid.payment.id }
+  // "created": the customer was sent to the bank, which happens to everybody who then gives up
+  return found.some((one) => one?.payment.status === "authorized")
+    ? { state: "coming" }
+    : { state: "none" }
+}
+
+/** `paid`: the hold stays, and the payment is being turned into an order. */
+export type HoldEnd = "ended" | "paid" | "waits" | "changed"
+
+export async function endHold(
+  container: MedusaContainer,
+  hold: Hold,
+  { now = new Date(), close = false } = {},
+): Promise<HoldEnd> {
+  const sql = sqlFrom(container)
+  if (hold.status === "active" || hold.status === "opening") {
+    const money = await moneyFor(sql, hold.id)
+    if (money.state === "paid") {
+      await confirmOrderFromPayment(container, money.paymentId).catch((error: unknown) => {
+        // It will be tried again: by the next run, or because the webhook is
+        if (!(error instanceof TryLater)) throw error
+      })
+      return "paid"
+    }
+    if (money.state === "coming" && now.getTime() < hold.expiresAt.getTime() + WAIT_FOR_BANK_MS) {
+      return "waits"
+    }
+  }
+  if (close) {
+    if (!(await closeHold(sql, hold.id))) return "changed"
+  } else if (hold.status === "active" || hold.status === "opening") {
+    // A second try by the customer may have made the hold longer while we asked Razorpay
+    const [still] = await sql(
+      `update checkout_hold set status = 'expired', updated_at = now()
+       where id = ? and status = ? and (status = 'opening' or expires_at <= ?) returning id`,
+      [hold.id, hold.status, now],
+    )
+    if (!still) return "changed"
+  }
+  await giveBack(container, hold.id)
+  return "ended"
+}
+
+/** Returns how many holds ended. `stopAt`: the job has other work to do as well. */
+export async function expireHolds(
+  container: MedusaContainer,
+  { now = new Date(), stopAt = Date.now() + 30_000 } = {},
+): Promise<number> {
+  const sql = sqlFrom(container)
+  const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
+  let ended = 0
+  while (Date.now() < stopAt) {
+    const hold = await claimHold(sql, now)
+    if (!hold) break
+    let end: HoldEnd | "failed" = "failed"
+    try {
+      end = await endHold(container, hold, { now })
+      if (end === "ended") ended += 1
+      logger.info(`Hold ${hold.id} (${hold.status}): ${end}`)
+    } catch (error) {
+      // One that fails doesn't hold up the others. It comes back in a minute
+      const text = error instanceof LockBusy ? error.message : scrubText(String(error))
+      logger.error(`Hold ${hold.id} could not be ended: ${text}`)
+    }
+    if (
+      (end === "failed" || end === "paid") &&
+      now.getTime() > hold.expiresAt.getTime() + STUCK_MS
+    ) {
+      await alertOwner(logger, {
+        severity: "critical",
+        key: `hold:stuck:${hold.id}`,
+        title:
+          end === "paid"
+            ? "A customer has paid, but the order isn't confirmed yet"
+            : "Pieces of an unpaid order can't be given back",
+        details: `Hold ${hold.id}. The shop tries again every minute.`,
+      })
+    }
+  }
+  return ended
+}
+
+/**
+ * Before a customer's data is deleted: ends their unpaid holds, for good. Throws while a payment of theirs is on its way to becoming an
+ * order; the deletion is then tried again later.
+ */
+export async function endHoldsOf(
+  container: MedusaContainer,
+  customerIds: string[],
+  phoneHashes: string[],
+): Promise<void> {
+  const sql = sqlFrom(container)
+  const holds = await sql<Hold>(
+    `select ${HOLD} from checkout_hold where (customer_id = any(?) or phone_hash = any(?))
+       and status in ('opening', 'active', 'confirming', 'expired')`,
+    [customerIds, phoneHashes],
+  )
+  for (const hold of holds) {
+    const end =
+      hold.status === "confirming" ? "paid" : await endHold(container, hold, { close: true })
+    if (end !== "ended" && (await holdById(sql, hold.id))?.status !== "closed") {
+      throw new Error("A payment of this customer is still under way")
+    }
+  }
+}
