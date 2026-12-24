@@ -6,6 +6,7 @@ import type { Snapshot } from "../checkout/snapshot"
 import type { Sql } from "../lib/db"
 import { showDay } from "../shipping/dates"
 import { orderNumber } from "./find-for-tracking"
+import { canMove } from "./order-ops"
 import { shownStatus, type OrderStatus, type ShownStatus } from "./moves"
 
 export type OrderSummary = {
@@ -21,19 +22,20 @@ type Row = {
   order_id: string
   display_id: number
   status: OrderStatus
+  heldFrom: OrderStatus | null
   payment_method: "online" | "cod"
   placed_at: Date | null
   snapshot: Snapshot
 }
 const read = (sql: Sql, where: string, value: string) =>
   sql<Row>(
-    `select s.order_id, o.display_id, s.status, s.payment_method, s.placed_at, a.snapshot
+    `select s.order_id, o.display_id, s.status, s.held_from as "heldFrom", s.payment_method, s.placed_at, a.snapshot
      from order_ops s join "order" o on o.id = s.order_id and o.deleted_at is null and not o.is_draft_order
      join checkout_attempt a on a.id = s.attempt_id
      where ${where} and s.placed_at is not null order by s.placed_at desc, s.order_id limit 200`,
     [value],
   )
-const short = ({ display_id, status, snapshot, ...row }: Row): OrderSummary => ({
+const short = ({ display_id, status, snapshot, heldFrom: _, ...row }: Row): OrderSummary => ({
   ...row,
   number: orderNumber(display_id),
   status: shownStatus(status),
@@ -51,6 +53,8 @@ export async function orderSummary(sql: Sql, orderId: string) {
   const { chosen_delivery: delivery } = snapshot
   return {
     ...short(row),
+    /** Until it is packed (OP-04) */
+    can_cancel: canMove(row, "cancelled"),
     lines: snapshot.lines.map((line) => ({
       title: line.title,
       variant_title: line.details.variant_title,

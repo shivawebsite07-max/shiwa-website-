@@ -1,6 +1,6 @@
 /**
  * The customer taps Pay (Task 6.4; CO-06, CO-10, CO-15, CT-05, T07; ADR 0024, 2.1, steps S1 to S7; ADR 0027): check everything, set the
- * pieces aside (all or none), and only then ask Razorpay for an order.
+ * pieces aside (all or none), and only then ask Razorpay for an order. With cash (Task 6.8) the order is made at once.
  */
 import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
@@ -10,6 +10,7 @@ import { toMedusaAmount, type Paise } from "../lib/money"
 import { razorpayConfig } from "../lib/razorpay"
 import { scrubText } from "../lib/scrub"
 import { holdCouponUntil, releaseCoupon } from "../offers/cart-coupon"
+import { orderNumber } from "../orders/find-for-tracking"
 import { SYSTEM } from "../orders/moves"
 import { noteOrderToPay } from "../orders/order-ops"
 import { getSetting } from "../settings"
@@ -35,6 +36,7 @@ import {
   HOLD,
   holdOfCart,
   linesOfHold,
+  moveHold,
   newHold,
   samePieces,
   type Hold,
@@ -74,6 +76,8 @@ export type StartedPayment = {
     /** Ways to pay that the window must not show (AD-22) */
     hidden_methods: string[]
   } | null
+  /** A cash order that is placed. Null while it is still being made: the browser asks for the payment status */
+  order: { id: string; number: string } | null
 }
 
 const CART_CHANGED = { actor: { type: "customer" }, reason: "The cart was changed" } as const
@@ -92,14 +96,12 @@ export async function startPayment(
       const sql = sqlFrom(container)
       const before = await holdOfCart(sql, cartId)
       if (before?.status === "confirming") {
-        await finishHold(container, before.id).catch((error: unknown) => {
-          // The minute job goes on trying. The customer mustn't pay again
-          container
-            .resolve<Logger>(ContainerRegistrationKeys.LOGGER)
-            .error(`Hold ${before.id} could not be finished: ${scrubText(String(error))}`)
-        })
-        refuseSecondOrder(await holdOfCart(sql, cartId))
-      } else refuseSecondOrder(before)
+        await finishOrLeave(container, before.id)
+      }
+      // "Place order" tapped twice: the same order again
+      const placed = method === "cod" ? await cashOrderOf(sql, cartId) : null
+      if (placed) return placed
+      refuseSecondOrder(await holdOfCart(sql, cartId))
       let started
       try {
         await holdCouponOrRefuse(container, cartId, method)
@@ -113,7 +115,7 @@ export async function startPayment(
       }
       await holdCouponUntil(sql, cartId, started.hold.expiresAt)
       await noteOrderSignals(sql, cartId, ip)
-      if (method === "cod") return { ...started, razorpay: null }
+      if (method === "cod") return await placeCashOrder(container, sql, started)
       return await withRazorpay(container, started, now)
     })
   } catch (error) {
@@ -134,6 +136,52 @@ const alreadyPaid = (): Refusal =>
 function refuseSecondOrder(hold: Hold | undefined): void {
   if (hold?.status === "confirming" || hold?.status === "converted") throw alreadyPaid()
 }
+
+/** What was started, with the order as far as it is made. Null when this cart has no cash order. */
+async function cashOrderOf(sql: Sql, cartId: string): Promise<StartedPayment | null> {
+  const hold = await holdOfCart(sql, cartId)
+  if (hold?.status !== "confirming" && hold?.status !== "converted") return null
+  const [accepted] = await sql<{ id: string; display_id: number | null }>(
+    `select a.id, o.display_id from checkout_attempt a
+     left join "order" o on o.id = ? and not o.is_draft_order where a.hold_id = ? and a.status = 'accepted' and a.method = 'cod'`,
+    [hold.orderId, hold.id],
+  )
+  const attempt = accepted && (await attemptById(sql, accepted.id))
+  if (!attempt) return null
+  const { display_id } = accepted
+  const order = display_id === null ? null : { id: hold.orderId, number: orderNumber(display_id) }
+  return { hold, attempt, razorpay: null, order }
+}
+
+/**
+ * Cash on delivery (Task 6.8; Flow C, CO-07): the tap itself is the order. `checkedTotals` has just checked the rules for cash once more. From
+ * "accepted" on it is finished like a paid one, by us or by the minute job.
+ */
+async function placeCashOrder(
+  container: MedusaContainer,
+  sql: Sql,
+  { hold, attempt }: { hold: Hold; attempt: Attempt },
+): Promise<StartedPayment> {
+  await inTransaction(container, async (tx) => {
+    await tx(
+      "update checkout_attempt set status = 'accepted', updated_at = now() where id = ? and status = 'open'",
+      [attempt.id],
+    )
+    if (!(await moveHold(tx, hold.id, ["active"], "confirming"))) throw tryAgain()
+  })
+  await finishOrLeave(container, hold.id)
+  const placed = await cashOrderOf(sql, hold.cartId)
+  if (!placed) throw new Error(`Cash order of hold ${hold.id} is gone`)
+  return placed
+}
+
+/** The minute job goes on trying. The customer mustn't pay or order again. */
+const finishOrLeave = (container: MedusaContainer, holdId: string) =>
+  finishHold(container, holdId).catch((error: unknown) => {
+    container
+      .resolve<Logger>(ContainerRegistrationKeys.LOGGER)
+      .error(`Hold ${holdId} could not be finished: ${scrubText(String(error))}`)
+  })
 
 const personOf = ({ buyer }: CheckoutTotals, ip: string): Person => {
   const phone = buyer?.shipping_address?.phone
@@ -301,6 +349,7 @@ async function withRazorpay(
   return {
     hold,
     attempt,
+    order: null,
     razorpay: {
       key_id: config.keyId,
       order_id: attempt.gatewayOrderId,

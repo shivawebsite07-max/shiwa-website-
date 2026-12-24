@@ -3,6 +3,7 @@
 import { XMark } from "@medusajs/icons"
 import type { Order, OrderSummary as Summary } from "@lib/data/orders"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
+import CancelOrder from "@modules/order/components/cancel-order"
 import Help from "@modules/order/components/help"
 import Items from "@modules/order/components/items"
 import OrderDetails from "@modules/order/components/order-details"
@@ -37,6 +38,12 @@ const OrderDetailsTemplate: React.FC<OrderDetailsTemplateProps> = ({ order }) =>
         <ShippingDetails order={order} />
         <OrderSummary summary={order.summary} />
         <PaymentDetails summary={order.summary} />
+        {order.summary.can_cancel && (
+          <CancelOrder
+            orderId={order.summary.order_id}
+            paid={order.summary.payment_method === "online"}
+          />
+        )}
         <Help />
       </div>
     </div>

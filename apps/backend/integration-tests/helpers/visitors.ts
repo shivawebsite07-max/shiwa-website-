@@ -52,10 +52,15 @@ export function shopVisitors(api: Api, getContainer: () => MedusaContainer) {
   }
 
   /** Taps Pay with the total that the customer has just seen */
-  async function startPaying(cart: string, headers: Headers = {}) {
-    const { totals } = (await send(`GET /store/carts/${cart}/totals?payment=online`, headers)).data
+  async function startPaying(
+    cart: string,
+    headers: Headers = {},
+    method: "online" | "cod" = "online",
+  ) {
+    const { totals } = (await send(`GET /store/carts/${cart}/totals?payment=${method}`, headers))
+      .data
     const seen = { ...headers, [TOTAL_VERSION_HEADER]: totals?.version ?? "" }
-    return send(`POST /store/carts/${cart}/pay`, seen, { method: "online" })
+    return send(`POST /store/carts/${cart}/pay`, seen, { method })
   }
 
   return {

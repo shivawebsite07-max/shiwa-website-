@@ -78,6 +78,7 @@ medusaIntegrationTestRunner({
       const totals = (await send(`GET /store/carts/${cart}/totals?payment=online`)).data.totals
       expect(data.payment).toEqual({
         method: "online",
+        order: null,
         held_until: expect.any(String),
         razorpay: {
           key_id: "rzp_test_FakeFakeFake12",
@@ -219,7 +220,7 @@ medusaIntegrationTestRunner({
 
       const cart = await cartOf([[ring, 1]])
       expect(await why(cart, { method: "online", amount: 1 })).toEqual([400, "invalid_data"])
-      expect(await why(cart, { method: "cod" })).toEqual([400, "invalid_data"])
+      expect(await why(cart, { method: "bank" })).toEqual([400, "invalid_data"])
       expect(await why(cart, { method: "online", hold: "x" })).toEqual([400, "invalid_data"])
       const blind = await send(`POST /store/carts/${cart}/pay`, {}, { method: "online" })
       expect([blind.status, blind.data.type]).toEqual([409, "total_changed"])
@@ -476,7 +477,7 @@ medusaIntegrationTestRunner({
       expect(await sql("select 1 from checkout_attempt where buyer is not null")).toHaveLength(1)
     })
 
-    it("a cash order holds the pieces too, without Razorpay (its route comes with Task 6.8)", async () => {
+    it("a cash order takes the pieces too, without Razorpay (more in cod.spec.ts)", async () => {
       const ring = await piece("SJ-RG-6424", 1)
       const cart = await cartOf([[ring, 1]])
       const { totals } = (await send(`GET /store/carts/${cart}/totals?payment=cod`)).data
@@ -485,7 +486,12 @@ medusaIntegrationTestRunner({
         seen: totals.version,
         ip: "192.0.2.7",
       })
-      expect(started).toMatchObject({ razorpay: null, attempt: { method: "cod" } })
+      expect(started).toMatchObject({
+        razorpay: null,
+        hold: { status: "converted" },
+        attempt: { method: "cod", status: "accepted" },
+        order: { number: expect.stringMatching(/^SJ\d+$/) },
+      })
       expect((await stock(ring)).promised).toBe(1)
       expect(razorpay.calls).toEqual([])
       expect(await sql("select 1 from order_signal where cart_id = ?", [cart])).toHaveLength(1)

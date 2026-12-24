@@ -6,6 +6,7 @@
 import type { Sql } from "../lib/db"
 import { letterId } from "../lib/letter-id"
 import type { PayBy } from "../checkout/before-payment"
+import { recordRefusal } from "../checkout/signals"
 import { MOVES, type Actor, type OrderStatus } from "./moves"
 
 export type OrderOps = {
@@ -78,8 +79,8 @@ export const OrderOpsService = {
     to: OrderStatus,
     { actor, reason = null, review = [] }: Change,
   ): Promise<boolean> {
-    const [now] = await sql<Pick<OrderOps, "status" | "heldFrom" | "reviewReasons">>(
-      `select status, held_from as "heldFrom", review_reasons as "reviewReasons" from order_ops where order_id = ? for update`,
+    const [now] = await sql<Pick<OrderOps, "status" | "heldFrom" | "reviewReasons" | "method">>(
+      `select status, held_from as "heldFrom", review_reasons as "reviewReasons", payment_method as method from order_ops where order_id = ? for update`,
       [orderId],
     )
     if (!now) throw new MoveRefused(null, to)
@@ -99,6 +100,8 @@ export const OrderOpsService = {
         orderId,
       ],
     )
+    // Refused at the door (Flow C): after some of these there is no more cash on delivery for this customer (CO-07)
+    if (to === "rto" && now.method === "cod") await recordRefusal(sql, orderId)
     return true
   },
 

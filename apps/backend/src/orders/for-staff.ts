@@ -44,7 +44,7 @@ export async function readOrderOps(sql: Sql, orderId: string) {
     [orderId],
   )
   if (!row) return null
-  const [history, ledger, payments, [invoice]] = await Promise.all([
+  const [history, ledger, payments, [invoice], [cancellation]] = await Promise.all([
     historyOf(sql, orderId),
     sql(
       "select type, amount_paise::float8 as amount_paise, reference, occurred_at from money_ledger where order_id = ? order by created_at, id",
@@ -59,10 +59,12 @@ export async function readOrderOps(sql: Sql, orderId: string) {
       "select series, number from invoice_number where order_id = ?",
       [orderId],
     ),
+    sql("select code, note, created_at from order_cancellation where order_id = ?", [orderId]),
   ])
   return {
     ...named(row),
     invoice_number: invoice ? invoiceNumberText(invoice.series, invoice.number) : null,
+    cancellation: cancellation ?? null,
     history,
     payments,
     ledger,

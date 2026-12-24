@@ -178,6 +178,7 @@ export const STORE_ACCESS: Record<string, Access> = {
   "GET /store/orders/:id": { owns: [id("order")] },
   "GET /store/orders/summaries": { login: true },
   "GET /store/orders/:id/summary": { owns: [id("order")] },
+  "POST /store/orders/:id/cancel": { owns: [id("order")] },
   "POST /store/orders/track": TRACKING,
   "POST /store/orders/track/code": TRACKING,
   "POST /store/orders/track/verify": TRACKING,

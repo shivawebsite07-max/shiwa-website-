@@ -85,17 +85,6 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Razorpay's Indian pages: add `.md` to the address. How its test account really behaves: ADR 0025.
 - After the phase: Prompt Book C.5 in a new chat. It must also read ADR 0024 (first 3.3 and E9): the owner skipped the review before the code. The money code of Phase 5 has only been checked by its author.
 
-### Task 6.8
-- `startPayment()` holds pieces for cash too, but `POST /store/carts/:id/pay` refuses `cod` (`apps/backend/src/api/store/carts/[id]/pay/route.ts`): open it once the order can be made.
-- `sellAtCounter()` is ready and tested against a payment (`apps/backend/src/checkout/counter-sale.ts`). Missing: the route, a key per tap, the note in the audit log, T24.
-- "Place order" and the counter sale tapped twice sell once (ADR 0024, 2.7; test N15).
-- Placing a cash order asks `checkCart()` again. The way is the start of a payment: `apps/backend/src/api/_middlewares.ts`.
-- Note phone, address and connection for the order checks, also for cash orders (same file, AD-17).
-- Count earlier cash orders (`apps/backend/src/checkout/facts.ts`). Today every one counts as the first.
-- Medusa's discount of a coupon that is only for online payment must be removed from a cash order (ADR 0023).
-- COD must stay possible while online payment is switched off (T41).
-- The WhatsApp buttons come in 10.2; build the service they will call.
-
 ### Task 6.9
 - A real message from Razorpay. The owner's trial of 25 Dec 2026 got none through the `trycloudflare.com` tunnel (ADR 0026), so don't repeat it that way. Razorpay names the
   tunnel zrok: a new service with an account, so check it and ask the owner first. Otherwise it waits for the server (2B.2). Then: does every line of `pnpm razorpay:events` say
@@ -111,6 +100,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - The ledger (`money_ledger`, `apps/backend/src/orders/books.ts`) has only "payment captured" yet.
 
 ### Task 7.2
+- Cancelled orders that were paid online ask for a refund too (reason `order_cancelled`, ADR 0030). T20: then ledger and credit note must be right.
 - The hourly check of refunds runs but does nothing (`apps/backend/src/reconciliation/later.ts`): fill it in. Also find refunds that somebody made in Razorpay's dashboard without a request of ours.
 - Step 3 of runbook 4 (`docs/runbooks/04-money-taken-no-order.md`) is by hand until then: rewrite it.
 - `refundPayment` of the Razorpay provider refuses until then (`apps/backend/src/modules/razorpay/service.ts`).
@@ -132,6 +122,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Remind the owner of guest orders that were never closed. They keep the address (ADR 0017).
 
 ### Task 8.1
+- A paid order that is cancelled before packing keeps its invoice number (ADR 0030): decide with the CA whether it gets an invoice and a credit note.
 - The invoice number of a paid order is taken when it is confirmed (`reserveInvoiceNumber()`, `apps/backend/src/orders/books.ts`). A cash order must get its number when it is packed (ADR 0028).
 - Print the GST saved with the order, never Medusa's tax. Refuse an invoice when the state of delivery isn't known (ADR 0019).
 - The invoice keeps its own copy of the buyer's name, address and state, because "Delete my data" empties the order (ADR 0017).
@@ -161,7 +152,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - The hourly check of parcels runs but does nothing (`apps/backend/src/reconciliation/later.ts`): fill it in (ADR 0029).
 - The path is `/hooks/courier`, not `/hooks/shiprocket` as in the task text: Shiprocket is said to refuse addresses with its own name.
   Confirm this on its settings page.
-- A returned parcel calls `recordRefusal()` (`apps/backend/src/checkout/signals.ts`), which counts towards the COD block.
+- A cash order that gets the status `rto` counts as refused by itself, which leads to the COD block (ADR 0030). Is a parcel also `rto` when the courier made the mistake? Then the staff need a way to take it off the count.
 
 ### Task 10.1
 - **WhatsApp login codes** (moved here from Task 4.1): the sender "meta" (`apps/backend/src/lib/whatsapp/config.ts`),
@@ -178,6 +169,9 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
   needs the domain.
 - Order messages pass `orderId` to `queueMessage()`. Marketing only after `preferencesOf()` says "allowed".
 
+### Task 10.2
+- The buttons "Confirm" and "Cancel" call `confirmCashOrder()` and `cancelOrder()` (`apps/backend/src/orders/cancel.ts`, ADR 0030). A tap that comes too late throws `MoveRefused`. T14 again with the real button.
+
 ### Task 11.1
 - One line gives roles to all our admin routes: `apps/backend/src/api/_guards/owner-only.ts` lets every staff login through today.
 - Only the owner may import, export, and change prices, settings, coupons, COD blocks and login limits.
@@ -189,6 +183,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - On the page Login codes the last save wins; the page Shop settings already refuses an outdated save.
 
 ### Task 11.3
+- "Sold in store" (AD-21): `POST /admin/counter-sales` with a new `key` per sale; `choose_one` answers with the sizes. List of customers to call: `GET /admin/cod-calls`, then `confirm` or `cancel` of `/admin/order-ops/:id` (ADR 0030).
 - Medusa's own order buttons (cancel, refund, fulfil, returns) are closed: our pages must offer them all (ADR 0028).
 - Screens for orders on hold (AD-17; `GET /admin/order-ops?to_check=true`, `release`), open points (`/admin/checkout-exceptions`) and refund requests (`/admin/refund-requests`). The APIs are ready. T41 with cash orders.
 
@@ -257,7 +252,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 
 - Messages about orders have no "View order" link yet (`apps/backend/src/messaging/order-templates.ts`).
 - Order pages and `/pay` (the page of the reminder's link) work but have the starter's look. After Razorpay's window: `POST /store/carts/:id/payment-callback`, then `GET …/payment-status` until it says
-  `confirmed`, then the guest's pass (`POST …/order-access`) and forget the cart's cookie.
+  `confirmed`, then the guest's pass (`POST …/order-access`) and forget the cart's cookie. With cash the answer of `pay` has the order already; `order: null` means it is still being made.
+- Cancelling (OP-04) works in the account. A guest with the pass may do it too, but the page has no button for guests yet.
 
 ### Task 13.4
 - Old product addresses answer with a 301 from our redirect list (T26).

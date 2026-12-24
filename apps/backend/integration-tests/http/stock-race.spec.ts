@@ -10,7 +10,7 @@ import {
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 
 import { TOTAL_VERSION_HEADER } from "../../src/api/_middlewares"
-import { sellAtCounter } from "../../src/checkout/counter-sale"
+import { findByCode, sellAtCounter } from "../../src/checkout/counter-sale"
 import { expireHolds } from "../../src/checkout/expire-holds"
 import { holdOfCart, keepHoldForPayment } from "../../src/checkout/holds"
 import { sqlFrom } from "../../src/lib/db"
@@ -117,16 +117,21 @@ medusaIntegrationTestRunner({
       if (!seen.busy) expect(held).toBe(15)
     })
 
+    let sales = 0
+    async function sell(code: string, quantity: number) {
+      const [piece] = await findByCode(sqlFrom(getContainer()), code)
+      const sale = { piece: piece as NonNullable<typeof piece>, quantity, by: "test" }
+      return sellAtCounter(getContainer(), { ...sale, key: `test-sale-${(sales += 1)}` })
+    }
+
     it("T42: the counter and the website want the last piece: exactly one gets it, 20 times", async () => {
       const last = await piece("SJ-RG-6504", 1)
-      const { item, location } = await stock(last)
       const people = await customers(20, () => [[last, 1]])
       let atCounter = 0
       for (const person of people) {
         const { fulfilled, rejected } = await runConcurrently(2, async ({ index }) => {
           if (index === 0) return pay(person)
-          const sale = { itemId: item, locationId: location, quantity: 1 }
-          return (await sellAtCounter(getContainer(), sale)).sold ? "counter" : "no"
+          return (await sell("SJ-RG-6504", 1)).sold ? "counter" : "no"
         })
         expect(rejected).toEqual([])
         expect([
@@ -149,16 +154,17 @@ medusaIntegrationTestRunner({
     it("T42: the counter hears that somebody is paying, and may sell the reserve of a bestseller", async () => {
       const last = await piece("SJ-RG-6505", 2)
       await keepForCounter(getContainer(), last, 1)
-      const { item, location } = await stock(last)
-      const sell = (quantity: number) =>
-        sellAtCounter(getContainer(), { itemId: item, locationId: location, quantity })
       const [one] = await customers(1, () => [[last, 1]])
       expect(await pay(one as never)).toBe("held")
-      expect(await sell(2)).toEqual({ sold: false, left: 1, paying_until: expect.any(Date) })
-      expect(await sell(1)).toEqual({ sold: true, left: 0 })
-      expect(await sell(1)).toMatchObject({ sold: false, left: 0 })
-      expect(() => sell(0)).toThrow()
-      expect(() => sell(1.5)).toThrow()
+      expect(await sell("SJ-RG-6505", 2)).toEqual({
+        sold: false,
+        left: 1,
+        paying_until: expect.any(Date),
+      })
+      expect(await sell("SJ-RG-6505", 1)).toEqual({ sold: true, left: 0 })
+      expect(await sell("SJ-RG-6505", 1)).toMatchObject({ sold: false, left: 0 })
+      await expect(sell("SJ-RG-6505", 0)).rejects.toThrow()
+      await expect(sell("SJ-RG-6505", 1.5)).rejects.toThrow()
       expect(await stock(last)).toMatchObject({ stocked: 1, promised: 1 })
     })
 

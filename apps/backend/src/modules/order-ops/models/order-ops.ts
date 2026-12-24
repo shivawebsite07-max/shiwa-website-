@@ -26,6 +26,8 @@ export const OrderOps = model.define(
     review_cleared_by: model.text().nullable(),
     /** When it became an order */
     placed_at: model.dateTime().nullable(),
+    /** Since when a cash order is on the list of customers to call (OP-05) */
+    call_due_at: model.dateTime().nullable(),
     /** Who made the last change, and why. The database copies them into the history */
     actor_type: model.enum([...ACTORS]),
     actor_id: model.text().nullable(),

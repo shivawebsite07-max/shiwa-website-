@@ -1,6 +1,7 @@
 /** Shared by the staff's routes for one order (Task 6.5). */
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 
+import { LockBusy } from "../../../checkout/stock"
 import { sqlFrom } from "../../../lib/db"
 import { readOrderOps } from "../../../orders/for-staff"
 import { MoveRefused, orderOpsOf } from "../../../orders/order-ops"
@@ -18,6 +19,10 @@ export async function changeOrder(
   try {
     await work(orderId)
   } catch (error) {
+    if (error instanceof LockBusy) {
+      res.status(409).json({ type: "busy", message: "Please try again in a moment." })
+      return
+    }
     if (!(error instanceof MoveRefused)) throw error
     res.status(409).json({ type: "not_allowed", message: `${error.message}.` })
     return

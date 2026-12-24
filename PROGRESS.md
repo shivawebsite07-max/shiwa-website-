@@ -25,6 +25,8 @@
   the piece was sold). Until Task 7.2 the owner sends that money back in Razorpay's dashboard.
 - [x] 6.7 Regular checks (24 Dec 2026): ADR 0029. Every 15 minutes the shop reads Razorpay's list of payments and makes every order that is missing; every night for 7 days. It also compares the count of reserved
   pieces and corrects it. Each run is written down. New for the owner: `pnpm razorpay:reconcile` and runbook 4 "Money taken, but no order" (`docs/runbooks/`).
+- [x] 6.8 Cash orders, cancelling and counter sales (24 Dec 2026): ADR 0030. Cash on delivery works on the server from the tap to "confirmed"; without an answer the order is on the call list after 12 hours and cancelled
+  after 24. Customers can cancel until an order is packed (button on the order page); a paid order then asks for its refund by itself. `POST /admin/counter-sales` records a sale in the shop. Pages for staff: Phase 11.
 - On 24 Dec 2026 the owner gave Tasks 6.4 to 6.9 in one go, to be built without a stop for approval between them.
 - Found by trying Medusa 2.25.1 on a temporary database: its own order completion can make two orders after a crash and refunds a paid
   customer after a short database error, so we build our own from its parts. A CHECK on the stock table would stop the last piece from being

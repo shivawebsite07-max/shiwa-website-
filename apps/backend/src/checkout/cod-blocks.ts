@@ -5,6 +5,7 @@ import type { Sql } from "../lib/db"
 import { maskEmail } from "../lib/email"
 import { letterId } from "../lib/letter-id"
 import { maskPhone, parseIndianMobile } from "../lib/phone"
+import type { CheckoutFacts } from "./rules"
 import { phoneHash } from "./signals"
 
 export type CodBlock = {
@@ -75,13 +76,17 @@ export async function codHistory(
   sql: Sql,
   customerId: string | null,
   phones: string[],
-): Promise<{ cod_blocked: boolean; refusals: number }> {
+): Promise<CheckoutFacts["customer"]> {
   const hashes = phones.map(phoneHash)
-  const [found] = await sql<{ cod_blocked: boolean; refusals: number }>(
+  const [found] = await sql<CheckoutFacts["customer"]>(
     `select exists (select 1 from cod_block
          where lifted_at is null and (customer_id = ? or phone_hash = any(?))) as cod_blocked,
-       (select count(*) from cod_refusal where customer_id = ? or phone_hash = any(?))::int as refusals`,
-    [customerId, hashes, customerId, hashes],
+       (select count(*) from cod_refusal where customer_id = ? or phone_hash = any(?))::int as refusals,
+       -- Only parcels that were taken and paid: a small order placed just before must not open the way for a big one
+       (select count(*) from order_ops s join checkout_hold h on h.id = s.hold_id
+         where s.payment_method = 'cod' and (h.customer_id = ? or h.phone_hash = any(?))
+           and exists (select 1 from order_ops_history y where y.order_id = s.order_id and y.to_status = 'delivered'))::int as previous_cod_orders`,
+    [customerId, hashes, customerId, hashes, customerId, hashes],
   )
-  return found ?? { cod_blocked: false, refusals: 0 }
+  return found ?? { cod_blocked: false, refusals: 0, previous_cod_orders: 0 }
 }

@@ -446,11 +446,11 @@ medusaIntegrationTestRunner({
         },
       )
       const total = await computeCheckoutTotals(getContainer(), paying, {
-        paymentMethod: "cod",
+        paymentMethod: "online",
         ip: "192.0.2.1",
       })
       await startPayment(getContainer(), paying, {
-        method: "cod",
+        method: "online",
         seen: total?.version ?? "",
         ip: "192.0.2.1",
       })
@@ -860,7 +860,11 @@ medusaIntegrationTestRunner({
         })
         expect(data.carts).toHaveLength(3)
         expect(data.started_payments).toMatchObject([
-          { method: "cod", email: me.email, delivery_address: { landmark: `${me.secret} gate` } },
+          {
+            method: "online",
+            email: me.email,
+            delivery_address: { landmark: `${me.secret} gate` },
+          },
         ])
         expect(data.payments).toMatchObject([
           { noted_at: expect.any(String), method: "upi", amount: "1450.00", sent_back: false },
@@ -898,6 +902,7 @@ medusaIntegrationTestRunner({
           { details: { rule: "cart_extras", deleted: 0 } },
           { details: { rule: "checkout_holds", deleted: 0 } },
           { details: { rule: "payment_events", deleted: 0 } },
+          { details: { rule: "reconciliation_runs", deleted: 0 } },
         ])
 
         await runRetention(getContainer(), [

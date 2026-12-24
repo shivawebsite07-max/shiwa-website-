@@ -1,9 +1,11 @@
 "use server"
 
 import { sdk } from "@lib/config"
+import { messageOf } from "@lib/util/backend-call"
 import medusaError from "@lib/util/medusa-error"
 import type { OrderStatus } from "@lib/util/order-status"
 import type { PriceParts } from "@modules/common/components/price-rows"
+import { revalidatePath } from "next/cache"
 import { getAuthHeaders, getOrderPass } from "./cookies"
 import { HttpTypes } from "@medusajs/types"
 
@@ -18,7 +20,7 @@ type OrderHead = {
 }
 /** Status and amounts from our own records. Medusa's totals are never shown (docs/adr/0019 and 0028). */
 export type OrderSummary = OrderHead &
-  PriceParts & { delivery: { label: string; by: string } | null }
+  PriceParts & { can_cancel: boolean; delivery: { label: string; by: string } | null }
 export type Order<Summary = OrderHead> = { order: HttpTypes.StoreOrder; summary: Summary }
 
 /** Orders are never cached: they open only for their customer, or for a short while with a guest's pass. */
@@ -75,4 +77,27 @@ export const listOrders = async (
       }),
     )
     .catch((err) => medusaError(err))
+}
+
+/** The customer cancels before the order is packed (OP-04). The shop decides whether it is still possible. */
+export async function cancelOrder(
+  _state: { error: string | null },
+  form: FormData,
+): Promise<{ error: string | null }> {
+  const reason = String(form.get("reason") ?? "")
+  try {
+    await sdk.client.fetch(
+      `/store/orders/${encodeURIComponent(String(form.get("order_id") ?? ""))}/cancel`,
+      {
+        method: "POST",
+        headers: { ...(await getAuthHeaders()), ...(await getOrderPass()) },
+        body: { reason: reason || null },
+      },
+    )
+  } catch (error) {
+    // The backend's sentence, for example that it is packed already
+    return { error: messageOf(error) }
+  }
+  revalidatePath("/[countryCode]/account", "layout")
+  return { error: null }
 }

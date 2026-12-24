@@ -1,6 +1,7 @@
 /**
- * POST /store/carts/:id/pay { method: "online" }, header x-total-version (Task 6.4; CO-06, CO-10, CT-05, T07, T33). Sets the pieces aside
- * and answers with what Razorpay's window needs. Tapping again gives the same answer. guardOwnership has checked the cart.
+ * POST /store/carts/:id/pay { method }, header x-total-version (Tasks 6.4 and 6.8; CO-06, CO-07, CO-10, CT-05, T07, T33). Sets the pieces
+ * aside. "online" answers with what Razorpay's window needs, "cod" with the order. Tapping again gives the same answer. guardOwnership has
+ * checked the cart.
  */
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 import { z } from "@medusajs/framework/zod"
@@ -10,8 +11,7 @@ import { startPayment } from "../../../../../checkout/start-payment"
 import { clientIp, notFound, parse } from "../../../../_lib"
 import { TOTAL_VERSION_HEADER } from "../../../../_middlewares"
 
-// TODO(Task 6.8): cash on delivery. startPayment knows it, but nothing makes the order yet
-const bodySchema = z.object({ method: z.literal("online") }).strict()
+const bodySchema = z.strictObject({ method: z.enum(["online", "cod"]) })
 
 export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<void> {
   res.setHeader("Cache-Control", "no-store")
@@ -28,6 +28,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
         method,
         held_until: started.hold.expiresAt,
         razorpay: started.razorpay,
+        order: started.order,
       },
     })
   } catch (error) {
