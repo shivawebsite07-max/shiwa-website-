@@ -641,7 +641,7 @@ Full phase-by-phase checklist (done, paused, left, and the information needed fr
 3. Owner: try the import and the admin pages (`pnpm dev:up`, then admin → Import catalogue).
 4. Owner: download the pincode file and load it once (`docs/pincode-list.md`).
 5. Owner: give ADR 0024 to the independent reviewer (Prompt Book C.5) and bring the answer to the chat.
-6. Task 6.2 (Razorpay). It needs the Razorpay **test** keys, on the owner's computer only.
+6. Task 6.2 (Razorpay). The Razorpay **test** key is saved in the cloud environment (`docs/later.md`, Task 6.2).
 
 ## Open questions for the owner
 They are in **`docs/later.md` part 2**, with the task that needs each one and the placeholder until then. Asked only when due

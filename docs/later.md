@@ -85,7 +85,9 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ### Task 6.2
 - **First:** the independent reviewer has agreed to ADR 0024 (part 2). Settle the findings in the ADR, then set it to "accepted".
 - Each Razorpay order: `automatic_expiry_period` 45, `manual_expiry_period` 45, `refund_speed` normal, `unique_receipt` (ADR 0024, 3.4 and 2.1).
-- Ask the owner for the Razorpay **test** keys and say where they go: `.env` on the computer, never the chat or GitHub. New settings in `.env.example`.
+- Razorpay **test** key: saved on 24 Dec 2026 as a network secret of the cloud environment "shiwa-website" for `api.razorpay.com` (a reading call works).
+  Don't ask for it again. The code can't read it there: the proxy adds it to each call, so give the client a placeholder. The owner's computer
+  needs the same key in its `.env`, also for the signature of the callback. New settings in `.env.example`, with fake values.
 - The Razorpay order is for `grand_total_paise` of `computeCheckoutTotals()`, never Medusa's total
   (`apps/backend/src/api/_middlewares.ts`, ADR 0023).
 - Remove the starter's Stripe and Adyen code from the storefront.
