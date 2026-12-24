@@ -59,7 +59,7 @@ More from the source:
 ### 1.1 Tables (all ours)
 | Table | One row is | Main rules in the database |
 |---|---|---|
-| `checkout_hold` | the pieces set aside for one future order: `cart_id`, `order_id` (chosen in advance), `status`, `expires_at`, `released_at`, `announced_at` | one open hold per cart (partial unique index); `order_id` unique |
+| `checkout_hold` | the pieces set aside for one future order: `cart_id`, `order_id` (chosen in advance), `revives_hold_id` (3.4), `status`, `expires_at`, `released_at`, `announced_at` | one open hold per cart (partial unique index); `order_id` unique |
 | `checkout_hold_line` | variant, stock item, place, quantity, `order_line_id` (chosen in advance), backorder yes/no | `order_line_id` unique; quantity > 0 |
 | `checkout_attempt` | one way to pay for a hold: method, amount in paise, `version`, **snapshot** (every amount, GST per line, coupon, gift wrap and card, delivery option, promised date, address), Medusa session id, Razorpay order id, `open` / `superseded` / `accepted` | one `open` and one `accepted` attempt per hold; `(provider, gateway_order_id)` unique; snapshot and amount can't be changed (trigger) |
 | `gateway_payment` | one payment at Razorpay: payment id, attempt, amount, status, `outcome` (`accepted`, `duplicate`, `sold_out`, `mismatch`, `unknown`) | `(provider, payment_id)` unique; **one `accepted` payment per order** (partial unique index): the PRD's database rule |
@@ -69,7 +69,7 @@ More from the source:
 | `reconciliation_run` | one run of the check: checked, fixed, mismatches | |
 
 Hold status: `opening → active → confirming → converted`, or `active → expired → active` (again, on retry) `→ closed`.
-Personal data: the snapshot has the address and the gift text. They are emptied 7 days after a hold closes; for an order they stay with the
+Personal data: the snapshot has the address and the gift text, **never the PAN** (that stays encrypted in `tax_identity`). They are emptied 7 days after a hold closes; for an order they stay with the
 order and follow its rules. `erase.ts`, `export.ts` and `retention.ts` learn these tables in the same task that creates them (T25).
 
 ### 1.2 Prepaid, everything goes well
@@ -241,6 +241,9 @@ sequenceDiagram
 | S6 | Payment collection and session in Medusa with **our** amount, not linked to the cart. The provider creates the Razorpay order: amount in paise, `INR`, receipt = attempt id with `unique_receipt: true` (asking again gives the **same** order), notes `{cart_id, hold_id, env}` |
 | S7 | Save the Razorpay order id, answer the browser |
 
+- **First look back, then sell:** `startPayment` begins with the holds of this cart. One that is `confirming`, or `converted` but not cleaned up yet
+  (a stop between C6 and C7), is finished first, and the customer gets **that** order. Otherwise a second tap on "Place order" would find the same pieces
+  still in the cart and make a second cash order, or take a second payment.
 - Sold out in S5: the hold closes, the coupon is released, the customer hears **which** piece, before paying (T07).
 - Tapping Pay again gives the same hold. Same version: same Razorpay order. Other amount, method or address: new attempt on the same hold. Other
   pieces: a new hold takes over inside the **same** lock, so the customer never loses a piece to somebody else by changing the cart.
@@ -252,7 +255,8 @@ sequenceDiagram
 The customer pays the snapshot. Its `version` equals the one on the page, so it is what the customer saw. A change in another tab, one millisecond
 later or during the payment, changes the cart but not the snapshot, the Razorpay order or the order. **To do in 6.4:** `version` doesn't cover the
 delivery address yet; it must.
-After the purchase the bought pieces leave the cart. An empty cart is closed; anything added in between stays for the next purchase.
+After the purchase the cart is **always** closed; pieces that were added in between move to a new cart. **One cart, one order, for good:** the coupon,
+the PAN, the gift wrap and the order checks each have one row per cart and find their order through it (ADRs 0021, 0022, 0023).
 
 ### 2.3 Locks
 - Key: `Modules.LOCKING.execute()` on each inventory item id, **one key per call, nested, in sorted order** (E8 shows why not all in one
@@ -273,6 +277,7 @@ Instead a trigger on `reservation_item` counts the **real reservations**, not th
 ```sql
 -- after insert, or update of quantity, location_id, allow_backorder, deleted_at; only live rows without backorder
 select stocked_quantity from inventory_level where item and location match for update;  -- others wait here
+if not found then raise exception 'no stock row';                       -- otherwise "> null" would let everything pass
 if sum(quantity of live reservations without backorder) > stocked_quantity then raise exception 'sold out';
 ```
 This is the PRD's "one atomic step": it waits for the row and refuses the second buyer, whoever writes and even without Redis (E6). A second rule,
@@ -302,7 +307,21 @@ leaves the shelf. What the website offers is right all the time.
 
 A payment that arrives in between takes the same locks: it finds its reservations still there, or reserves again.
 
-### 2.7 Counter sale (AD-21, T42)
+### 2.7 Routes: who may call them, what they accept
+Each goes into `access.ts` (ADR 0015) in the task that builds it, otherwise it answers 404. Zod for every input, unknown fields refused.
+
+| Route (names final in the task) | Who | Input |
+|---|---|---|
+| `POST /store/carts/:id/pay` | owner of the cart | method, `x-total-version`. **No amounts:** an amount in the body is refused and noted (T33) |
+| `POST /store/carts/:id/payment-callback` | owner of the cart | payment id, Razorpay order id, signature. The Razorpay order must belong to a hold of **this** cart, otherwise 404 and noted (T34) |
+| `GET /store/carts/:id/payment-status` | owner of the cart | says only: open, checking, confirmed with order number, sold out. Details need the login or the order pass |
+| `POST /hooks/razorpay` | whoever has the right signature | reads only the fields of 4.2. Unknown fields are **allowed** here, an exception to our rule: Razorpay may add some, and refusing would lose paid orders |
+| `POST /admin/counter-sales` | staff login | piece, quantity (whole, above 0), a key per tap, so a double tap sells once |
+
+Pay and callback have a limit per cart and connection. The webhook has none, because Razorpay sends in bursts after a fault. The reminder's link carries a sealed
+key with an end time (`src/lib/seal.ts`), never the cart id: for guests that id **is** the key.
+
+### 2.8 Counter sale (AD-21, T42)
 `POST /admin/counter-sales` takes the same stock lock, checks *stock − reserved*, then lowers the stock with `adjustInventory`. A piece that somebody is paying
 for right now is refused: "being paid for online until 14:35". The bestseller buffer doesn't apply at the counter. Aim: under 300 ms.
 
@@ -323,6 +342,7 @@ for right now is refused: "being paid for online until 14:35". The bestseller bu
 | Razorpay order id belongs to one of our attempts | `unknown`: exception and alert; money isn't touched |
 | Amount and currency equal the attempt | `mismatch`: no order, exception and alert; a person decides |
 | The order has no accepted payment yet | Same payment: answer "done". Another one: `duplicate`, refund (T30) |
+| The hold didn't become a **cash** order meanwhile (customer changed the method, then the first UPI payment came through after all) | `duplicate`, refund. The cash order stays as it is |
 | Hold is `active` (even if a few seconds over time) | `expired`: reserve again (3.4). `closed`: 3.4 |
 
 Switches (checkout paused, online payment off) and ended coupons or prices are **not** checked: whoever has paid gets the order.
@@ -332,11 +352,11 @@ Switches (checkout paused, online payment off) and ended coupons or prices are *
 |---|---|---|---|
 | C1 | Fetch the payment | none | reads only |
 | C2 | Lock the hold row, decide, save `gateway_payment` with its outcome, hold → `confirming` | **1, ours** | unique payment id; one accepted payment per order |
-| C3 | Only if the hold had ended: reserve again | 2, Medusa inventory | existing reservations with these line ids are kept |
+| C3 | Only if the hold had ended: reserve again. **Only the guard's or Medusa's clear "not enough stock" means sold**; a lock that took too long or a database error means "try again later". Sold: one transaction of ours turns the outcome from `accepted` to `sold_out`, closes the hold and writes the refund request | 2, Medusa inventory (sold: ours) | existing reservations with these line ids are kept |
 | C4 | Create the Medusa order from the snapshot with the chosen ids; its total must equal the snapshot | 3, Medusa order | the id exists: skip |
 | C5 | Payment and capture in Medusa (`authorizePaymentSession`), links order–payment and order–cart, order transaction | 4, Medusa payment, links, order | one payment per session; links and transaction are looked up first |
 | C6 | **The order counts from here:** hold → `converted`, status *Pending payment → Paid* with history, and at once *→ On hold* if there is a risk reason (AD-17), coupon used, ledger row, invoice number, snapshot kept | **5, ours, all or nothing** | only from `confirming` |
-| C7 | Messages, `order.confirmed`, alert for an order on hold, cart cleaned; then `announced_at` | none | each message has a unique key (ADR 0013) |
+| C7 | Messages, `order.confirmed`, alert for an order on hold, cart closed (later pieces to a new cart); then `announced_at` | none | each message has a unique key (ADR 0013) |
 
 Everything runs under the lock `checkout:<cart id>`.
 
@@ -350,14 +370,18 @@ can be repeated. Our provider's `cancelPayment` and `deletePayment` never move m
 cancellation of a paid order (OP-04).
 
 ### 3.4 When the hold has ended
-- `expired` (15–60 minutes): reserve the same pieces again under the lock. There: continue with C4. The price and the coupon stay as paid.
-- `closed` (order closed after 60 minutes): *Closed* is final in the PRD. So a new hold with a new order id is made from the same snapshot, then the same way. This
+- `expired` (15–60 minutes): reserve the same pieces again under the lock. There: continue with C4. The price and the coupon stay as paid,
+  also when somebody else has used the last coupon since: C6 records the use above the limit and never refuses.
+- `closed` (order closed after 60 minutes): *Closed* is final in the PRD. So a new hold with a new order id is made from the same snapshot, then the same way. It
+  is made in the transaction of C2 and remembers the old hold (`revives_hold_id`, unique), so doing it twice gives one. This
   happens when we learned late of a payment that was on time, and in the rare case that a payment started after the 15 minutes (2.1, weak `timeout`).
 - **Time limit at Razorpay (the owner's answer 3):** it counts from the start of the *payment*, not from Pay. So we send `automatic_expiry_period` 45 **and**
   `manual_expiry_period` 45: 15 minutes to start + 45 = the 60 minutes after which the order closes. Without the second value Razorpay would keep
   the customer's money for 5 days (its default, 7200 minutes) before sending it back.
-- Sold: outcome `sold_out`, request for a full refund with the key `late:<payment id>`, `giveApologyCoupon()`, message, exception (T32). No order.
-- The customer has meanwhile bought the same cart in another way: `duplicate`.
+- Sold: outcome `sold_out`, request for a full refund with the key `late-<payment id>` (Razorpay allows only letters, digits, `-` and `_`), `giveApologyCoupon()`, message, exception (T32). No order.
+- The cart already has an order: `duplicate`.
+- The cart has a newer hold that isn't paid yet: money that has arrived goes first. Inside one lock the newer hold closes and its pieces go to the paid
+  one. If the newer one is paid as well after all, that payment is a `duplicate`.
 
 Until Phase 7 the refund request is a row plus an alert, and the owner refunds in Razorpay's dashboard.
 
@@ -453,7 +477,7 @@ catches up. All times are settings.
 | 12 h | cash order not confirmed: on the call list, alert to the owner | `call_due_at` set once |
 | 24 h | *COD placed → Cancelled* ("no answer"), pieces free, coupon released, message | status |
 
-**Every 15 minutes** (`reconcile-payments`): all captured payments of the last 2 hours from Razorpay, each through `confirmOrderFromPayment`; payments of our own attempts of the last 24 hours that
+**Every 15 minutes** (`reconcile-payments`): all captured payments of the last 2 hours from Razorpay (100 per page at most, so page by page to the end), each through `confirmOrderFromPayment`; payments of our own attempts of the last 24 hours that
 have no result; stock counter against real reservations; promised against stock. **Every night** the same for 7 days: Razorpay asks the banks for up to 3 days (one of its pages says 5), and the list goes by the time a payment was started. Each run writes `reconciliation_run`. What it had
 to repair is reported to the owner, because the normal way should have done it.
 
@@ -474,7 +498,7 @@ to repair is reported to the owner, because the normal way should have done it.
 | Event saved, 200 not sent | open event | Razorpay sends it again: known; minute job does the work |
 | 200 sent, queue not nudged | open event | minute job |
 | C1 | nothing new | as above (T31) |
-| C2 | hold `confirming`, payment accepted | minute job, from C3 |
+| C2 | hold `confirming`, payment accepted | minute job, from C3. If the piece turns out to be sold: `sold_out` and refund (3.3) |
 | C3 | pieces reserved again | minute job, finds them |
 | C4 | Medusa order, status *Pending payment*, invisible | minute job, skips C4. **No second order: the id is taken** |
 | C5, halfway | payment without link or transaction | minute job, looks up each part |
@@ -494,9 +518,9 @@ to repair is reported to the owner, because the normal way should have done it.
 | Promise (PRD §10) | Proven by | Built in |
 |---|---|---|
 | 1 No lost orders | T11, T29, T31, N4, N5 | 6.3, 6.5, 6.7 |
-| 2 No double or wrong charge | T10, T30, T33, N3, N6, N7 | 6.2, 6.5, 6.6 |
+| 2 No double or wrong charge | T10, T30, T33, N3, N6, N7, N15, N16 | 6.2, 6.5, 6.6 |
 | 3 Same piece never sold twice | T07, T32, T42, N1, N2, N8, N9 | 6.4, 6.6, 6.8 |
-| 4 No leaked data | T34 for the new routes, T25 for the new tables, N10 | 6.3–6.8 |
+| 4 No leaked data | T34 for the new routes, T25 for the new tables, N10, N17 | 6.3–6.8 |
 | 5 Quick recovery | T31, N5, N11 (T28 and T40 come later) | 6.5, 6.7 |
 | Also | T09, T12, T14, T39, T41 | 6.3–6.8 |
 
@@ -506,8 +530,8 @@ New tests, all on real Postgres and Redis:
 - **N3** Second tab changes cart, price, coupon or address at every moment between Pay and confirmation: order = snapshot = amount paid.
 - **N4** Webhook, callback and check at the same moment, 20 times: one order, one ledger row, one message.
 - **N5** A stop after **every** row of section 7, then only the jobs run: right end state. One table of tests, so no row is forgotten.
-- **N6** A technical error at every step after the capture: the provider's refund is **never** called.
-- **N7** Superseded attempt is paid, also both, also in the wrong order.
+- **N6** A technical error at every step after the capture, also a lock that takes too long in C3: the provider's refund is **never** called, and no payment becomes `sold_out`.
+- **N7** Superseded attempt is paid, also both, also in the wrong order, also after the customer has ordered with cash.
 - **N8** Hold ends in the same moment as the payment arrives, 50 rounds.
 - **N9** The last piece can be packed and shipped with the guard in place; order lines with chosen ids work with Medusa's shipping. *Runs on every update of Medusa.*
 - **N10** No body, phone, email or UPI address in `payment_event`, logs and alerts; wrong signature saves nothing.
@@ -515,8 +539,17 @@ New tests, all on real Postgres and Redis:
 - **N12** The list of moves in code and database are the same; every pair, allowed or not.
 - **N13** Closed routes answer 404: `complete`, `payment-collections`, `/hooks/payment/*`, Medusa's admin buttons.
 - **N14** A new, empty database gets the guard; `reserved_quantity` drift is found and corrected.
+- **N15** "Pay" and "Place order" tapped twice, also right after a stop between C6 and C7: one order, one payment.
+- **N16** Money for a closed hold arrives twice, also while the customer has a newer hold open: one order, the rest `duplicate`.
+- **N17** Foreign cart, foreign Razorpay order and an amount in the body: refused and noted, for every route of 2.7.
 
 ---
+
+## Self-review (24 Dec 2026, at the end of Task 6.1)
+Found while reading this design as a strict reviewer, and corrected in the text above: a second tap after a stop could make a second cash order (2.1) · a cart
+that lives on would mix up coupon and PAN of two orders (2.2) · the guard let everything pass without a stock row (2.4) · routes, owners and input checks were
+missing (2.7) · an online payment that comes through after a cash order (3.2) · a technical error in C3 could have counted as "sold" and
+refunded a customer (3.3) · money for a closed hold, twice or next to a newer hold (3.4) · the refund key had a character that Razorpay refuses (3.4).
 
 ## The lines of `docs/later.md`
 Task 6.1 itself: second tab (2.2), queue (4.4), status (5), reviewer (next step). **No open question from its part 2 is due for this task.** The points of 6.2 to 6.8:
@@ -549,7 +582,7 @@ Task 6.1 itself: second tab (2.2), queue (4.4), status (5), reviewer (next step)
 ## Consequences
 - We own the most important function of the shop. An update of Medusa can't change it unnoticed, but improvements there don't reach us either.
 - Two things rest on behaviour that Medusa doesn't document: chosen ids for orders and lines, and the tables under the guard. N9 and N14 watch both.
-- Four seconds is the longest wait for the last piece in a rush. 50 at once took 1.8 seconds here, on a computer without other work.
+- Four seconds is the longest wait for the last piece in a rush. 50 at once took 1.9 seconds here, on a computer without other work.
 - Medusa's admin loses its order buttons before our own pages exist (Phase 11). Until then: our admin API.
 - Phase 7 (refunds, ledger) and Phase 8 (invoice number) each fill one place that is ready: the refund request and C6.
 
