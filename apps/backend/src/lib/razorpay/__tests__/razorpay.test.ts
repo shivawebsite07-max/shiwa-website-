@@ -1,0 +1,333 @@
+/** Razorpay's client, signature, verdict and keys (Task 6.2; CO-06, T33; docs/adr/0025). No real network. */
+import { http, HttpResponse } from "msw"
+import { afterEach, describe, expect, it, vi } from "vitest"
+
+import authorizedEvent from "../../../../tests/fixtures/razorpay/event-payment-authorized.docs.json"
+import capturedEvent from "../../../../tests/fixtures/razorpay/event-payment-captured.docs.json"
+import failedEvent from "../../../../tests/fixtures/razorpay/event-payment-failed.docs.json"
+import amountError from "../../../../tests/fixtures/razorpay/error-amount-zero.recorded.json"
+import unknownPayment from "../../../../tests/fixtures/razorpay/error-unknown-payment.recorded.json"
+import orderCreated from "../../../../tests/fixtures/razorpay/order-created.recorded.json"
+import paymentsOfOrder from "../../../../tests/fixtures/razorpay/payments-of-order.docs.json"
+import { mswServer } from "../../../../tests/helpers/msw"
+import {
+  assertPaymentSettings,
+  decidingPayment,
+  hasSignature,
+  isCallbackSignature,
+  judgePayment,
+  RAZORPAY_API,
+  razorpayConfig,
+  RazorpayError,
+  razorpayFrom,
+  razorpayPaymentSchema,
+} from "../index"
+
+const KEY = "rzp_test_FakeFakeFake12"
+const SECRET = "fakeFakeFakeFakeFake1234"
+const env = { RAZORPAY_KEY_ID: KEY, RAZORPAY_KEY_SECRET: SECRET }
+const client = razorpayFrom(env)!
+const ORDER = orderCreated.id
+const attempt = {
+  attemptId: orderCreated.receipt,
+  cartId: "cart_1",
+  holdId: "hold_1",
+  amountPaise: orderCreated.amount,
+}
+
+/** Answers one after the other; the last one stays */
+function answers(method: "get" | "post", path: string, ...list: (() => Response | Error)[]) {
+  const calls: { headers: Headers; body: unknown }[] = []
+  mswServer.use(
+    http[method](`${RAZORPAY_API}${path}`, async ({ request }) => {
+      const body = method === "post" ? await request.json() : null
+      calls.push({ headers: request.headers, body })
+      const answer = (list[calls.length - 1] ?? list.at(-1))?.()
+      return answer instanceof Error ? HttpResponse.error() : answer
+    }),
+  )
+  return calls
+}
+const json =
+  (body: unknown, status = 200) =>
+  () =>
+    HttpResponse.json(body as object, { status })
+const problem = async (work: Promise<unknown>): Promise<RazorpayError> => {
+  const error: unknown = await work.then(
+    () => null,
+    (e: unknown) => e,
+  )
+  expect(error).toBeInstanceOf(RazorpayError)
+  return error as RazorpayError
+}
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.restoreAllMocks()
+})
+
+describe("making an order", () => {
+  it("asks for exactly our amount, once per attempt, with our time limits", async () => {
+    const calls = answers("post", "/orders", json(orderCreated))
+    expect(await client.createOrder(attempt)).toEqual({
+      id: ORDER,
+      amount: 100000,
+      amount_paid: 0,
+      currency: "INR",
+      receipt: attempt.attemptId,
+      status: "created",
+    })
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.body).toEqual({
+      amount: 100000,
+      currency: "INR",
+      receipt: attempt.attemptId,
+      unique_receipt: true,
+      notes: { cart_id: "cart_1", hold_id: "hold_1", env: "development" },
+      payment: {
+        capture: "automatic",
+        capture_options: {
+          automatic_expiry_period: 45,
+          manual_expiry_period: 45,
+          refund_speed: "normal",
+        },
+      },
+    })
+    const pair = Buffer.from(`${KEY}:${SECRET}`).toString("base64")
+    expect(calls[0]?.headers.get("authorization")).toBe(`Basic ${pair}`)
+  })
+
+  it.each([
+    ["another amount (Razorpay's old order for this receipt)", { amount: 99900 }],
+    ["another currency", { currency: "USD" }],
+    ["another receipt", { receipt: "somebody-else" }],
+    ["an order that is already paid", { status: "paid" }],
+    ["an unknown status", { status: "new" }],
+    ["no id", { id: undefined }],
+  ])("refuses an answer with %s", async (_what, change) => {
+    answers("post", "/orders", json({ ...orderCreated, ...change }))
+    expect((await problem(client.createOrder(attempt))).kind).toBe("odd_answer")
+  })
+
+  it("never repeats by itself, whatever goes wrong", async () => {
+    for (const [answer, kind] of [
+      [json({}, 500), "busy"],
+      [json({}, 429), "busy"],
+      [json(amountError, 400), "refused"],
+      [json({}, 401), "keys"],
+      // Never followed to another address, because our keys would go along
+      [
+        () => new Response(null, { status: 302, headers: { location: "https://example.com" } }),
+        "no_answer",
+      ],
+      [() => new Error("cut"), "no_answer"],
+    ] as const) {
+      const calls = answers("post", "/orders", answer)
+      expect((await problem(client.createOrder(attempt))).kind).toBe(kind)
+      expect(calls).toHaveLength(1)
+    }
+  })
+
+  it("sends nothing for a wrong amount or a receipt that Razorpay's 40 characters can't hold", async () => {
+    const calls = answers("post", "/orders", json(orderCreated))
+    for (const change of [
+      { amountPaise: 100.5 },
+      { attemptId: "x".repeat(41) },
+      { attemptId: "short" },
+    ]) {
+      await expect(client.createOrder({ ...attempt, ...change })).rejects.toThrow()
+    }
+    expect(calls).toHaveLength(0)
+  })
+})
+
+describe("reading payments", () => {
+  it("keeps only what we need: no email, phone, UPI id or card", async () => {
+    answers("get", "/orders/:id/payments", json(paymentsOfOrder))
+    const payments = await client.paymentsOf(paymentsOfOrder.items[0]!.order_id)
+    expect(payments).toHaveLength(2)
+    expect(payments[1]).toEqual({
+      id: "pay_N8FVRD1DzYzBh1",
+      order_id: "order_N8FRN5zTm5S3wx",
+      amount: 100,
+      currency: "INR",
+      status: "captured",
+      method: "upi",
+      amount_refunded: 0,
+      created_at: 1701688721,
+    })
+  })
+
+  it("tries again after a cut line or a busy Razorpay, three times at most", async () => {
+    const captured = paymentsOfOrder.items[1]!
+    const good = answers(
+      "get",
+      "/payments/:id",
+      json({}, 502),
+      () => new Error("cut"),
+      json(captured),
+    )
+    expect((await client.payment(captured.id)).status).toBe("captured")
+    expect(good).toHaveLength(3)
+    const bad = answers("get", "/payments/:id", json({}, 503))
+    expect((await problem(client.payment(captured.id))).kind).toBe("busy")
+    expect(bad).toHaveLength(3)
+  })
+
+  it("doesn't repeat what won't get better, and stays within its time", async () => {
+    const refused = answers("get", "/payments/:id", json(unknownPayment, 400))
+    expect((await problem(client.payment("pay_AAAAAAAAAAAAAA"))).kind).toBe("refused")
+    expect(refused).toHaveLength(1)
+    answers("get", "/payments/:id", () => new Error("cut"))
+    const start = Date.now()
+    expect((await problem(client.payment("pay_AAAAAAAAAAAAAA", 150))).kind).toBe("no_answer")
+    expect(Date.now() - start).toBeLessThan(1000)
+  })
+
+  it("gives up when Razorpay takes too long", async () => {
+    mswServer.use(
+      http.get(`${RAZORPAY_API}/payments/:id`, async () => {
+        await new Promise((resolve) => setTimeout(resolve, 2000))
+        return HttpResponse.json({})
+      }),
+    )
+    const start = Date.now()
+    const error = await problem(client.payment("pay_AAAAAAAAAAAAAA", 200))
+    expect(error).toMatchObject({ kind: "no_answer", message: expect.stringContaining("Timeout") })
+    expect(Date.now() - start).toBeLessThan(1500)
+  })
+
+  it("refuses another payment than the one asked for, and ids that would change the address", async () => {
+    const calls = answers("get", "/payments/:id", json(paymentsOfOrder.items[1]))
+    expect((await problem(client.payment("pay_AAAAAAAAAAAAAA"))).kind).toBe("odd_answer")
+    expect(calls).toHaveLength(1)
+    for (const id of ["../orders", "pay_1/../../x", "pay_AAAAAAAA?x=1", ""]) {
+      expect((await problem(client.payment(id))).kind).toBe("refused")
+      expect((await problem(client.paymentsOf(id))).kind).toBe("refused")
+    }
+    expect(calls).toHaveLength(1)
+  })
+
+  it("never says a secret, a key or what was sent in an error", async () => {
+    const leak = {
+      error: { code: "X", description: `key ${KEY} for buyer@example.com, +91 98765 43210` },
+    }
+    answers("get", "/payments/:id", json(leak, 400))
+    const refused = await problem(client.payment("pay_AAAAAAAAAAAAAA"))
+    vi.spyOn(globalThis, "fetch").mockRejectedValue(new TypeError(`failed for ${KEY}:${SECRET}`))
+    const cut = await problem(client.createOrder(attempt))
+    for (const error of [refused, cut]) {
+      const all = `${error.message} ${error.stack} ${JSON.stringify(error)} ${String((error as { cause?: unknown }).cause)}`
+      for (const secret of [KEY, SECRET, "buyer@example.com", "98765", attempt.attemptId]) {
+        expect(all).not.toContain(secret)
+      }
+    }
+  })
+})
+
+describe("what a payment means", () => {
+  const captured = razorpayPaymentSchema.parse(capturedEvent.payload.payment.entity)
+  const expected = { gatewayOrderId: captured.order_id as string, amountPaise: captured.amount }
+  const from = (event: typeof failedEvent | typeof authorizedEvent) =>
+    razorpayPaymentSchema.parse(event.payload.payment.entity)
+
+  it("only a captured payment of our order and amount is paid", () => {
+    expect(judgePayment(captured, expected)).toBe("paid")
+    expect(judgePayment(from(authorizedEvent), expected)).toBe("not_yet")
+    expect(judgePayment({ ...captured, status: "created" }, expected)).toBe("not_yet")
+    expect(judgePayment(from(failedEvent), expected)).toBe("failed")
+    expect(judgePayment({ ...captured, status: "refunded" }, expected)).toBe("refunded")
+  })
+
+  it.each([
+    ["one paisa less", { amount: captured.amount - 1 }],
+    ["one paisa more", { amount: captured.amount + 1 }],
+    ["another currency", { currency: "USD" }],
+    ["another order", { order_id: "order_AAAAAAAAAAAAAA" }],
+    ["no order at all", { order_id: null }],
+  ])("captured with %s is a mismatch", (_what, change) => {
+    expect(judgePayment({ ...captured, ...change }, expected)).toBe("mismatch")
+  })
+
+  it("the money that arrived decides, whatever was tried before or after", () => {
+    const failed = { ...captured, id: "pay_failed1", status: "failed" as const, created_at: 9e9 }
+    const waiting = { ...captured, id: "pay_waiting1", status: "authorized" as const }
+    expect(decidingPayment([failed, captured, waiting], expected)).toEqual({
+      payment: captured,
+      verdict: "paid",
+    })
+    expect(decidingPayment([failed, waiting], expected)?.verdict).toBe("not_yet")
+    expect(decidingPayment([], expected)).toBeUndefined()
+  })
+
+  it("a status we don't know is an error, not a guess", () => {
+    const odd = { ...capturedEvent.payload.payment.entity, status: "pending" }
+    expect(razorpayPaymentSchema.safeParse(odd).success).toBe(false)
+  })
+})
+
+describe("the signature of the browser's callback", () => {
+  const ids = { orderId: ORDER, paymentId: "pay_N8FVRD1DzYzBh1" }
+  // printf '<order>|<payment>' | openssl dgst -sha256 -hmac '<the fake secret>'
+  const signature = "5711ffb34d29a270699cb6a48cb7a7b9aa8a0f2454d5fd9b2b939f04f276f0ef"
+
+  it("agrees with openssl", () => {
+    expect(isCallbackSignature({ ...ids, signature }, SECRET)).toBe(true)
+  })
+
+  it("refuses everything else", () => {
+    const swapped = { orderId: ids.paymentId, paymentId: ids.orderId, signature }
+    expect(isCallbackSignature(swapped, SECRET)).toBe(false)
+    expect(isCallbackSignature({ ...ids, paymentId: "pay_other1", signature }, SECRET)).toBe(false)
+    expect(isCallbackSignature({ ...ids, signature }, "another secret")).toBe(false)
+    for (const wrong of [
+      "",
+      signature.slice(1),
+      `${signature}00`,
+      signature.toUpperCase(),
+      "0".repeat(64),
+      "z".repeat(64),
+    ]) {
+      expect(isCallbackSignature({ ...ids, signature: wrong }, SECRET)).toBe(false)
+    }
+    expect(hasSignature("text", signature, "")).toBe(false)
+  })
+})
+
+describe("the keys", () => {
+  const live = {
+    RAZORPAY_KEY_ID: "rzp_live_FakeFakeFake12",
+    RAZORPAY_KEY_SECRET: "abcABC123abcABC123abcABC",
+  }
+
+  it("both or none", () => {
+    expect(razorpayConfig({})).toBeNull()
+    expect(razorpayFrom({ RAZORPAY_KEY_ID: " ", RAZORPAY_KEY_SECRET: "" })).toBeNull()
+    expect(razorpayConfig(env)).toEqual({
+      keyId: KEY,
+      keySecret: SECRET,
+      environment: "development",
+    })
+    expect(() => razorpayConfig({ RAZORPAY_KEY_ID: KEY })).toThrow("both")
+    expect(() => razorpayConfig({ RAZORPAY_KEY_SECRET: SECRET })).toThrow("both")
+  })
+
+  it("says what is wrong without showing the value", () => {
+    expect(() => razorpayConfig({ ...env, RAZORPAY_KEY_ID: "wrong_value" })).toThrow(/rzp_test_/)
+    expect(() => razorpayConfig({ ...env, RAZORPAY_KEY_SECRET: KEY })).toThrow(/key id pasted/)
+    try {
+      razorpayConfig({ ...env, RAZORPAY_KEY_ID: "wrong_value" })
+    } catch (error) {
+      expect(String(error)).not.toContain("wrong_value")
+    }
+  })
+
+  it("the live shop starts only with live keys, the others also without any", () => {
+    expect(() => assertPaymentSettings({})).not.toThrow()
+    expect(() => assertPaymentSettings({ ...env, APP_ENV: "staging" })).not.toThrow()
+    expect(() => assertPaymentSettings({ ...live, APP_ENV: "production" })).not.toThrow()
+    for (const wrong of [{}, env, { ...live, RAZORPAY_KEY_SECRET: SECRET }]) {
+      expect(() => assertPaymentSettings({ ...wrong, APP_ENV: "production" })).toThrow("live keys")
+    }
+  })
+})

@@ -638,7 +638,7 @@ countries' pages; add `.md` to an address to get the Indian one.
 | What | When and how |
 |---|---|
 | `x-razorpay-event-id` on **every** real message, also refunds and disputes (the documentation says so) | 6.3, first test messages. The fallback of 4.3 covers it |
-| `unique_receipt`: in Razorpay's advice on [retries](https://razorpay.com/docs/payments/payment-gateway/s2s-integration/test-s2s/best-practices/retries-and-idempotency.md), but not in its list of order fields or its package | 6.2, with test keys. Without it: Pay again makes a new order, and nobody can pay the old one |
+| `unique_receipt` (not in Razorpay's list of order fields) | **Tried in 6.2:** works, with two traps, see ADR 0025. Several calls at the same moment can make two orders, and another amount gets the old order back |
 | 3 or 5 days for late confirmations: two of Razorpay's pages differ | the nightly check looks back 7 days |
 | Whether our account settles directly: then Razorpay captures everything, whatever we set | owner's dashboard, before 6.9. The design works either way (late money is then handled by 3.4 instead of going back by itself) |
 | Whether `from`/`to` filter by the creation of a payment. We assume so | 6.7 |

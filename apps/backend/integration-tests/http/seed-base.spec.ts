@@ -75,7 +75,7 @@ medusaIntegrationTestRunner({
       ])
     })
 
-    it("leaves the region with no payment provider, so no unpaid order can be placed (rule 3)", async () => {
+    it("India is paid through Razorpay only, so no unpaid order can be placed (rule 3, CO-06)", async () => {
       const container = getContainer()
       // A database made by the first version of the seed had Medusa's auto-approving system provider
       await createRegionsWorkflow(container).run({
@@ -101,7 +101,10 @@ medusaIntegrationTestRunner({
 
       await seedBase({ container, args: [] })
       expect(await providers()).toEqual([
-        expect.objectContaining({ name: "India", payment_providers: [] }),
+        expect.objectContaining({
+          name: "India",
+          payment_providers: [expect.objectContaining({ id: "pp_razorpay_india" })],
+        }),
       ])
     })
 

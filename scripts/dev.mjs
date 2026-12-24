@@ -221,6 +221,12 @@ function storageTest() {
   medusa(["exec", "./src/scripts/test-storage.ts"])
 }
 
+/** Makes and reads one ₹1 order with the Razorpay test keys in .env (Task 6.2): `pnpm razorpay:check` */
+function razorpayCheck() {
+  checkDocker()
+  medusa(["exec", "./src/scripts/check-razorpay.ts"])
+}
+
 // ---- Catalogue (Task 3.3): `pnpm catalogue:import <sheet> <photos> [confirm] [publish]`, `pnpm catalogue:export <file>` ----
 
 /** The backend container sees only the project folder, as /app. */
@@ -382,6 +388,7 @@ const commands = {
   "email-test": emailTest,
   "alert-test": alertTest,
   "storage-test": storageTest,
+  "razorpay-check": razorpayCheck,
   "catalogue-import": catalogueImport,
   "catalogue-export": catalogueExport,
   "pincodes-import": pincodesImport,

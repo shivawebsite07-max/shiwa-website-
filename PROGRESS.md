@@ -6,8 +6,12 @@
 **Phase 6 · Payments and order integrity.** Started on 24 Dec 2026.
 - [x] 6.1 Design (no code): `docs/adr/0024-checkout-hold-confirmation.md`, accepted. The owner agreed to its three
   questions on 24 Dec 2026 (`docs/decisions.md` Part 0, item 9). The owner skipped the independent review before
-  the code; the review after the phase (C.5) reads the design too. **Next: Task 6.2.**
+  the code; the review after the phase (C.5) reads the design too.
   A review of our own at the end of the task found and corrected 8 gaps in the design (list in the ADR).
+- [x] 6.2 Razorpay provider (24 Dec 2026): ADR 0025. Own small client, the table `checkout_attempt`, the provider for India, the check of the browser's callback,
+  `pnpm razorpay:check`. Trials with the owner's test account found that the same receipt with another amount silently gives the old order, and that calls at the
+  same moment can make two; both are covered. The starter's Stripe and Adyen code and its 3 packages are gone; the checkout page says that online payment
+  isn't open yet. **Next: Task 6.3.**
 - Found by trying Medusa 2.25.1 on a temporary database: its own order completion can make two orders after a crash and refunds a paid
   customer after a short database error, so we build our own from its parts. A CHECK on the stock table would stop the last piece from being
   shipped; a trigger on the reservations is proposed instead. The trial code isn't in the repository.
@@ -641,7 +645,8 @@ Full phase-by-phase checklist (done, paused, left, and the information needed fr
 2. Owner: run `pnpm tunnel:up` and `pnpm alert:test` once on your computer (they can't run from the build sandbox).
 3. Owner: try the import and the admin pages (`pnpm dev:up`, then admin → Import catalogue).
 4. Owner: download the pincode file and load it once (`docs/pincode-list.md`).
-5. Task 6.2 (Razorpay). The Razorpay **test** key is saved in the cloud environment (`docs/later.md`, Task 6.2).
+5. Owner: new Razorpay test key into `.env` on your computer (`docs/owner-setup.md`, step 6), then `pnpm razorpay:check`.
+6. Task 6.3 (webhooks).
 
 ## Open questions for the owner
 They are in **`docs/later.md` part 2**, with the task that needs each one and the placeholder until then. Asked only when due

@@ -9,7 +9,7 @@
  * - Sales channel "Website" (Medusa's "Default Sales Channel" is renamed to it on first run)
  * - Publishable API key "Website storefront", linked to the Website channel (Medusa's
  *   "Default Publishable API Key" is renamed to it on first run)
- * - Region "India" (currency inr, country in, tax-inclusive prices, no payment provider until Razorpay)
+ * - Region "India" (currency inr, country in, tax-inclusive prices, paid through Razorpay)
  * - Tax region "in" with our GST provider (Task 5.2, docs/adr/0019); its 3% is only for something without its own rate
  * - Stock location "Najafgarh store", linked to the Website channel and the manual fulfilment provider
  * - Delivery inside India: "Standard delivery" and "Same-day / next-day delivery", priced from Shop settings
@@ -65,9 +65,9 @@ export const BASE = {
     country_code: "IN",
   },
   manualFulfillmentProviderId: "manual_manual",
-  // No payment provider until Razorpay (Phase 2A). Medusa's "pp_system_default" approves payments by itself,
-  // which would let anyone place an unpaid order (CLAUDE.md rule 3), so the seed also removes it.
-  paymentProviderIds: [] as string[],
+  // Razorpay only (Task 6.2). Medusa's "pp_system_default" approves payments by itself, which would let anyone place an
+  // unpaid order (CLAUDE.md rule 3), so the seed also removes it.
+  paymentProviderIds: ["pp_razorpay_india"] as string[],
 } as const
 
 /** IDs of a linked relation returned by query.graph (typed loosely until Medusa generates types). */

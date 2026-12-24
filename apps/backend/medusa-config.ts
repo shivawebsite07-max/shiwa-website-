@@ -10,6 +10,7 @@ import {
   secretEnv,
 } from "./src/lib/env"
 import { assertNoLiveKeys } from "./src/lib/live-key-guard"
+import { assertPaymentSettings } from "./src/lib/razorpay"
 import { assertMessageSettings } from "./src/lib/whatsapp/config"
 
 loadEnv(process.env.NODE_ENV || "development", process.cwd())
@@ -17,6 +18,8 @@ loadEnv(process.env.NODE_ENV || "development", process.cwd())
 const env = process.env
 // Refuses to start a development or staging backend that has live payment keys (Task 2A.4, rule 11).
 assertNoLiveKeys(env)
+// Refuses to start with half or wrong Razorpay keys, and the live shop without live ones (Task 6.2).
+assertPaymentSettings(env)
 // Refuses to start the live shop while emails or WhatsApp messages go to the test inbox (Task 4.1).
 assertMessageSettings(env)
 // PANs are encrypted with this key (Task 5.4, ADR 0021). If it is lost, they can never be read again.
@@ -89,6 +92,11 @@ module.exports = defineConfig({
       // Added to Medusa's own provider, which stays available as tp_system. Ours is "tp_gst_india" (ADR 0019)
       resolve: "@medusajs/medusa/tax",
       options: { providers: [{ resolve: "./src/modules/gst", id: "india" }] },
+    },
+    {
+      // "pp_razorpay_india" (ADR 0025). The seed gives it to the region India, the only one that may use it
+      resolve: "@medusajs/medusa/payment",
+      options: { providers: [{ resolve: "./src/modules/razorpay", id: "india" }] },
     },
     {
       resolve: "@medusajs/medusa/event-bus-redis",

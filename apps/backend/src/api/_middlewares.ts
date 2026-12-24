@@ -350,7 +350,8 @@ export const TOTAL_VERSION_HEADER = "x-total-version"
 /**
  * The last look before a payment (Task 5.6; CO-15, CT-05, CO-16, T13, T33): the PAN is there, every piece can still be
  * bought, and the total is the one the customer has seen. The answer has the new totals, for the page to show.
- * TODO(Task 6.2): the payment is made for `grand_total_paise` of these totals, not for Medusa's total.
+ * Razorpay is asked only for an attempt with `grand_total_paise` of these totals, never for Medusa's total (ADR 0025).
+ * TODO(Task 6.4): `startPayment` makes that attempt and takes over these checks.
  */
 export async function checkTotalBeforePayment(
   req: MedusaRequest,

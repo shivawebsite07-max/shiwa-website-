@@ -1,0 +1,10 @@
+{
+  "error": {
+    "code": "BAD_REQUEST_ERROR",
+    "description": "Payment older than 180 days, please use reports",
+    "metadata": {},
+    "reason": "NA",
+    "source": "NA",
+    "step": "NA"
+  }
+}
