@@ -28,15 +28,39 @@ export function razorpayConfig(env: Env): RazorpayConfig | null {
 }
 
 /**
- * Refuses to start with half or wrong keys, and the live shop without live ones. Live keys anywhere else are stopped by
+ * Razorpay signs its webhooks with a secret of their own. While it is being changed there are two, because Razorpay signs repeats
+ * of older messages with the old one. Empty = no webhook is accepted.
+ */
+export function webhookSecrets(env: Env): string[] {
+  const names = ["RAZORPAY_WEBHOOK_SECRET", "RAZORPAY_WEBHOOK_SECRET_OLD"] as const
+  return names.flatMap((name) => {
+    const secret = env[name]?.trim()
+    if (!secret) return []
+    if (secret.length < 16 || /\s/.test(secret) || secret.startsWith("rzp_")) {
+      throw new EnvError(
+        `${name} must have at least 16 characters and no spaces. See .env.example.`,
+      )
+    }
+    return [secret]
+  })
+}
+
+/**
+ * Refuses to start with half or wrong keys, and the live shop without live ones and its webhook secret. Live keys anywhere else are stopped by
  * assertNoLiveKeys().
  */
 export function assertPaymentSettings(env: Env): void {
   const config = razorpayConfig(env)
+  const secrets = webhookSecrets(env)
   if (appEnv(env) !== "production") return
   if (!config?.keyId.startsWith("rzp_live_") || NOT_A_SECRET.test(config.keySecret)) {
     throw new EnvError(
       "The live shop needs Razorpay's live keys (RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET). See .env.example.",
+    )
+  }
+  if (!env.RAZORPAY_WEBHOOK_SECRET?.trim() || secrets.some((secret) => NOT_A_SECRET.test(secret))) {
+    throw new EnvError(
+      "The live shop needs a real RAZORPAY_WEBHOOK_SECRET, or no payment is confirmed. See .env.example.",
     )
   }
 }

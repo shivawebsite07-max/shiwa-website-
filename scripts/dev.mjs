@@ -227,6 +227,12 @@ function razorpayCheck() {
   medusa(["exec", "./src/scripts/check-razorpay.ts"])
 }
 
+/** Shows the last messages from Razorpay and what came out of them (Task 6.3): `pnpm razorpay:events` */
+function razorpayEvents() {
+  checkDocker()
+  medusa(["exec", "./src/scripts/list-payment-events.ts"])
+}
+
 // ---- Catalogue (Task 3.3): `pnpm catalogue:import <sheet> <photos> [confirm] [publish]`, `pnpm catalogue:export <file>` ----
 
 /** The backend container sees only the project folder, as /app. */
@@ -389,6 +395,7 @@ const commands = {
   "alert-test": alertTest,
   "storage-test": storageTest,
   "razorpay-check": razorpayCheck,
+  "razorpay-events": razorpayEvents,
   "catalogue-import": catalogueImport,
   "catalogue-export": catalogueExport,
   "pincodes-import": pincodesImport,

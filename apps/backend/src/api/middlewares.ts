@@ -17,6 +17,7 @@ import {
   checkPriceListPrices,
   checkReopenedPriceList,
   checkSavedAddress,
+  closedRoute,
   limitPerMinute,
   holdCouponForOrder,
   holdCouponForPayment,
@@ -63,6 +64,13 @@ export default defineMiddlewares({
       middlewares: [guardCustomerSession, guardOwnership, refusePrices],
     },
     { matcher: "/auth/{*splat}", middlewares: [staffLoginOnly] },
+    // Payment webhooks (Task 6.3, ADR 0026). The signature is over the message exactly as it came. Medusa's own way is closed.
+    {
+      method: ["POST"],
+      matcher: "/hooks/razorpay",
+      bodyParser: { preserveRawBody: true, sizeLimit: "1mb" },
+    },
+    { matcher: "/hooks/payment/{*splat}", middlewares: [closedRoute] },
     // Against floods only; the real limits on codes are in src/auth/codes.ts
     { method: ["POST"], matcher: "/store/auth/otp/{*splat}", middlewares: [limitPerMinute(60)] },
     // Nobody can try many phone numbers for one order (TR-01)
@@ -118,6 +126,7 @@ export default defineMiddlewares({
       matcher: "/store/carts/:id/tax-identity",
       middlewares: [limitPerMinute(20)],
     },
+    { matcher: "/admin/payment-events", middlewares: [ownerOnly] },
     { matcher: "/admin/shop-settings", middlewares: [ownerOnly] },
     { matcher: "/admin/shop-settings/{*splat}", middlewares: [ownerOnly] },
     // Privacy (Task 4.5). Many phones in India share one address, so the banner's limit is generous.

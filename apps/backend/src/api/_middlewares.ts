@@ -443,6 +443,11 @@ export function refusePromoCodes(
   next()
 }
 
+/** For Medusa's routes that would go around our own (ADR 0024). They answer as if they weren't there. */
+export function closedRoute(_req: MedusaRequest, res: MedusaResponse): void {
+  res.status(404).json({ type: "not_found", message: "Not found" })
+}
+
 /** A promotion made on Medusa's own page would apply without our limits, or to every cart. */
 export function useCouponsPage(
   req: MedusaRequest,

@@ -77,7 +77,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ## 3 · By task
 
 ### Phase 6, whole phase
-- The next free ADR number is 0026. The Prompt Book's "ADR-010" is our 0024 (`docs/adr/0024-checkout-hold-confirmation.md`).
+- The next free ADR number is 0027. The Prompt Book's "ADR-010" is our 0024 (`docs/adr/0024-checkout-hold-confirmation.md`).
 - Where a task text says BullMQ, "Medusa cart completion" or "workflow with compensation", ADR 0024 differs on purpose and wins.
 - Razorpay **test** key: saved as a network secret of the cloud environment "shiwa-website" for `api.razorpay.com`. Don't ask for it again. The code can't read
   it there, the proxy adds it: start with `RAZORPAY_KEY_ID=rzp_test_placeholder`, `RAZORPAY_KEY_SECRET=proxy-injected` and `NODE_USE_ENV_PROXY=1`. So the
@@ -85,14 +85,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Razorpay's Indian pages: add `.md` to the address. How its test account really behaves: ADR 0025.
 - After the phase: Prompt Book C.5 in a new chat. It must also read ADR 0024 (first 3.3 and E9): the owner skipped the review before the code. The money code of Phase 5 has only been checked by its author.
 
-### Task 6.3
-- The path is `/hooks/razorpay`; the tunnel (`pnpm tunnel:up`) already lets it through. The quick tunnel's address changes at every
-  start, so it must be pasted into Razorpay's test dashboard again.
-- Medusa's own way for webhooks answers "not supported" (`apps/backend/src/modules/razorpay/service.ts`).
-- The signature check is ready: `hasSignature()` (`apps/backend/src/lib/razorpay/signature.ts`), over the raw body with the webhook's own secret.
-- Close Medusa's own `/hooks/payment/*`. Check on real test messages that every one carries `x-razorpay-event-id` (ADR 0024, section 4).
-
 ### Task 6.4
+- The job of every minute exists (`apps/backend/src/jobs/checkout-timers.ts`): add the end of holds there. It works on payment webhooks for up to 45 seconds, so holds go first.
 - `startPayment` calls `openAttempt()` (`apps/backend/src/checkout/attempts.ts`) in its transaction with `grand_total_paise` and `version` of `computeCheckoutTotals()`, then makes Medusa's session with
   `{ attempt_id }`. It takes over the checks of `checkTotalBeforePayment` (`apps/backend/src/api/_middlewares.ts`). ADR 0025.
 - `checkout_attempt` (`apps/backend/src/modules/checkout/models/attempt.ts`) still needs the snapshot with its privacy rules, and a foreign key to `checkout_hold`.
@@ -110,6 +104,10 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - The guard on Medusa's stock tables: a trigger, allowed by the owner (ADR 0024, 2.4). A plain CHECK would stop the last piece from being shipped.
 
 ### Task 6.5
+- `confirmOrderFromPayment()` (`apps/backend/src/checkout/confirm-payment.ts`) has its reading half: it asks Razorpay and judges. Add steps C2 to C7 and `source`. Until then a payment
+  that is right stops with `TryLater`, stays open in `payment_event`, and is `failed` after about 4 hours. Work through such rows once 6.5 is done (set them to `open`).
+- T29 to the end: the same event 3 times gives one order, one ledger row, one message. A hold that stopped halfway and unpaid orders of 60 minutes go into
+  `apps/backend/src/jobs/checkout-timers.ts`.
 - The route for the browser's callback: `checkCallback()` is ready (`apps/backend/src/checkout/razorpay-callback.ts`). A payment with the verdict `paid` goes to
   `confirmOrderFromPayment`; a wrong signature and an order of another cart are noted (`security-log.ts`).
 - One cart, one order: afterwards the cart is always closed, later pieces go to a new cart (ADR 0024, 2.2).
@@ -145,6 +143,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - The WhatsApp buttons come in 10.2; build the service they will call.
 
 ### Task 6.9
+- If the owner hasn't sent it yet: the output of `pnpm razorpay:events` after a real test payment (`docs/owner-setup.md`, step 7). Does every line say "event id: yes",
+  also for a refund? Did Razorpay accept the tunnel's address? Then correct "Not verified yet" in ADR 0026 and ADR 0024.
 - Record real test payments (paid, failed, authorized, refunded) as fixtures instead of the documentation's examples
   (`apps/backend/tests/fixtures/razorpay/README.md`), and try the callback's signature with the real test secret on the owner's computer.
 - Owner's dashboard: does the account settle directly (ADR 0024, "Not verified yet")?
@@ -153,7 +153,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - `refundPayment` of the Razorpay provider refuses until then (`apps/backend/src/modules/razorpay/service.ts`).
 - Carry out the refund requests that 6.6 saves (`duplicate`, `sold_out`). Until then the owner refunds in Razorpay's dashboard. The key has at least
   10 characters, only letters, digits, `-` and `_`; repeat with the same body; 409 means "still working" (ADR 0024).
-- Refund webhooks use the event log of 6.3.
+- Refund webhooks are saved and `noted` (`apps/backend/src/checkout/process-event.ts`): compare them with our refunds, by asking Razorpay how the refund is now. T39 for refunds.
 
 ### Task 7.3
 - Fill in the waiting rule in `apps/backend/src/privacy/retention.ts`: bank details go when the refund is paid.
@@ -224,6 +224,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Screen for orders on hold (AD-17). T41 with cash orders.
 
 ### Task 11.4
+- Page for payment webhooks (AD-18): the API is `GET /admin/payment-events` with the filters `status`, `type` and `payment_id`; `failed` counts what needs a person.
 - Low-stock alert (AD-02); its limit is a setting. Texts of the category pages (PL-06).
 - Reports about coupons (AD-08). The number of uses is there.
 
@@ -232,6 +233,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Test alert (`pnpm alert:test`), a Sentry test error and `pnpm tunnel:up` once on the owner's computer.
 
 ### Task 2B.2
+- The live shop refuses to start without `RAZORPAY_WEBHOOK_SECRET` (ADR 0026). The webhook in Razorpay's **live** mode is a new one, with its own secret and the 13 events of
+  `docs/owner-setup.md`, step 7.
 - The live shop also refuses to start without Razorpay's live keys (`RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`; ADR 0025). Staging needs test keys.
 - The live shop refuses to start without `TRUSTED_IP_HEADER` (backend **and** storefront; our proxy must overwrite it) and the real
   Turnstile keys. Also set `CATALOGUE_IMPORT_DIR`.

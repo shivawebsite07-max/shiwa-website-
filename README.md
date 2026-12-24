@@ -72,6 +72,7 @@ followed by the task prompt.
 | `pnpm db:seed` | Adds the base data and the local admin login again (changes nothing if it is already there) |
 | `pnpm storage:test` | Checks that photos can be saved, opened and deleted (on this computer, or in Cloudflare R2: `infra/cloudflare/README-2A.md` part 2) |
 | `pnpm razorpay:check` | Checks the Razorpay test keys in `.env` with one ₹1 test order; no money moves |
+| `pnpm razorpay:events` | Shows the last 20 messages that Razorpay sent to the shop, and what came out of them |
 | `pnpm pincodes:import pincode.csv` | Loads all of India's pincodes; where to get the file: `docs/pincode-list.md` |
 | `pnpm logs` | Shows live logs (`pnpm logs medusa` for one part). Stop with Ctrl+C |
 | `pnpm check` | Type check and lint for all code |
