@@ -3,10 +3,19 @@
 **New chat? Read `docs/later.md` too:** what earlier tasks left for your task, and what the owner has already answered.
 
 ## Current phase
+**Phase 6 · Payments and order integrity.** Started on 24 Dec 2026.
+- [x] 6.1 Design (no code): `docs/adr/0024-checkout-hold-confirmation.md`, accepted. The owner agreed to its three
+  questions on 24 Dec 2026 (`docs/decisions.md` Part 0, item 9). The owner skipped the independent review before
+  the code; the review after the phase (C.5) reads the design too. **Next: Task 6.2.**
+  A review of our own at the end of the task found and corrected 8 gaps in the design (list in the ADR).
+- Found by trying Medusa 2.25.1 on a temporary database: its own order completion can make two orders after a crash and refunds a paid
+  customer after a short database error, so we build our own from its parts. A CHECK on the stock table would stop the last piece from being
+  shipped; a trigger on the reservations is proposed instead. The trial code isn't in the repository.
+
 **Phase 5 · Cart, pricing, GST, promotions, shipping and COD.** Started on 23 Dec 2026.
 - [x] 5.1 Settings and switches · [x] 5.2 GST · [x] 5.3 Shipping · [x] 5.4 COD and PAN · [x] 5.5 Offers · [x] 5.6 Totals
 - **Gate:** first run failed on one point, second run PASSED (`docs/reviews/phase-5-gate.md`)
-- Next: Phase 6, Task 6.1 (design of checkout, stock hold and confirmation; no code). Phase 6 hasn't been started
+- Next: Phase 6, see below
 
 Placeholders until the owner answers: GST 3% everywhere (CA, Q13) · same-day pincodes empty, so same-day isn't offered ·
 no gift wrap price, so it isn't offered · the prepaid saving doesn't count against the free-shipping amount (told to the owner, ADR 0020).
@@ -632,7 +641,7 @@ Full phase-by-phase checklist (done, paused, left, and the information needed fr
 2. Owner: run `pnpm tunnel:up` and `pnpm alert:test` once on your computer (they can't run from the build sandbox).
 3. Owner: try the import and the admin pages (`pnpm dev:up`, then admin → Import catalogue).
 4. Owner: download the pincode file and load it once (`docs/pincode-list.md`).
-5. Phase 6 (payments), Task 6.1.
+5. Task 6.2 (Razorpay). The Razorpay **test** key is saved in the cloud environment (`docs/later.md`, Task 6.2).
 
 ## Open questions for the owner
 They are in **`docs/later.md` part 2**, with the task that needs each one and the placeholder until then. Asked only when due

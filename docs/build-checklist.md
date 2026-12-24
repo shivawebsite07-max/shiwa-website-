@@ -157,7 +157,7 @@ Gate
 
 ## Phase 6 · Payments and order integrity (core of PRD M3)
 
-- [ ] 6.1 Design first: checkout, hold and confirmation (ADR, no code)
+- [x] 6.1 Design first: checkout, hold and confirmation (ADR 0024 written, the owner agreed)
 - [ ] 6.2 Razorpay payment module provider
 - [ ] 6.3 Webhook endpoint, event log and queue processing
 - [ ] 6.4 Stock holds and the expiry job
@@ -168,7 +168,7 @@ Gate
 - [ ] 6.9 Bare test page to pay locally (temporary)
 
 Gate
-- [ ] Checkout design ADR approved by you and the independent reviewer
+- [~] Checkout design ADR approved by you (24 Dec 2026); the independent reviewer reads it after the phase (owner's choice)
 - [ ] Razorpay provider: order for the server amount, status fetch, refund, webhook mapping
 - [ ] Stock holds: atomic, expire, released every minute (T07, T42)
 - [ ] Webhook: signature check, unique event log, fast 200, queue processing (T29, T39)
