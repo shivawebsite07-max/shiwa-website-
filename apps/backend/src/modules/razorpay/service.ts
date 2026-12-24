@@ -198,7 +198,7 @@ class RazorpayProvider extends AbstractPaymentProvider {
     return { data: input.data }
   }
 
-  /** Webhooks come to our own route, never through Medusa's. TODO(Task 6.3): /hooks/razorpay. */
+  /** Webhooks come to our own route /hooks/razorpay (ADR 0026). Medusa's own is closed. */
   async getWebhookActionAndData(): Promise<WebhookActionResult> {
     return { action: PaymentActions.NOT_SUPPORTED }
   }

@@ -11,7 +11,10 @@
 - [x] 6.2 Razorpay provider (24 Dec 2026): ADR 0025. Own small client, the table `checkout_attempt`, the provider for India, the check of the browser's callback,
   `pnpm razorpay:check`. Trials with the owner's test account found that the same receipt with another amount silently gives the old order, and that calls at the
   same moment can make two; both are covered. The starter's Stripe and Adyen code and its 3 packages are gone; the checkout page says that online payment
-  isn't open yet. **Next: Task 6.3.**
+  isn't open yet. See below for 6.3.
+- [x] 6.3 Webhooks (24 Dec 2026): ADR 0026. `/hooks/razorpay` checks the signature, saves the event once and answers; the work comes afterwards, with 9 tries and an alert.
+  Table `payment_event` without personal data, read-only admin API, `pnpm razorpay:events`. T29 and T39 are proven as far as orders and refunds don't exist yet.
+  Open: the owner's trial with a real test message (`docs/owner-setup.md`, step 7). **Next: Task 6.4.**
 - Found by trying Medusa 2.25.1 on a temporary database: its own order completion can make two orders after a crash and refunds a paid
   customer after a short database error, so we build our own from its parts. A CHECK on the stock table would stop the last piece from being
   shipped; a trigger on the reservations is proposed instead. The trial code isn't in the repository.

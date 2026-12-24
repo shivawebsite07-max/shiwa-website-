@@ -26,6 +26,7 @@
     "alert:test": "node scripts/dev.mjs alert-test",
     "storage:test": "node scripts/dev.mjs storage-test",
     "razorpay:check": "node scripts/dev.mjs razorpay-check",
+    "razorpay:events": "node scripts/dev.mjs razorpay-events",
     "catalogue:import": "node scripts/dev.mjs catalogue-import",
     "catalogue:export": "node scripts/dev.mjs catalogue-export",
     "pincodes:import": "node scripts/dev.mjs pincodes-import",

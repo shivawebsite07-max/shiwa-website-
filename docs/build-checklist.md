@@ -159,7 +159,7 @@ Gate
 
 - [x] 6.1 Design first: checkout, hold and confirmation (ADR 0024 written, the owner agreed)
 - [x] 6.2 Razorpay payment module provider (ADR 0025; nobody can pay before 6.4 and 6.5)
-- [ ] 6.3 Webhook endpoint, event log and queue processing
+- [x] 6.3 Webhook endpoint, event log and queue processing (ADR 0026; the owner's trial with a real test message is open)
 - [ ] 6.4 Stock holds and the expiry job
 - [ ] 6.5 Order confirmation workflow and the ops status machine
 - [ ] 6.6 Payment failure, retries, double payment and late payment

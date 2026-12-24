@@ -76,3 +76,34 @@ pnpm dev:up
 pnpm razorpay:check
 ```
 Expected: "Razorpay works (test mode): order order_… of ₹1 was made and read." No money moves.
+
+## Step 7 · Razorpay's messages to the shop (needed from Task 6.3 on)
+Razorpay tells the shop about each payment. The shop only believes messages that are signed with a secret that both know.
+1. Make the secret, and keep it in Bitwarden as "Razorpay webhook secret (test)":
+```bash
+openssl rand -hex 32
+```
+2. Open the settings file (step 3), set `RAZORPAY_WEBHOOK_SECRET=` to it and save. Never paste it in a chat.
+3. Start the shop and the tunnel. The tunnel prints an address that ends in `/hooks/razorpay`: copy it.
+```bash
+pnpm dev:up
+```
+```bash
+pnpm tunnel:up
+```
+4. Razorpay's dashboard in **Test mode** → Account & Settings → **Webhooks** (under "Website and app settings") → **Add New Webhook**:
+   - **Webhook URL:** the address from 3. **Secret:** the one from 1. **Alert email:** yours.
+   - **Active events**, these 13 and no others:
+     `payment.authorized`, `payment.captured`, `payment.failed`, `order.paid`,
+     `refund.created`, `refund.processed`, `refund.failed`,
+     `payment.dispute.created`, `payment.dispute.won`, `payment.dispute.lost`, `payment.dispute.closed`,
+     `payment.dispute.under_review`, `payment.dispute.action_required`
+   - Save. If it asks for an OTP in test mode: `754081` (from Razorpay's documentation).
+5. Try it: still in **Test mode**, make a **Payment Link** of ₹1, open it and pay with a test method. No real money moves.
+6. After a minute, look at what arrived, and send Claude the lines:
+```bash
+pnpm razorpay:events
+```
+Expected: `payment.captured` and `order.paid` with the result "unknown". That is right: the link belongs to no order of the shop.
+If you have set up the Telegram alerts, you also get one about it.
+7. Stop the tunnel: `pnpm tunnel:down`. **Its address changes at each start**, so edit the webhook in the dashboard each time you use it.

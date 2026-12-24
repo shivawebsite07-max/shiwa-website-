@@ -6,6 +6,7 @@ export * from "./client"
 export * from "./config"
 export * from "./signature"
 export * from "./verdict"
+export * from "./webhook"
 
 /** The client with the keys of this copy of the shop, or null while no keys are set. */
 export function razorpayFrom(env: Env): RazorpayClient | null {

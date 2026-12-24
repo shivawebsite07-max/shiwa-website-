@@ -325,7 +325,10 @@ describe("the keys", () => {
   it("the live shop starts only with live keys, the others also without any", () => {
     expect(() => assertPaymentSettings({})).not.toThrow()
     expect(() => assertPaymentSettings({ ...env, APP_ENV: "staging" })).not.toThrow()
-    expect(() => assertPaymentSettings({ ...live, APP_ENV: "production" })).not.toThrow()
+    const webhook = { RAZORPAY_WEBHOOK_SECRET: "aSecretOfTheWebhook001" }
+    expect(() =>
+      assertPaymentSettings({ ...live, ...webhook, APP_ENV: "production" }),
+    ).not.toThrow()
     for (const wrong of [{}, env, { ...live, RAZORPAY_KEY_SECRET: SECRET }]) {
       expect(() => assertPaymentSettings({ ...wrong, APP_ENV: "production" })).toThrow("live keys")
     }

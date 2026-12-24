@@ -59,6 +59,34 @@ export function reportBlocked(
   report(req, { event: "not_yours", route, details, ip, suspicious, title })
 }
 
+const falseWebhooks = new RateLimiter(4, 10, 60 * 60_000)
+
+/**
+ * A webhook that isn't from the gateway, or our secret is wrong: then no payment message arrives at all, so five in an hour, from
+ * whomever, are enough to tell the owner. Never the signature or the message.
+ */
+export function reportFalseWebhook(
+  req: MedusaRequest,
+  { ip, route, problem }: { ip: string; route: string; problem: string },
+): void {
+  report(req, {
+    event: "false_webhook",
+    route,
+    details: { problem },
+    ip,
+    suspicious: false,
+    title: "",
+  })
+  if (falseWebhooks.hit(route) > 0) {
+    void alertOwner(req.scope.resolve<Logger>(ContainerRegistrationKeys.LOGGER), {
+      severity: "critical",
+      key: `webhook:signature:${route}`,
+      title: "Messages about payments are refused because of their signature",
+      details: `Route ${route}. Either a stranger sends them, or the webhook secret in the shop isn't the one in the gateway's dashboard.`,
+    })
+  }
+}
+
 /** The browser sent a price or total of its own (T33). Only the names of the fields are kept. */
 export function reportTampering(
   req: MedusaRequest,
