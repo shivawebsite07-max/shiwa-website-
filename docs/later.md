@@ -89,8 +89,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - The Razorpay order is for `grand_total_paise` of `computeCheckoutTotals()`, never Medusa's total
   (`apps/backend/src/api/_middlewares.ts`, ADR 0023).
 - Remove the starter's Stripe and Adyen code from the storefront.
-- First read the full pages at razorpay.com and docs.medusajs.com (list "Not verified yet" in ADR 0024) and correct the ADR. This cloud
-  environment could only search them. Own small client, no Razorpay package. `cancelPayment` and `deletePayment` never move money.
+- Try with test keys what ADR 0024 lists under "Not verified yet", first `unique_receipt`. Razorpay's Indian pages: add `.md` to the address.
+  Own small client, no Razorpay package. `cancelPayment` and `deletePayment` never move money.
 
 ### Task 6.3
 - The path is `/hooks/razorpay`; the tunnel (`pnpm tunnel:up`) already lets it through. The quick tunnel's address changes at every

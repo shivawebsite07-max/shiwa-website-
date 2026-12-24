@@ -40,7 +40,7 @@ More from the source:
 - When the cart's total changes, `refreshPaymentCollectionForCartWorkflow` deletes the payment sessions of the cart. A new session for the
   same collection deletes the older one. So a second tab removes the trace of the first tab's payment.
 - Each Medusa module has its own database transaction. Officially, one transaction can't span order, stock and payment.
-- A workflow undoes its steps when a step **fails**. We found nothing that undoes or resumes it when the **process dies**.
+- A workflow undoes its steps only when a step **fails** (documentation). We found nothing that undoes or resumes it when the **process dies**.
 
 ## Decision in brief
 1. Our own `startPayment()` and `confirmOrderFromPayment()`, built from Medusa's **module services**. `completeCartWorkflow` isn't used. The routes
@@ -238,14 +238,14 @@ sequenceDiagram
 | S3 | `holdCoupon()`, for online and cash |
 | S4 | One transaction: `checkout_hold` (`opening`), lines with chosen ids, `checkout_attempt` with the snapshot, `order_ops` with *Pending payment* |
 | S5 | Under the stock locks: check what may be sold (with the bestseller buffer, ADR 0008), then `createReservationItems` for all lines in one call: all or nothing. Then the hold is `active` |
-| S6 | Payment collection and session in Medusa with **our** amount, not linked to the cart. The provider creates the Razorpay order: amount in paise, `INR`, receipt = attempt id, notes `{cart_id, hold_id, env}` |
+| S6 | Payment collection and session in Medusa with **our** amount, not linked to the cart. The provider creates the Razorpay order: amount in paise, `INR`, receipt = attempt id with `unique_receipt: true` (asking again gives the **same** order), notes `{cart_id, hold_id, env}` |
 | S7 | Save the Razorpay order id, answer the browser |
 
 - Sold out in S5: the hold closes, the coupon is released, the customer hears **which** piece, before paying (T07).
 - Tapping Pay again gives the same hold. Same version: same Razorpay order. Other amount, method or address: new attempt on the same hold. Other
   pieces: a new hold takes over inside the **same** lock, so the customer never loses a piece to somebody else by changing the cart.
 - The 15 minutes count from the first tap. Trying again doesn't make them longer; after the end, Retry checks the stock again and starts anew.
-  Razorpay's window gets the time that is left (`timeout`, in seconds).
+  Razorpay's window gets the time that is left (`timeout`, in seconds). That is a help, not a guarantee: a phone that pauses the browser can keep the window open longer (Razorpay's documentation), so late payments (3.4) will happen.
 - Limit against people who only block stock: 3 open holds per customer or phone, 10 per internet connection (many phones share one in India).
 
 ### 2.2 The second tab (ADR 0023, risk: high): closed
@@ -319,7 +319,7 @@ for right now is refused: "being paid for online until 14:35". The bestseller bu
 ### 3.2 Checks
 | Check | If not |
 |---|---|
-| Status `captured` | `authorized`/`created`: "not yet", try later. `failed`: note it. `refunded`: note it, no order |
+| Status `captured` | `authorized`/`created`: "not yet", try later. `failed`: note it, nothing else: Razorpay can still turn it into `authorized` for 3 days. `refunded`: note it, no order |
 | Razorpay order id belongs to one of our attempts | `unknown`: exception and alert; money isn't touched |
 | Amount and currency equal the attempt | `mismatch`: no order, exception and alert; a person decides |
 | The order has no accepted payment yet | Same payment: answer "done". Another one: `duplicate`, refund (T30) |
@@ -377,13 +377,13 @@ Medusa's own route is not used (see above). Ours keeps the raw body (`bodyParser
    `refund.*` → Phase 7; `payment.dispute.*` → alert; unknown → saved, `ignored`.
 5. The order of events doesn't matter: every event only says "look at this payment", and we look at how it is **now** (T39).
 
-**Event id:** header `x-razorpay-event-id`, the same for automatic retries (Razorpay's documentation). **Missing:** `sha256:` + hash of the raw body, so an identical message is still
+**Event id:** header `x-razorpay-event-id`, "unique per event" and the same for automatic retries and replays (verified in Razorpay's documentation). Only "Retry webhook" in their test simulator makes a new id. **Missing:** `sha256:` + hash of the raw body, so an identical message is still
 known. If a repeat slips through with another id, `confirmOrderFromPayment` finds the order done.
 
 ### 4.4 Queue: Medusa's, not BullMQ of our own
 The table is the list of work. Medusa's Redis queue only makes it quick; the minute job takes every row that is still open. Up to 8 tries, after 1, 2, 4, 8, 15, 30, 60 and 120
 minutes. After the last one it appears in the list of failed jobs with an alert. A second queue system would add a package and a second place to look, but no safety: a queue in Redis can
-lose its content, the table can't. Messages work this way already (ADR 0013). Medusa's scheduler runs each tick once, also with several workers.
+lose its content, the table can't. This matters: Razorpay never sends an event again that we have answered with 200. Messages work this way already (ADR 0013). Medusa's scheduler starts each run in one worker only, but two runs may overlap (its documentation). So every job takes rows with `for update skip locked`.
 
 ---
 
@@ -450,7 +450,7 @@ catches up. All times are settings.
 | 24 h | *COD placed → Cancelled* ("no answer"), pieces free, coupon released, message | status |
 
 **Every 15 minutes** (`reconcile-payments`): all captured payments of the last 2 hours from Razorpay, each through `confirmOrderFromPayment`; payments of our own attempts of the last 24 hours that
-have no result; stock counter against real reservations; promised against stock. **Every night** the same for 7 days, for payments that were confirmed late. Each run writes `reconciliation_run`. What it had
+have no result; stock counter against real reservations; promised against stock. **Every night** the same for 7 days: Razorpay asks the banks for up to 3 days (one of its pages says 5), and the list goes by the time a payment was started. Each run writes `reconciliation_run`. What it had
 to repair is reported to the owner, because the normal way should have done it.
 
 ---
@@ -464,7 +464,7 @@ to repair is reported to the owner, because the normal way should have done it.
 | S4 hold saved | hold `opening`, nothing reserved | minute job closes it; or Pay again uses it |
 | S5 pieces reserved, hold still `opening` | pieces blocked | minute job frees them by line id after 1 minute |
 | S5 hold `active` | hold without Razorpay order | Pay again uses it; else it ends at 15 minutes |
-| S6 Razorpay order made, id not saved | an order at Razorpay that no browser knows | nobody can pay it; Pay again makes a new one |
+| S6 Razorpay order made, id not saved | an order at Razorpay that no browser knows | nobody can pay it; Pay again gets the same one back (unique receipt) |
 | S7 before the answer arrives | everything ready | Pay again gives the same |
 | Customer has paid, webhook not received | hold `active`, money at Razorpay | client callback; Razorpay's retries (24 h); minute job asks before freeing; 15-minute check |
 | Event saved, 200 not sent | open event | Razorpay sends it again: known; minute job does the work |
@@ -550,12 +550,15 @@ Task 6.1 itself: second tab (2.2), queue (4.4), status (5), reviewer (next step)
 - Phase 7 (refunds, ledger) and Phase 8 (invoice number) each fill one place that is ready: the refund request and C6.
 
 ## What we rely on
-**Medusa 2.25.1, documentation** (seen through a search tool; this computer may not open the site, so the text of the pages is still to be read):
+**Medusa, documentation** (read on 24 Dec 2026; the site describes 2.25.4, so where it matters we checked the source of our 2.25.1):
 [reservations](https://docs.medusajs.com/resources/commerce-modules/inventory/reservations-lifecycle) ·
 [inventory](https://docs.medusajs.com/resources/commerce-modules/inventory/concepts) and [its flows](https://docs.medusajs.com/resources/commerce-modules/inventory/inventory-in-flows) ·
 [webhooks](https://docs.medusajs.com/resources/commerce-modules/payment/webhook-events) ·
 [payment provider](https://docs.medusajs.com/resources/references/payment/provider) ·
-[locking](https://docs.medusajs.com/resources/infrastructure-modules/locking), [Redis](https://docs.medusajs.com/resources/infrastructure-modules/locking/redis), [in workflows](https://docs.medusajs.com/learn/fundamentals/workflows/locks)
+[locking](https://docs.medusajs.com/resources/infrastructure-modules/locking), [Redis](https://docs.medusajs.com/resources/infrastructure-modules/locking/redis), [in workflows](https://docs.medusajs.com/learn/fundamentals/workflows/locks) ·
+[undoing steps](https://docs.medusajs.com/learn/fundamentals/workflows/compensation-function) ·
+[scheduled jobs](https://docs.medusajs.com/learn/fundamentals/scheduled-jobs) ·
+[raw body](https://docs.medusajs.com/learn/fundamentals/api-routes/parse-body)
 
 **Medusa 2.25.1, source** (read):
 
@@ -575,27 +578,34 @@ Task 6.1 itself: second tab (2.2), queue (4.4), status (5), reviewer (next step)
 | `/hooks/payment/:provider`, `processPaymentWorkflow` | 4.1 | [route.ts](https://github.com/medusajs/medusa/blob/v2.25.1/packages/medusa/src/api/hooks/payment/%5Bprovider%5D/route.ts), [payment-webhook.ts](https://github.com/medusajs/medusa/blob/v2.25.1/packages/medusa/src/subscribers/payment-webhook.ts), [process-payment.ts](https://github.com/medusajs/medusa/blob/v2.25.1/packages/core/core-flows/src/payment/workflows/process-payment.ts) |
 | `cancelOrderWorkflow`, `refreshPaymentCollectionForCartWorkflow` | 5; findings | [cancel-order.ts](https://github.com/medusajs/medusa/blob/v2.25.1/packages/core/core-flows/src/order/workflows/cancel-order.ts), [refresh-payment-collection.ts](https://github.com/medusajs/medusa/blob/v2.25.1/packages/core/core-flows/src/cart/workflows/refresh-payment-collection.ts) |
 
-**Razorpay** (documentation seen through a search tool; field names also read in the types of their official package `razorpay` 2.9.9):
+**Razorpay** (Indian pages, read on 24 Dec 2026; field names also in the types of their package `razorpay` 2.9.9). Abroad the site shows other
+countries' pages; add `.md` to an address to get the Indian one.
 
 | Fact | Where |
 |---|---|
-| `x-razorpay-event-id` is unique per event and stays the same when repeated; events can come in any order | [Validate and test](https://razorpay.com/docs/webhooks/validate-test), [replay](https://razorpay.com/docs/webhooks/replay-events) |
-| `X-Razorpay-Signature` = HMAC-SHA256 of the raw body; answer within 5 s; retries for 24 h, then the webhook is switched off | [Best practices](https://razorpay.com/docs/webhooks/best-practices), [about webhooks](https://razorpay.com/docs/webhooks) |
-| Order: amount in paise, receipt up to 40 characters, up to 15 notes; `created`, `attempted`, `paid`; many attempts, **one** successful payment; a later one is refunded by Razorpay | [Orders](https://razorpay.com/docs/api/orders/entity/), [create](https://razorpay.com/docs/api/orders/create/) |
-| `payment.capture`, `automatic_expiry_period` (at least 12 minutes) per order; what isn't captured is refunded | package types; [late authorisation](https://razorpay.com/docs/payments/payments/late-authorisation) |
-| `GET /orders/:id/payments`, `GET /payments/:id`, `GET /payments` with `from`, `to`, `count` (up to 100), `skip` | package |
-| Checkout: `timeout` in seconds; signature of the callback | [Integration steps](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps) |
-| Refund: `X-Refund-Idempotency`, at least 10 characters, same body; 409 while in progress | [Idempotent refund](https://razorpay.com/docs/api/refunds/normal-refunds-idempotent) |
+| `x-razorpay-event-id` is unique per event, same for retries and replays; the order of events isn't guaranteed; signature over the raw body | [Validate and test](https://razorpay.com/docs/webhooks/validate-test.md) |
+| Answer 2xx within 5 s; retries for 24 h, then the webhook is switched off, with an email | [Best practices](https://razorpay.com/docs/webhooks/best-practices.md) |
+| Missed events of the last 7 days can be sent again from the dashboard, only those never answered with 2xx | [Replay](https://razorpay.com/docs/webhooks/replay-events.md) |
+| `payment.failed` can be followed by `payment.captured` for the same payment | [Payment events](https://razorpay.com/docs/webhooks/payments.md) |
+| Order: paise, receipt up to 40 characters and unique; any number of attempts, **never more than one successful payment**; another attempt that is authorised later is refunded by Razorpay | [Create](https://razorpay.com/docs/api/orders/create.md), [orders](https://razorpay.com/docs/payments/orders.md) |
+| While a payment is `authorized`, no other can start on the same order | [Orders](https://razorpay.com/docs/payments/orders.md) |
+| Which call after a timeout; `unique_receipt`; "one code path" for webhook and fetch; the browser's callback is only a hint | [Recover payment status](https://razorpay.com/docs/payments/payment-gateway/payment-status-recovery.md) |
+| Banks are asked for 3 days; `failed` can become `authorized` | [Late authorisation](https://razorpay.com/docs/payments/payments/late-authorisation.md) |
+| Capture by itself if authorised within a time (12 minutes to 3 days, **from the creation of the payment**); after that refunded, 5 to 7 working days | [Capture settings](https://razorpay.com/docs/payments/payments/capture-settings.md) |
+| The same per order: `payment.capture`, `automatic_expiry_period`, `manual_expiry_period`, `refund_speed` | [Orders API](https://razorpay.com/docs/payments/payments/capture-settings/api.md) |
+| Signature of the callback with the order id from **our** server; `timeout` and its weakness | [Integration steps](https://razorpay.com/docs/payments/payment-gateway/web-integration/standard/integration-steps.md) |
+| `GET /orders/:id/payments`, `GET /payments/:id`, `GET /payments` with `from`, `to`, `count`, `skip` | [Payments of an order](https://razorpay.com/docs/api/orders/fetch-payments.md), [all payments](https://razorpay.com/docs/api/payments/fetch-all-payments.md) |
+| Refund: `X-Refund-Idempotency`, at least 10 characters (letters, digits, `-`, `_`), same body; 409 while in progress | [Create a refund](https://razorpay.com/docs/api/refunds/create-normal.md) |
 
 ### Not verified yet
 | What | When and how |
 |---|---|
-| The full pages at razorpay.com and docs.medusajs.com | before 6.2: allow both sites for this environment, read them, correct this ADR |
-| `x-razorpay-event-id` on **every** real message, also refunds and disputes | 6.3, first test messages. Until then the fallback of 4.3 covers it |
-| When Razorpay counts `automatic_expiry_period` from, and how long banks can confirm late | 6.2 docs, 6.9 test payments |
-| Whether a payment can still finish after the checkout `timeout` | 6.9. The design expects that it can |
-| Whether `from`/`to` filter by the creation of a payment. We assume so; hence the nightly 7 days | 6.7 |
-| Ids of our choice for orders and lines: work (E9), but aren't in Medusa's types or documentation | N9; reviewer |
+| `x-razorpay-event-id` on **every** real message, also refunds and disputes (the documentation says so) | 6.3, first test messages. The fallback of 4.3 covers it |
+| `unique_receipt`: in Razorpay's advice on [retries](https://razorpay.com/docs/payments/payment-gateway/s2s-integration/test-s2s/best-practices/retries-and-idempotency.md), but not in its list of order fields or its package | 6.2, with test keys. Without it: Pay again makes a new order, and nobody can pay the old one |
+| 3 or 5 days for late confirmations: two of Razorpay's pages differ | the nightly check looks back 7 days |
+| Whether our account settles directly: then Razorpay captures everything, whatever we set | owner's dashboard, before 6.9. The design works either way (question 3 would then be answered by 3.4) |
+| Whether `from`/`to` filter by the creation of a payment. We assume so | 6.7 |
+| Ids of our choice for orders and lines: work (E9), but aren't in Medusa's types | N9; reviewer |
 | What the Redis workflow engine does with a workflow whose process died: we read no resume, but didn't try it | not relied on |
 | `CHECK (stocked_quantity >= 0)` in all of Medusa's flows; Postgres 17 and Redis 7.4 | 6.4, tests |
 | Speed of the counter sale and of 50 at once on the real server | T40, 14 |
@@ -604,6 +614,6 @@ Task 6.1 itself: second tab (2.2), queue (4.4), status (5), reviewer (next step)
 1. **May we add the safety lock to Medusa's stock tables?** It is a rule inside the database that makes it impossible to promise a piece twice, even if our code has a mistake. It changes nothing else. *We recommend yes.*
    Without it, promise 3 rests on the Redis lock alone.
 2. **May we add the missing moves to the PRD's status list?** *We recommend:* Out for delivery → Delivered or Delivery failed · On hold → back to Paid / COD confirmed, or Cancelled · Return rejected → Closed · QC failed → Closed (the piece goes back to the customer, with the reason).
-3. **Money that the bank confirms more than 60 minutes after Pay:** the order is closed by then. *We recommend* that Razorpay sends such money back by itself, without an order. The other way: we still make the order if the piece is there. Payments that were on time are never affected.
+3. **Money that the bank confirms more than 60 minutes after Pay:** the order is closed by then. *We recommend* that Razorpay sends such money back by itself (`automatic_expiry_period` 60 minutes; the customer has it in 5 to 7 working days), without an order. The other way: we still make the order if the piece is there. Payments that were on time are never affected.
 
 **Next step:** the owner gives this file to the independent reviewer (Prompt Book C.5). Task 6.2 starts after both have agreed.
