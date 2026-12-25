@@ -26,3 +26,8 @@ const defaults = {
 for (const [name, value] of Object.entries(defaults)) {
   process.env[name] ??= value
 }
+
+// The shop's clock stands still in tests: a test that wants a job calls it. Otherwise the job of every minute does its work in the middle
+// of a test about it, whenever a full minute passes (GitHub, 24 Dec 2026: webhooks.spec.ts at 23:50:00).
+const { JobLoader } = require("@medusajs/framework/jobs")
+JobLoader.prototype.load = async () => {}
