@@ -1,6 +1,6 @@
 # Trying out payments yourself: 16 scenarios
 
-For the owner. About 75 minutes: 45 for 1 to 10, which the gate of Phase 6 waits for, and 30 for 11 to 16. No real money moves: everything runs in Razorpay's **test mode**, on your own computer.
+For the owner. About 75 minutes: 45 for 1 to 10 (done on 26 Dec 2026, all right: `docs/reviews/phase-6-gate.md`) and 30 for 11 to 16. No real money moves: everything runs in Razorpay's **test mode**, on your own computer.
 The page for it is a bare tool, not the design of the shop. It doesn't exist in the real shop (`docs/adr/0031-payment-test-page.md`).
 
 ## Before you start (once)
@@ -65,7 +65,7 @@ Razorpay's window must show the same amount, and no "convenience fee" or "fees b
 | 2 | **A second way to pay works.** New cart, online, Netbanking, any bank, Success | The same as 1, with `netbanking` as the method under "Payments at Razorpay" |
 | 3 | **Paying fails, then works.** New cart, online, card that fails. Then pay in the same window with the card that works | First "failed" with the reason, no order, no money in the money book. Then exactly **one** order |
 | 4 | **Closing the window.** New cart, online, close the window. Tap **Pay** again and pay | "window was closed"; Hold stays "active". The second time the same Razorpay order (`order_…`) under "Ways to pay", then one order |
-| 5 | **Two tabs.** New cart, then open the page in a second tab. Tap **Pay** in both, so that both windows are open. Pay in the first, then in the second | **One** order. Either Razorpay refuses the second payment (good), or it takes it: then "Payments" shows a second line "duplicate", and "Money to send back" has one line |
+| 5 | **Two tabs.** New cart, then open the page in a second tab. Tap **Pay** in both, so that both windows are open. Pay in the first, then in the second | **One** order. Either Razorpay refuses the second payment (good, and what it did on 26 Dec 2026), or it takes it: then "Payments" shows a second line "duplicate", and "Money to send back" has one line |
 | 6 | **The browser disappears.** New cart, online, card that works, and close the whole browser tab in the moment the payment goes through | Nothing for a while. Within about 20 minutes the shop finds the payment by itself: the email arrives, and in admin → Orders there is one new order. Faster: `pnpm razorpay:reconcile`, but not before 5 minutes have passed, because it leaves younger payments alone |
 | 7 | **Too late, but the piece is still there.** Shop settings → hold **2** minutes. New cart, tick "Leave the window open…", **Pay**, wait 4 minutes until the hold is "expired", then pay | One order all the same: the piece was free, so the shop took it again |
 | 8 | **Too late, and the piece is gone.** As 7, with a piece that you haven't used yet. When the hold is "expired": admin → Inventory → the piece → Locations → ⋯ → Edit → "In stock" **0** → Save. Then pay | Status "money_back", no order · "Money to send back": one line `paid_but_sold` · an email with an apology and a coupon. Afterwards put the stock and the 15 minutes back |
@@ -90,4 +90,4 @@ Claude has done these on this page with an imitated Razorpay (25 Dec 2026); you 
 Take a picture of the whole page (part 3 and 4 say what happened, without names or phone numbers) and send it to Claude with the number of the scenario.
 Never send a key or a password.
 
-Sources: [Razorpay's test cards](https://razorpay.com/docs/payments/payments/test-card-details), [the end of typed UPI IDs](https://razorpay.com/docs/announcements/upi-collect-migration/standard-integration), read on 25 Dec 2026. Only the card `…1007` and the code `754081` have been tried with our account so far.
+Sources: [Razorpay's test cards](https://razorpay.com/docs/payments/payments/test-card-details), [the end of typed UPI IDs](https://razorpay.com/docs/announcements/upi-collect-migration/standard-integration), read on 25 Dec 2026. Tried with our account (26 Dec 2026): both cards, netbanking, and the code `754081`.

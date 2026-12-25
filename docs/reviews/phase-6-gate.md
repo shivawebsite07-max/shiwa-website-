@@ -1,5 +1,68 @@
 # Phase 6 gate: payments and order integrity
 
+# Fourth run (26 Dec 2026, after the owner's payments in Razorpay's real window)
+
+**Verdict: GATE PASSED.** The last open point, item 12, is done: all ten scenarios of `docs/payment-test-script.md` are right, with test money. What is still not proven stands under "Not proven yet".
+The shop's own code is the one of the third run (`241eb93`): nothing under `src` of any app or package has changed since. Two tests that failed by chance were corrected (below), so the other checks were run again as well.
+
+| # | Item | Result | Evidence |
+|---|---|---|---|
+| 1 | Design ADR approved and read by the independent reviewer | PASS | As in the third run |
+| 2 | Razorpay provider | PASS / NOT TESTABLE YET: refund (7.2) | `razorpay.spec.ts`; new: 9 payments taken in the real window, by card and netbanking |
+| 3 | Stock holds: atomic, expire, every minute, no gap (T07, T42) | PASS | `stock-race.spec.ts`, `holds.spec.ts`; scenarios 7 to 10 |
+| 4 | Webhook: signature, unique log, fast answer, queue (T29, T39) | PASS / NOT TESTABLE YET: a real message (2B.2) | `webhooks.spec.ts` |
+| 5 | Confirming in one transaction; the right amount (T09, T33) | PASS | `confirm.spec.ts`, `discount-check.spec.ts`; in scenarios 3 to 8 and 10 the amount was the same on the page and in Razorpay's window, and in the money book when there was an order |
+| 6 | Status machine with history; closing at 60 minutes (T12) | PASS | `order-ops.spec.ts`, `confirm.spec.ts` |
+| 7 | Retry and change of method (T10); browser closed (T11); crash (T31) | PASS | `late-payments.spec.ts`, `phase6-edges.spec.ts`; scenarios 3, 4 and 6 |
+| 8 | Second payment (T30), late payment (T32) go back | PASS / NOT TESTABLE YET: sending (7.2) | `late-payments.spec.ts`; scenarios 5 and 8 |
+| 9 | Cash: placed, confirm, cancel, 24 h (T14); cancel before dispatch (OP-04) | PASS / NOT TESTABLE YET: buttons (10.2), refund (7.2) | `cod.spec.ts`; scenarios 9 and 10 |
+| 10 | Regular checks write exceptions and alert | PASS | `reconciliation.spec.ts`, one test more; scenario 6 |
+| 11 | Counter sale against an online payment (T42) | PASS | `counter-sales.spec.ts` |
+| 12 | A real test payment in Razorpay's window | **PASS** / NOT TESTABLE YET: the webhook (2B.2) | The next table |
+
+## Item 12: the ten scenarios
+26 Dec 2026, on the owner's computer, in Razorpay's **test mode**, with Razorpay's test cards and invented buyers. The owner did 1 and 2 and reported the result. Claude did 3 to 10, and for each payment saw "Shiva Jewel (test)" and the right amount in the window (3 in
+the app's own browser, the others in Chrome); on the bank's test page the owner clicked "Success" or "Failure".
+
+| Nr. | What | Order | Amount | Seen |
+|---|---|---|---|---|
+| 1 | Card | SJ1 | ₹478 | Paid, one line in the money book, email and WhatsApp test message |
+| 2 | Netbanking | SJ2 | ₹3,449 | Paid, one line in the money book |
+| 3 | Fails, then works | SJ3 | ₹628 | "failed" with the reason, no paid order, no money booked. Then, in the same window, one order and one line |
+| 4 | Window closed | SJ4 | ₹578 | The hold stayed active. The second tap gave the same Razorpay order, and one order of ours |
+| 5 | Two tabs | SJ5 | ₹728 | One order. Razorpay refused the second payment ("already paid"), so nothing had to go back |
+| 6 | Browser tab gone | SJ8 | ₹728 | The shop knew nothing. About 6 minutes later `pnpm razorpay:reconcile`, started by hand, found the payment and made the order; the alert and the email came |
+| 7 | Too late, piece still there | SJ9 | ₹928 | Paid about 4 minutes after the end of the hold: one order |
+| 8 | Too late, piece gone | none | ₹949 | "money_back", one refund request `paid_but_sold`, a point for the owner, an email with an apology and a coupon |
+| 9 | Cash, then cancelled | SJ6 | ₹1,027 | "cod_placed" and its email, then "cancelled"; the piece was free again |
+| 10 | Paid, then cancelled | SJ7 | ₹478 | One refund request `order_cancelled` over ₹478, and its email |
+
+In scenario 3 a first try failed because the browser blocked the bank's window. It wasn't counted, and was repeated.
+
+## Not proven yet
+- **A real webhook:** "Messages from Razorpay" stayed empty in scenarios 3 to 10, as expected here. Every paid order came from the browser's answer or from the regular check. Task 2B.2.
+- **Sending money back:** the shop writes down that it must go back; nobody has sent it. Task 7.2.
+- **UPI:** can't be paid with test money any more. Task 14.4, with real rupees.
+- **T30 in the real window:** Razorpay refused the second payment, so our own `duplicate` is proven by tests only (`late-payments.spec.ts`).
+- **Scenario 6 by itself:** the check was started by hand. The job that does it every 15 minutes is proven by tests.
+
+## Two tests that failed by chance
+GitHub's run of `7b9f96e`, a commit with documents only, was red: 2 of 437 tests. The first was a fault of the test only; the second very likely too.
+- **`ownership.spec.ts`:** two visitors got the same random address, so their attempts were counted together. Each address is now used once.
+- **`phase6-mixed.spec.ts`:** at its end it read only the last 2 hours of payments, while four hours pass in it. A payment without any message, for an order that was closed before the money showed up, was then missed. The shop reads 24 hours once
+  an hour and 7 days every night. The test now reads 24 hours too, and a new test in `reconciliation.spec.ts` runs the job itself: with 2 hours no order, with 24 hours the order. GitHub's log doesn't say which case it met; this one gives the same result.
+
+**Checks:** GitHub's run of `797dcd0` (this code with the corrected tests), all three jobs green: integration 39 files, 438 passed, and 3 of our own database tests · unit 750 / 186 / 72 · `money.ts` 100% · types, lint (0 errors), format, pins, audit, repo scripts, secret scan, trace, postponed work: OK ·
+both apps build. On the owner's computer as well: the random test with two seeds, and types without the generated ones. There two slow unit tests (`telegram.test.ts`, `gst.test.ts`) take longer than their limit of 5 seconds when all 750 run together; alone, and with a longer limit, all are right. **Not repeated:** the browser tests (22 of 22 in the third run), because nothing they test has changed; GitHub runs them when the branch goes into `main`. The random test of the third run
+(16 runs) and the check whether the tests would notice weren't repeated either.
+
+**Requirements not "done + tested":** as in the first run.
+
+**Debt:** the table of the first run, without its first line, and the points of the third run. New, low: a payment without any message, for an order that was closed first, can take up to an hour to become an order · the wording of the order emails (10.1) ·
+Razorpay shows a cashback offer of Navi that the owner doesn't want (2B.2).
+
+---
+
 # Third run (25 Dec 2026, after the corrections of ADR 0032)
 
 **Verdict: GATE FAILED,** on one point: nobody has paid in Razorpay's real window yet (item 12). That needs the owner's computer. No test fails, and no fault is known in what is built.

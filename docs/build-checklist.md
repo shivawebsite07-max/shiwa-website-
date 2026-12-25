@@ -165,7 +165,7 @@ Gate
 - [x] 6.6 Payment failure, retries, double payment and late payment (ADR 0028; money goes back by hand in Razorpay's dashboard until 7.2)
 - [x] 6.7 Reconciliation jobs (ADR 0029, runbook 4)
 - [x] 6.8 COD flow, cancellation before dispatch and counter-sale API (ADR 0030)
-- [x] 6.9 Bare test page to pay locally (temporary; ADR 0031). The owner still goes through `docs/payment-test-script.md`
+- [x] 6.9 Bare test page to pay locally (temporary; ADR 0031). Scenarios 1 to 10 of `docs/payment-test-script.md` done (26 Dec 2026)
 
 Gate
 - [x] Checkout design ADR approved by you (24 Dec 2026) and read by the independent reviewer (25 Dec 2026)
@@ -179,7 +179,7 @@ Gate
 - [~] COD: placed → confirm/cancel → auto-cancel at 24 h (T14); cancel before dispatch asks for the refund (OP-04), sent in 7.2
 - [x] Reconciliation jobs write exceptions and alert
 - [x] Counter sale racing an online payment: only one wins (T42)
-- [ ] Real Razorpay **test** payment locally (the owner's scenarios 1 to 10). The webhook through the tunnel moved to 2B.2: Razorpay delivers nothing there. Gate: three runs; only this line is missing (`docs/reviews/phase-6-gate.md`)
+- [x] Real Razorpay **test** payment locally: scenarios 1 to 10 done (26 Dec 2026). The webhook through the tunnel moved to 2B.2: Razorpay delivers nothing there. **Gate PASSED in the fourth run** (`docs/reviews/phase-6-gate.md`)
 
 ## Phase 7 · Refunds, returns and the money ledger
 

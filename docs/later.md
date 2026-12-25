@@ -48,6 +48,8 @@ The 24 decisions and all numbers are in `docs/decisions.md`. These are the ones 
 | Second gateway | Razorpay alone at launch; Cashfree in Task 16.4 | 6.2 |
 | Security test (VAPT) | Before launch if the budget allows, otherwise before the first festive sale (decision 5) | 14.3 |
 | Checkout design (ADR 0024) | Accepted, code may start; the review before the code is skipped. Safety lock on Medusa's stock tables: yes. Missing order moves: added. Money confirmed after the order closed (60 minutes): Razorpay sends it back, no order. `docs/decisions.md` Part 0, item 9 | 6.2, 6.4, 6.5, 6.7 |
+| Direct settlement at Razorpay | Off, seen in test mode (26 Dec 2026): Razorpay pays the bank account by a schedule. `docs/decisions.md` Part 0, item 10 | 7.1, 7.5 |
+| Cashback offers in Razorpay's window | Not wanted. Navi's isn't in our list of Offers | 2B.2, 13.3 |
 | Policy texts | Wording approved by the owner; a lawyer's check is still recommended | 13.2, 14.4 |
 
 ## 2 · Still needed from the owner
@@ -56,10 +58,9 @@ Ask each one once, when it is due, and not before. Until then use the placeholde
 
 | Due | What | Until then |
 |---|---|---|
-| Before 7.1 | Razorpay dashboard, Account & Settings: is "direct settlement" (or "Settle to bank directly") on? | Built to work either way (ADR 0024, 3.4) |
 | Before 8.1 | CA: the four points at the end of `docs/pricing.md`, the GSTIN and rates (Q4, Q13), the invoice number (Q5), how long invoices are kept, whether a QR code is needed on the invoice | 3% and HSN 7117 everywhere; 72 months; no QR code |
 | Before 9.1 | Same-day pincodes | Empty list, so same-day isn't offered |
-| Before 10.1 | Are the texts of the order messages right (confirmed, cash order placed, cancelled, payment open, money goes back)? Read them in the test inbox during the 10 scenarios | Drafts (`apps/backend/src/messaging/order-templates.ts`) |
+| Before 10.1 | May the order messages get the better wording listed under Task 10.1? Asked on 26 Dec 2026, no answer yet | Drafts (`apps/backend/src/messaging/order-templates.ts`) |
 | Before 10.1 | WhatsApp set-up at Meta and approved templates; a working email account for the shop | Everything lands in the test inbox |
 | 10.2 | May a COD customer be offered a payment link with a discount? The task says: ask before building | Not built |
 | Before 11.1 | Backup person and their role (Q10) | Owner alone |
@@ -87,8 +88,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Razorpay's Indian pages: add `.md` to the address. How its test account really behaves: ADR 0025.
 - The 15 faults of `docs/reviews/phase-6-review.md` are corrected (ADR 0032). The rule for every new kind of coupon: its line in `discountIsRight()` (`apps/backend/src/offers/rules.ts`), or nobody can pay with it. After an update
   of Medusa run `discount-check.spec.ts` first.
-- The owner goes through `docs/payment-test-script.md`: scenarios 1 to 10 with test money are needed for the gate C.4. Scenario 1 is right (26 Dec 2026, card, ₹478, Razorpay's real window), so the callback's signature works
-  with the real secret too. UPI can't be tried in test mode any more: Task 14.4.
+- Scenarios 1 to 10 of `docs/payment-test-script.md` are done, all right (26 Dec 2026, Razorpay's real window, test money): `docs/reviews/phase-6-gate.md`. UPI can't be tried in test mode any more: Task 14.4.
 - C.5 is done (25 Dec 2026). It read the money code of Phase 5 only where payments use it.
 
 ### Task 7.1
@@ -96,6 +96,11 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - The ledger (`money_ledger`, `apps/backend/src/orders/books.ts`) has only "payment captured" yet, and only for payments that became an order. Missing: money that arrived twice, too late, or
   that fits no order (`gateway_payment`, outcomes `duplicate`, `sold_out`, `too_late`, `mismatch`, `unknown`), and refunds sent by hand (`refund_request`, status `done`). Without them the ledger can't
   agree with Razorpay's settlements. Its rule `money_ledger_direction` asks for an order id, which `unknown` payments don't have. Also write these rows for what happened before 7.1.
+
+- On the owner's computer a Postgres 16 service of Windows answers at port 5432, so `pnpm test:integration` is refused there ("password authentication failed"). Start a Postgres of your own from the same image on another port and set
+  `DB_PORT`, `DB_PASSWORD`, `DATABASE_URL`, `TEST_DATABASE_URL` and `REDIS_URL` for the run (26 Dec 2026), or ask the owner whether that service may be stopped.
+  With all 750 unit tests at once, two slow ones (`telegram.test.ts`, `gst.test.ts`) can pass their limit of 5 seconds there; alone, or with `--testTimeout 60000`, they pass.
+- GitHub's big test run took 38 minutes on 26 Dec 2026 (21 to 25 the day before) and is stopped after 45 (`.github/workflows/ci.yml`). Before it gets many more tests, split it into two jobs, after asking the owner.
 
 ### Task 7.2
 - Cancelled orders that were paid online ask for a refund too (reason `order_cancelled`, ADR 0030). T20: then ledger and credit note must be right.
@@ -158,6 +163,10 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - **WhatsApp login codes** (moved here from Task 4.1): the sender "meta" (`apps/backend/src/lib/whatsapp/config.ts`),
   `POST /hooks/whatsapp` with Meta's signature check, and delivery reports in the message log. Login with a phone number is
   built and tested but switched off; so are tracking codes to the order's phone. Read Meta's documentation first (rule 14).
+- Wording of the order messages, found while reading them on 26 Dec 2026. Ask the owner first (part 2). Payment not completed: "If money was deducted, it will be refunded automatically" isn't true, because a payment that is found later
+  becomes an order: "If money has left your account, please don't pay again. We will check it, and either confirm your order or send the money back." · Cash order received: say after how many hours an order that isn't
+  confirmed is cancelled (a setting, 24) · "please tell us": add the shop's phone or email · Paid order cancelled: "usually reaches …", not "will reach …" · Cash order cancelled: "You don't have to pay anything." ·
+  Money sent back: the coupon works once, on an order of ₹101 or more, and has no end date.
 - Settle templates 4 and 20 (notes there: a link with `#`, texts that are mostly variables).
 - Submit the 20 templates (`docs/whatsapp-templates.md`), first `sj_login_otp`. Its text says "5 minutes" fixed, while the
   time is a setting.
@@ -203,8 +212,9 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
   **before** live payments are switched on. Does every line of `pnpm razorpay:events` say "event id: yes"? Then correct "Not verified yet" in ADR 0024 and ADR 0026.
 - Record a failed and an authorized payment and real webhooks as fixtures (UPI: Task 14.4) (`apps/backend/tests/fixtures/razorpay/README.md`).
 - The test page for payments (ADR 0031) needs `DEV_HARNESS=true` and `NEXT_PUBLIC_APP_ENV=staging` on staging, behind Cloudflare Access. Production: both settings must say so, or the build and the start stop.
-- Razorpay's window offered "Upto ₹50 cashback on Navi" (UPI, test mode, 26 Dec 2026). The amount stayed ours. We don't know who set it: the owner looks in the dashboard under Offers. Not listed there: ask Razorpay's support
-  before launch, because we want no offers that aren't ours (`docs/owner-setup.md`, step 6).
+- Razorpay's window offered "Upto ₹50 cashback on Navi" (UPI, test mode, 26 Dec 2026). The amount stayed ours. It isn't listed under Offers, and the owner doesn't want it: the owner asks Razorpay's support
+  before launch to switch it off (`docs/owner-setup.md`, step 6).
+- "Direct settlement" was off in test mode. The owner looks once more in live mode (ADR 0024).
 - Razorpay's payment page shows a person's name instead of Shiva Jewel: the owner corrects the business or brand name in its dashboard before launch.
 - The live shop refuses to start without `RAZORPAY_WEBHOOK_SECRET` (ADR 0026). The webhook in Razorpay's **live** mode is a new one, with its own secret and the 13 events of
   `docs/owner-setup.md`, step 7.
@@ -264,6 +274,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Messages about orders have no "View order" link yet (`apps/backend/src/messaging/order-templates.ts`).
 - Order pages and `/pay` (the page of the reminder's link) work but have the starter's look. After Razorpay's window: `POST /store/carts/:id/payment-callback`, then `GET …/payment-status` until it says
   `confirmed`, then the guest's pass (`POST …/order-access`) and forget the cart's cookie. With cash the answer of `pay` has the order already; `order: null` means it is still being made.
+- The test page goes on showing "Cancel order" and "Keep order" after an order is cancelled. The real page mustn't.
 - Cancelling (OP-04) works in the account. A guest with the pass may do it too, but the page has no button for guests yet.
 
 ### Task 13.4
