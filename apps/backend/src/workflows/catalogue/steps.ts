@@ -4,7 +4,7 @@ import { createStep, StepResponse } from "@medusajs/framework/workflows-sdk"
 
 import {
   describeAboveMrp,
-  findPartPaisaPrices,
+  findImpossiblePrices,
   findPricesAboveMrp,
 } from "../../catalogue/mrp-check"
 import { productHandle, variantSku, type Size } from "../../lib/catalogue"
@@ -14,17 +14,19 @@ import type JewelleryModuleService from "../../modules/jewellery/service"
 import type { ChangedBy } from "../../modules/jewellery/service"
 import type { SaveDetailsInput } from "../../modules/jewellery/validation"
 
+/** Refuses a price above the MRP, below ₹1 or with part of a paisa. */
 export async function assertWithinMrp(
   container: MedusaContainer,
   variantIds: string[],
 ): Promise<void> {
   const sql = sqlFrom(container)
   const above = await findPricesAboveMrp(sql, variantIds)
-  const problem = describeAboveMrp(above) || (await findPartPaisaPrices(sql, variantIds)).join("; ")
+  const impossible = await findImpossiblePrices(sql, variantIds)
+  const problem = describeAboveMrp(above) || impossible.join("; ")
   if (problem) throw new MedusaError(MedusaError.Types.INVALID_DATA, problem)
 }
 
-/** Fails the workflow (and so undoes it) if a selling price is above the MRP. */
+/** Fails the workflow (and so undoes it) if a selling price is above the MRP or can't be a price. */
 export const assertWithinMrpStep = createStep(
   "assert-within-mrp",
   async ({ variantIds }: { variantIds: string[] }, { container }) => {

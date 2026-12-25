@@ -187,6 +187,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
   `/admin/checkout-exceptions/:id/resolve`), which every login may do today. Releasing an order on hold has `ownerOnly` already. Decide who may cancel an order that was paid.
 - A checked way for customers who lost their only email or phone (ADR 0014).
 - Addresses typed by staff in the admin aren't checked (ADR 0016).
+- Staff login has no limit for wrong passwords (audit of 25 Dec 2026, finding 8). Registering needs an open invitation for the address (`src/auth/staff-invite.ts`).
 
 ### Task 11.2
 - History of stock changes (AD-02).

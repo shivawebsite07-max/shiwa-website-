@@ -37,16 +37,28 @@ export function describeAboveMrp(found: AboveMrp[]): string {
     .join("; ")
 }
 
-/** Prices such as ₹10.005, which Medusa accepts but nobody can pay (CLAUDE.md rule 1: whole paise only). */
-export async function findPartPaisaPrices(sql: Sql, variantIds: string[]): Promise<string[]> {
+/** ₹1 is also the least that Razorpay takes. Medusa itself accepts ₹0 and prices below it, and the piece could be ordered for nothing. */
+export const LOWEST_PRICE_RUPEES = 1
+
+export const isTooLow = (amount: number | string): boolean => Number(amount) < LOWEST_PRICE_RUPEES
+
+export const describeTooLow = (name: string, amount: number | string): string =>
+  `${name}: ₹${amount} is too low, the lowest price is ₹${LOWEST_PRICE_RUPEES}`
+
+/** Prices that Medusa accepts but nobody can pay: below ₹1, or such as ₹10.005 (CLAUDE.md rule 1: whole paise only). */
+export async function findImpossiblePrices(sql: Sql, variantIds: string[]): Promise<string[]> {
   const rows = await sql<{ name: string; amount: string }>(
     `select coalesce(v.sku, v.id) as name, p.amount::text as amount from product_variant v
      join product_variant_price_set l on l.variant_id = v.id and l.deleted_at is null
      join price p on p.price_set_id = l.price_set_id and p.deleted_at is null and p.currency_code = 'inr'
-     where v.id = any(?) and p.amount * 100 <> trunc(p.amount * 100)`,
-    [variantIds],
+     where v.id = any(?) and (p.amount < ? or p.amount * 100 <> trunc(p.amount * 100))`,
+    [variantIds, LOWEST_PRICE_RUPEES],
   )
-  return rows.map((row) => `${row.name}: ₹${row.amount} has more than 2 decimals`)
+  return rows.map(({ name, amount }) =>
+    isTooLow(amount)
+      ? describeTooLow(name, amount)
+      : `${name}: ₹${amount} has more than 2 decimals`,
+  )
 }
 
 /** Prices of one price list, for when an ended sale is opened again: its prices count again from then on. */

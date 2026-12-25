@@ -14,10 +14,11 @@ then 16 and 17 after launch.
 | 0 | Groundwork | Done (gate passed 21 Dec 2026) |
 | 1 | Repository and local foundation | Done (gate passed 21 Dec 2026; branch protection on 22 Dec 2026) |
 | 2A | Cloudflare, coming-soon site, email, tunnel | Code done; **gate failed 22 Dec 2026**, stays open (needs the domain) |
-| 3 | Catalogue and data model | Done (gate passed 23 Dec 2026; dummy products accepted until Phase 13) |
-| 4 | Customer identity and privacy | Done (gate passed 23 Dec 2026; real WhatsApp in Phase 10) |
-| 5 | Cart, pricing, GST, promotions, shipping, COD | Done (gate passed 23 Dec 2026; CA's answers before Phase 8) |
-| 6–17 | Everything else | Not started |
+| 3 | Catalogue and data model | Done (gate passed 23 Dec 2026; dummy products accepted until Phase 13). **Audit 25 Dec 2026: its findings are corrected**, `docs/reviews/phase-1-5-audit.md` |
+| 4 | Customer identity and privacy | Done (gate passed 23 Dec 2026; real WhatsApp in Phase 10). **Audit 25 Dec 2026: its findings are corrected**, `docs/reviews/phase-1-5-audit.md` |
+| 5 | Cart, pricing, GST, promotions, shipping, COD | Done (gate passed 23 Dec 2026; CA's answers before Phase 8). **Audit 25 Dec 2026: its findings are corrected** (T33 and T35 with Phase 6), `docs/reviews/phase-1-5-audit.md` |
+| 6 | Payments and order integrity | Done (gate passed 26 Dec 2026, in `main`; a real webhook in 2B.2, sending refunds in 7.2) |
+| 7–17 | Everything else | Not started |
 
 ---
 

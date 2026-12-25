@@ -11,6 +11,7 @@ import * as Sentry from "@sentry/node"
 import { guardCustomerSession, staffLoginOnly } from "../auth/session"
 import { Refusal } from "../checkout/refusal"
 import { reportRequestError } from "../lib/sentry"
+import { invitedStaffOnly } from "../auth/staff-invite"
 import { guardOwnership } from "./_guards/ownership"
 import { ownerOnly } from "./_guards/owner-only"
 import {
@@ -67,6 +68,7 @@ export default defineMiddlewares({
       middlewares: [guardCustomerSession, guardOwnership, refusePrices],
     },
     { matcher: "/auth/{*splat}", middlewares: [staffLoginOnly] },
+    { matcher: "/auth/:actor_type/:auth_provider/register", middlewares: [invitedStaffOnly] },
     // Payment webhooks (Task 6.3, ADR 0026). The signature is over the message exactly as it came. Medusa's own way is closed.
     {
       method: ["POST"],

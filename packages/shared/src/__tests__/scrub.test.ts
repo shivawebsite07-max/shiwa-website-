@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest"
 
-import { FILTERED, isSensitiveKey, scrubSentryEvent, scrubText, scrubValue } from "../scrub"
+import {
+  FILTERED,
+  isSensitiveKey,
+  scrubLogText,
+  scrubSentryEvent,
+  scrubText,
+  scrubValue,
+} from "../scrub"
 
 describe("scrubText", () => {
   it.each([
@@ -41,6 +48,47 @@ describe("scrubText", () => {
 
   it("doesn't treat numbers starting 1-5 as phones, or 7-digit numbers as PIN codes", () => {
     expect(scrubText("id 1234567890 n 1234567")).toBe("id 1234567890 n 1234567")
+  })
+})
+
+describe("a statement of the database (its errors repeat every name and street)", () => {
+  it.each([
+    [
+      `insert into "cart_address" ("first_name", "address_1") values ('Asha Rani', '12, Test Road') - boom`,
+      "[database statement]",
+    ],
+    [
+      `Saving failed: update "cart" set "metadata" = 'Asha' where id = 1`,
+      "Saving failed: [database statement]",
+    ],
+    [`select "first_name"\n from "x" where "last_name" = 'Rani' - boom`, "[database statement]"],
+    ["delete from x where name = 'Asha'", "[database statement]"],
+    ["Please select a colour", "Please select a colour"],
+    ["The update of the settings is saved", "The update of the settings is saved"],
+  ])("%s", (input, output) => {
+    expect(scrubText(input)).toBe(output)
+    expect(scrubLogText(input)).toBe(output)
+  })
+
+  it("is removed from a Sentry event", () => {
+    const value = `insert into "cart_address" ("first_name") values ('Asha Rani') - invalid byte`
+    const event = {
+      exception: { values: [{ type: "DriverException", value }] },
+      breadcrumbs: [{ category: "console", message: value, data: { arguments: [value] } }],
+    }
+    expect(JSON.stringify(scrubSentryEvent(event))).not.toContain("Asha")
+  })
+})
+
+describe("scrubLogText", () => {
+  it("hides people, and keeps ids and web addresses readable", () => {
+    const line =
+      "GET /store/payment-collections/pay_col_01KDABCDEFGHJKMNPQRSTVWXYZ/payment-sessions (200) 100000"
+    expect(scrubLogText(line)).toBe(line)
+    expect(scrubLogText("/admin/customers?q=asha%40example.com and +91 98765 43210")).toBe(
+      "/admin/customers?q=[email] and 98******10",
+    )
+    expect(scrubLogText("x".repeat(20_000)).length).toBe(10_000)
   })
 })
 

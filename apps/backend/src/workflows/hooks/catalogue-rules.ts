@@ -9,6 +9,7 @@ import { StepResponse } from "@medusajs/framework/workflows-sdk"
 import {
   createProductCategoriesWorkflow,
   createProductsWorkflow,
+  createProductVariantsWorkflow,
   deleteProductCategoriesWorkflow,
   deleteProductsWorkflow,
   updateProductCategoriesWorkflow,
@@ -57,10 +58,9 @@ async function undo(
 }
 
 createProductsWorkflow.hooks.productsCreated(async ({ products }, { container }) => {
-  const paths = await productPaths(
-    container,
-    products.map((p) => p.id),
-  )
+  const ids = products.map((p) => p.id)
+  await assertWithinMrp(container, await variantIdsOf(container, ids))
+  const paths = await productPaths(container, ids)
   return new StepResponse(undefined, await recordPaths(container, paths))
 }, undo)
 
@@ -77,6 +77,16 @@ updateProductsWorkflow.hooks.productsUpdated(
     )
   },
   undo,
+)
+
+createProductVariantsWorkflow.hooks.productVariantsCreated(
+  async ({ product_variants }, { container }) => {
+    await assertWithinMrp(
+      container,
+      product_variants.map((v) => v.id),
+    )
+    return new StepResponse(undefined)
+  },
 )
 
 updateProductVariantsWorkflow.hooks.productVariantsUpdated(

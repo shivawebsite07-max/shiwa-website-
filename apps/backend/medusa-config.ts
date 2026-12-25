@@ -1,3 +1,4 @@
+import { logger } from "@medusajs/framework/logger"
 import { defineConfig, loadEnv } from "@medusajs/framework/utils"
 
 import { assertLoginSettings } from "./src/auth/config"
@@ -11,6 +12,7 @@ import {
 } from "./src/lib/env"
 import { assertNoLiveKeys, assertNoTestPage } from "./src/lib/live-key-guard"
 import { assertPaymentSettings } from "./src/lib/razorpay"
+import { safeLogger } from "./src/lib/safe-logger"
 import { assertMessageSettings } from "./src/lib/whatsapp/config"
 
 loadEnv(process.env.NODE_ENV || "development", process.cwd())
@@ -34,6 +36,8 @@ const mode = workerMode(env)
 // Checked against the 2.25.1 package docs (node_modules/@medusajs/<module>/AGENTS.md) and the
 // Medusa deployment guide: Redis for events, workflows, locking and caching. See ADR 0002.
 module.exports = defineConfig({
+  // No customer's data in the log, whoever writes the line (rule 10, ADR 0006)
+  logger: safeLogger(logger),
   projectConfig: {
     databaseUrl: requireEnv(env, "DATABASE_URL"),
     redisUrl, // sessions

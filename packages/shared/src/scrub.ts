@@ -8,7 +8,8 @@
  *  2. Text patterns, in every other string: Indian phone numbers are masked (98******10), email addresses
  *     become "[email]", bearer tokens, JWTs, Razorpay keys and long secret-looking strings become "[token]",
  *     and 6-digit PIN codes become "[pincode]" (an address in free text usually carries one). User names and
- *     passwords inside URLs, Telegram bot tokens and IPv4 addresses are removed too.
+ *     passwords inside URLs, Telegram bot tokens and IPv4 addresses are removed too. A statement of the
+ *     database is removed to its end: the driver puts it into its errors with every value (names, streets).
  * No imports, so it runs anywhere (Node, the browser, the edge runtime).
  *
  * The backend keeps an identical copy in apps/backend/src/lib/scrub.ts, because it is compiled to CommonJS
@@ -94,7 +95,15 @@ export function isSensitiveKey(key: string): boolean {
   return SENSITIVE_KEY_PARTS.some((part) => part !== "pan" && compact.includes(part))
 }
 
-const PATTERNS: [RegExp, (match: string) => string][] = [
+/** The third part marks what only counts for text that leaves our servers: it also hides our own ids, web addresses and amounts */
+type Pattern = [RegExp, (match: string) => string, "outside"?]
+
+const PATTERNS: Pattern[] = [
+  // A statement of the database, up to the end of the text
+  [
+    /\b(?:insert\s+into|delete\s+from|update\s+\S+\s+set|select\s(?=[\s\S]*\sfrom\b)|values\s*\()[\s\S]*/i,
+    () => "[database statement]",
+  ],
   // User name and password inside a URL, e.g. redis://user:secret@host (connection errors print these)
   [
     /\b[a-z][a-z0-9+.-]*:\/\/[^\s/?#@]+@/gi,
@@ -108,11 +117,11 @@ const PATTERNS: [RegExp, (match: string) => string][] = [
   [/\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}/g, () => "[token]"],
   // Razorpay keys and secrets, Medusa publishable keys, and similar prefixed keys
   [/\b(rzp_(live|test)_|pk_|sk_|whsec_)[A-Za-z0-9]{6,}/g, () => "[token]"],
-  // Email addresses
-  [/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, () => "[email]"],
+  // Email addresses, also as they are written inside a web address (%40)
+  [/[A-Za-z0-9._%+-]+(?:@|%40)[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, () => "[email]"],
   // Long hex or base64-looking secrets (32+ characters)
-  [/\b[A-Fa-f0-9]{32,}\b/g, () => "[token]"],
-  [/\b[A-Za-z0-9+/_-]{40,}={0,2}/g, () => "[token]"],
+  [/\b[A-Fa-f0-9]{32,}\b/g, () => "[token]", "outside"],
+  [/\b[A-Za-z0-9+/_-]{40,}={0,2}/g, () => "[token]", "outside"],
   // IPv4 addresses (a customer's IP address is personal data)
   [/\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b/g, () => "[ip]"],
   // Indian mobile numbers: optional +91 / 91 / 0, then 10 digits starting 6-9, spaces or dashes allowed
@@ -124,12 +133,22 @@ const PATTERNS: [RegExp, (match: string) => string][] = [
     },
   ],
   // 6-digit Indian PIN codes (first digit 1-9)
-  [/(?<![\d*])[1-9]\d{5}(?![\d])/g, () => "[pincode]"],
+  [/(?<![\d*])[1-9]\d{5}(?![\d])/g, () => "[pincode]", "outside"],
 ]
+
+const LOG_PATTERNS = PATTERNS.filter(([, , where]) => where !== "outside")
+
+const apply = (patterns: Pattern[], text: string) =>
+  patterns.reduce((out, [pattern, replace]) => out.replace(pattern, replace), text)
 
 /** Masks personal data and secrets inside a piece of text. */
 export function scrubText(text: string): string {
-  return PATTERNS.reduce((out, [pattern, replace]) => out.replace(pattern, replace), text)
+  return apply(PATTERNS, text)
+}
+
+/** The same for a line of our own log, where ids and web addresses must stay readable. */
+export function scrubLogText(text: string): string {
+  return apply(LOG_PATTERNS, text.slice(0, 10_000))
 }
 
 /**

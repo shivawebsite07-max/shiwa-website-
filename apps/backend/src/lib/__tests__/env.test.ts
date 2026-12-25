@@ -136,6 +136,15 @@ describe("secretEnv (JWT_SECRET, COOKIE_SECRET)", () => {
       /too weak for production/,
     )
   })
+  it.each(["staging", "production", " Production "])(
+    "refuses a weak secret also when only APP_ENV says %j (audit, finding 12)",
+    (APP_ENV) => {
+      const env = { JWT_SECRET: "dev-only-change-me-jwt", NODE_ENV: "development", APP_ENV }
+      expect(() => secretEnv(env, "JWT_SECRET")).toThrow(/too weak for production/)
+      expect(secretEnv({ ...env, JWT_SECRET: strong }, "JWT_SECRET")).toBe(strong)
+      expect(secretEnv({ ...env, APP_ENV: "development" }, "JWT_SECRET")).toBe(env.JWT_SECRET)
+    },
+  )
   it("never puts the secret value in the error", () => {
     const value = "dev-only-but-very-long-value-1234567890"
     const error = (() => {

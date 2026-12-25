@@ -431,6 +431,7 @@ medusaIntegrationTestRunner({
 
       it("still work for staff", async () => {
         const email = newEmail()
+        await getContainer().resolve(Modules.USER).createInvites({ email })
         const { data, status } = await api.post(
           "/auth/user/emailpass/register",
           { email, password: "supersecret" },
