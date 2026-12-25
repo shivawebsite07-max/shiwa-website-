@@ -2,7 +2,7 @@
  * Whether a coupon may be used, what to tell the customer if not, and the saving for paying online (Task 5.5; OF-01,
  * OF-03, CT-03, CO-13, PD-16, T08; docs/adr/0022). Pure: coupons.ts and facts.ts collect what is needed.
  */
-import { formatINR, percentOf, type Paise } from "../lib/money"
+import { formatINR, percentOf, shareOut, type Paise } from "../lib/money"
 import { formatIstDateTime } from "../lib/time"
 import type { Setting } from "../settings"
 
@@ -115,7 +115,10 @@ export function couponProblem(coupon: Coupon | null, facts: CouponFacts): Coupon
     return { code: "online_only", text: "This coupon works only when you pay online." }
   }
   if (facts.matching_pieces === 0) {
-    const text = `This coupon is only for: ${coupon.category_names.join(", ")}.`
+    const text =
+      coupon.category_names.length > 0
+        ? `This coupon is only for: ${coupon.category_names.join(", ")}.`
+        : "This coupon isn't for the pieces in your cart."
     return { code: "wrong_items", text }
   }
   const missing = coupon.min_order_paise - facts.pieces_paise
@@ -132,6 +135,53 @@ export function couponProblem(coupon: Coupon | null, facts: CouponFacts): Coupon
     return { code: "no_effect", text }
   }
   return null
+}
+
+/** One line of the cart, with the discount that Medusa has saved for it. `fits`: the coupon is for this piece */
+export type DiscountedLine = {
+  quantity: number
+  gross_paise: Paise
+  discount_paise: Paise
+  fits: boolean
+}
+
+/**
+ * Whether Medusa's discount belongs to this coupon and to these pieces (docs/adr/0032). Medusa saves changed pieces first and their new
+ * discount a moment later; whoever pays in between would pay far too little. So the amount is worked out here once more, by itself.
+ * A paisa of difference is rounding: Medusa keeps fractions of a paisa.
+ */
+export function discountIsRight(
+  coupon: Pick<
+    Coupon,
+    "kind" | "value_bp" | "value_paise" | "buy_quantity" | "get_quantity"
+  > | null,
+  lines: readonly DiscountedLine[],
+): boolean {
+  const near = (a: Paise, b: Paise) => Math.abs(a - b) <= 1
+  const sum = (amounts: readonly Paise[]) => amounts.reduce((total, one) => total + one, 0)
+  const saved = sum(lines.map(({ discount_paise }) => discount_paise))
+  // Free delivery isn't a discount on the pieces
+  if (!coupon || coupon.kind === "free_shipping") return saved === 0
+  const prices = lines.map(({ fits, gross_paise }) => (fits ? gross_paise : 0))
+  if (coupon.kind === "buy_get") {
+    const units = lines.flatMap(({ fits, gross_paise, quantity }) =>
+      fits && gross_paise > 0 ? Array<Paise>(quantity).fill(gross_paise / quantity) : [],
+    )
+    const enough = units.length >= coupon.buy_quantity + coupon.get_quantity
+    const free = enough ? units.sort((a, b) => a - b).slice(0, coupon.get_quantity) : []
+    // Of two pieces at the same price either one can be the free one, so only the sum counts
+    return near(saved, sum(free))
+  }
+  const total = sum(prices)
+  const wanted =
+    coupon.kind === "percent"
+      ? prices.map((price) => percentOf(price, coupon.value_bp))
+      : shareOut(Math.min(coupon.value_paise, total), prices)
+  const whole = coupon.kind === "percent" ? percentOf(total, coupon.value_bp) : sum(wanted)
+  return (
+    near(saved, whole) &&
+    lines.every(({ discount_paise }, index) => near(discount_paise, wanted[index] as Paise))
+  )
 }
 
 /** Shown next to a coupon in a list. The other problems mean: it isn't for this customer or this cart. */

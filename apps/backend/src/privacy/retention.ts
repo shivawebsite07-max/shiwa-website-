@@ -3,13 +3,16 @@ import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { forgetOldCartExtras } from "../checkout/gift-wrap"
+import { forgetOldHolds } from "../checkout/holds"
 import { forgetOldEvents } from "../checkout/payment-events"
 import { forgetOldChecks } from "../checkout/signals"
 import { sqlFrom } from "../lib/db"
+import { errorNote } from "../lib/error-note"
 import { alertOwner } from "../lib/owner-alerts"
 import { forgetOldCartCoupons } from "../offers/cart-coupon"
 import { MESSAGES_MODULE } from "../modules/messages"
 import type MessagesModuleService from "../modules/messages/service"
+import { forgetOldRuns } from "../reconciliation/runs"
 import { privacyOf } from "./consent"
 import { eraseClosedGuestOrders } from "./erase"
 
@@ -57,9 +60,19 @@ export const RETENTION_RULES: RetentionRule[] = [
     run: (container) => forgetOldCartExtras(sqlFrom(container)),
   },
   {
+    name: "checkout_holds",
+    about: "Address, email and card text of payments that ended without an order: after 7 days",
+    run: (container) => forgetOldHolds(sqlFrom(container)),
+  },
+  {
     name: "payment_events",
     about: "Log of messages from the payment gateway (ids and amounts only): after 1 year",
     run: (container) => forgetOldEvents(sqlFrom(container)),
+  },
+  {
+    name: "reconciliation_runs",
+    about: "Log of the regular checks of payments and stock (ids and numbers only): after 1 year",
+    run: (container) => forgetOldRuns(sqlFrom(container)),
   },
   {
     name: "tax_identity_of_orders",
@@ -99,7 +112,7 @@ export async function runRetention(
       })
       logger.info(`Retention ${rule.name}: ${deleted} deleted`)
     } catch (error) {
-      logger.error(`Retention ${rule.name} failed`, error as Error)
+      logger.error(`Retention ${rule.name} failed: ${errorNote(error)}`)
       await alertOwner(logger, {
         severity: "warning",
         key: `retention:${rule.name}`,

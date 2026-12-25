@@ -4,6 +4,7 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { addToCartWorkflow, transferCartCustomerWorkflow } from "@medusajs/medusa/core-flows"
 
 import { sqlFrom } from "../lib/db"
+import { errorNote } from "../lib/error-note"
 
 type OpenCart = { id: string; has_payment: boolean }
 
@@ -40,7 +41,7 @@ export async function bringCart(
     if (earlier && !earlier.has_payment) await copyItems(container, earlier.id, mine)
     return mine
   } catch (error) {
-    logger.error("The cart could not be brought along at login", error as Error)
+    logger.error(`The cart could not be brought along at login: ${errorNote(error)}`)
     return null
   }
 }
@@ -89,9 +90,7 @@ async function copyItems(container: MedusaContainer, from: string, to: string): 
         input: { cart_id: to, items: [{ variant_id, quantity }] },
       })
     } catch (error) {
-      logger.info(
-        `A piece from an earlier cart was not added at login: ${(error as Error).message}`,
-      )
+      logger.info(`A piece from an earlier cart was not added at login: ${errorNote(error)}`)
     }
   }
   await carts.updateCarts(from, { metadata: { merged_into: to } })

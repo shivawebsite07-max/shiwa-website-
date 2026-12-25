@@ -50,7 +50,7 @@ talk to Razorpay, and what its test account really does (tried on 24 Dec 2026, o
 - Nobody can pay yet. Task 6.4 calls `openAttempt()` from `startPayment`, 6.5 opens the callback's address and confirms the order.
 - Until 6.5 closes Medusa's own payment address, the provider refuses there everything that isn't one of our attempts (tested).
 - An unpaid order at Razorpay can't be cancelled there. A replaced one can be paid in an old window; Task 6.6 handles the second payment.
-- Paid, failed and authorized examples in the tests come from Razorpay's documentation. Real ones follow in Task 6.9.
+- Paid, failed and authorized examples in the tests come from Razorpay's documentation. Real ones: a captured and a refunded card payment (6.9); the others follow in 2B.2.
 
 ## What we rely on
 Razorpay's pages: the list in ADR 0024. Medusa 2.25.1: `AbstractPaymentProvider`, `ModuleProvider(Modules.PAYMENT, …)`, `createPaymentSession`,

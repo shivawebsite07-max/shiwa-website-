@@ -15,7 +15,7 @@ const MUMBAI = { postal_code: "400001", city: "Mumbai" }
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
-    const { send, startPaying, sql, address, shop } = shopVisitors(api, getContainer)
+    const { send, pay, sql, address, shop } = shopVisitors(api, getContainer)
     /** ₹500, five on the shelf */
     let bangle = ""
     beforeEach(async () => {
@@ -221,14 +221,13 @@ medusaIntegrationTestRunner({
     it("an order keeps the fee, with its GST", async () => {
       const cart = await newCart(1, MUMBAI)
       await choose(cart.id, await idOf("standard"))
-      await startPaying(cart.id)
-      const bought = await send(`POST /store/carts/${cart.id}/complete`)
-      expect(bought.data.type).toBe("order")
+      const { data } = await pay(cart.id)
+      expect(data.payment.state).toBe("confirmed")
       const [row] = await sql<{ amount: string; code: string; rate: string }>(
         `select m.amount::text, t.code, t.rate::text from order_shipping s
          join order_shipping_method m on m.id = s.shipping_method_id
          join order_shipping_method_tax_line t on t.shipping_method_id = m.id where s.order_id = ?`,
-        [bought.data.order.id],
+        [data.payment.order.id],
       )
       expect([Number(row?.amount), row?.code, Number(row?.rate)]).toEqual([79, "IGST", 3])
     })

@@ -3,6 +3,7 @@ import { z } from "@medusajs/framework/zod"
 import type { EmailMessage } from "../lib/email"
 import { SendError } from "../lib/send-error"
 import type { TemplateComponents } from "../lib/whatsapp"
+import { ORDER_TEMPLATES } from "./order-templates"
 
 /**
  * Every message the shop sends, with its text per channel (Task 4.1; Phase 10 adds the order messages of PRD §14.14).
@@ -133,6 +134,7 @@ export const TEMPLATES = {
     ],
     ({ orders }) => [orders],
   ),
+  ...ORDER_TEMPLATES,
 }
 
 export type TemplateName = keyof typeof TEMPLATES

@@ -1,6 +1,6 @@
 # ADR 0024: Checkout, stock hold and confirmation of an order
 
-Date: 24 Dec 2026 · Status: **accepted** by the owner. The owner chose to go on without the independent review of the design; the review after the phase covers it. No code exists yet · Task 6.1
+Date: 24 Dec 2026 · Status: **accepted** by the owner (2.1 and 3.4 changed by ADR 0032). The owner chose to go on without the independent review of the design; the review after the phase covers it. No code exists yet · Task 6.1
 PRD: §9 (10 steps), §10 (all), §15 Flow C and D, CO-10, CO-11, CO-15, OP-04, OP-05, AD-17, AD-21, AD-22, T07, T09–T12, T14, T29–T33,
 T39, T41, T42; builds on ADRs 0003, 0008, 0013, 0021, 0022, 0023. The Prompt Book calls this file `010-…`; that number was taken.
 
@@ -340,7 +340,7 @@ for right now is refused: "being paid for online until 14:35". The bestseller bu
 |---|---|
 | Status `captured` | `authorized`/`created`: "not yet", try later. `failed`: note it, nothing else: Razorpay can still turn it into `authorized` for 3 days. `refunded`: note it, no order |
 | Razorpay order id belongs to one of our attempts | `unknown`: exception and alert; money isn't touched |
-| Amount and currency equal the attempt | `mismatch`: no order, exception and alert; a person decides |
+| Amount and currency equal the attempt, and no part has been sent back | `mismatch`: no order, exception and alert; a person decides |
 | The order has no accepted payment yet | Same payment: answer "done". Another one: `duplicate`, refund (T30) |
 | The hold didn't become a **cash** order meanwhile (customer changed the method, then the first UPI payment came through after all) | `duplicate`, refund. The cash order stays as it is |
 | Hold is `active` (even if a few seconds over time) | `expired`: reserve again (3.4). `closed`: 3.4 |
@@ -637,11 +637,11 @@ countries' pages; add `.md` to an address to get the Indian one.
 ### Not verified yet
 | What | When and how |
 |---|---|
-| `x-razorpay-event-id` on **every** real message, also refunds and disputes (the documentation says so) | 6.9; the owner's trial got no message through the tunnel (ADR 0026). The fallback of 4.3 covers it |
+| `x-razorpay-event-id` on **every** real message, also refunds and disputes (the documentation says so) | 2B.2; the owner's trial got no message through the tunnel (ADR 0026). The fallback of 4.3 covers it |
 | `unique_receipt` (not in Razorpay's list of order fields) | **Tried in 6.2:** works, with two traps, see ADR 0025. Several calls at the same moment can make two orders, and another amount gets the old order back |
 | 3 or 5 days for late confirmations: two of Razorpay's pages differ | the nightly check looks back 7 days |
-| Whether our account settles directly: then Razorpay captures everything, whatever we set | owner's dashboard, before 6.9. The design works either way (late money is then handled by 3.4 instead of going back by itself) |
-| Whether `from`/`to` filter by the creation of a payment. We assume so | 6.7 |
+| Whether our account settles directly: then Razorpay captures everything, whatever we set | **Seen 26 Dec 2026:** off in test mode (`docs/decisions.md` Part 0, item 10); once more in live mode, Task 2B.2. The design works either way (late money is then handled by 3.4 instead of going back by itself) |
+| Whether `from`/`to` filter by the creation of a payment. We assume so | **Tried in 6.7:** yes, to the second (ADR 0029) |
 | Ids of our choice for orders and lines: work (E9), but aren't in Medusa's types | N9; reviewer |
 | What the Redis workflow engine does with a workflow whose process died: we read no resume, but didn't try it | not relied on |
 | `CHECK (stocked_quantity >= 0)` in all of Medusa's flows; Postgres 17 and Redis 7.4 | 6.4, tests |

@@ -7,10 +7,13 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { z } from "@medusajs/framework/zod"
 
 import { loginsOf } from "../auth/codes"
+import { endHoldsOf } from "../checkout/expire-holds"
 import { forgetGiftWraps } from "../checkout/gift-wrap"
-import { forgetChecksOf } from "../checkout/signals"
+import { forgetHoldsOf } from "../checkout/holds"
+import { forgetChecksOf, phoneHash } from "../checkout/signals"
 import { sqlFrom } from "../lib/db"
 import { requireEnv } from "../lib/env"
+import { errorNote } from "../lib/error-note"
 import { alertOwner } from "../lib/owner-alerts"
 import { unseal } from "../lib/seal"
 import { messageReceiverHash, queueMessage } from "../messaging/queue"
@@ -39,7 +42,7 @@ export async function eraseCustomer(container: MedusaContainer, requestId: strin
         if (request.attempts < MAX_ERASE_ATTEMPTS) throw error
         await privacy.pauseErasure(requestId)
         const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
-        logger.error(`Deletion ${requestId} failed`, error as Error)
+        logger.error(`Deletion ${requestId} failed: ${errorNote(error)}`)
         await alertOwner(logger, {
           severity: "critical",
           key: `erasure:${requestId}`,
@@ -69,6 +72,10 @@ async function work(container: MedusaContainer, request: ErasureRow): Promise<vo
     await privacy.beginErasing(request.id, customerIds)
   }
 
+  // First, because a payment of theirs that is on its way becomes an order: then all this waits
+  const phones = (person?.contacts ?? []).filter((contact) => !contact.includes("@")).map(phoneHash)
+  await endHoldsOf(container, customerIds, phones)
+  await forgetHoldsOf(container, customerIds, phones)
   const hashes = (person?.contacts ?? []).map(messageReceiverHash)
   const messages = await messagesOf(container).forgetReceivers(hashes, [])
   await eraseLogins(container, customerIds)
@@ -338,12 +345,14 @@ async function assertErased(
          and app_metadata->>'user_id' is null) as login,
        exists (select 1 from customer_session where customer_id = ? and ended_at is null) as session,
        exists (select 1 from payment_session where context->'customer'->>'id' = any(?)) as payment,
+       exists (select 1 from checkout_hold h left join checkout_attempt a on a.hold_id = h.id
+         where h.customer_id = any(?) or a.buyer->>'customer_id' = any(?)) as hold,
        exists (select 1 from "order" o left join order_address a
            on a.id in (o.shipping_address_id, o.billing_address_id)
          where o.customer_id = any(?) and (o.email is not null
            or (o.id <> all(?) and (a.phone is not null or a.address_1 is not null)))
        ) as "order"`,
-    [ids, ids, ids, accountId, ids, ids, waiting],
+    [ids, ids, ids, accountId, ids, ids, ids, ids, waiting],
   )
   const kinds = Object.entries(left ?? {}).flatMap(([kind, found]) => (found ? [kind] : []))
   if (kinds.length > 0) throw new Error(`Personal data is still there: ${kinds.join(", ")}`)

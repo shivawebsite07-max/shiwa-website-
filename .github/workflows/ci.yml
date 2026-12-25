@@ -91,7 +91,8 @@ jobs:
   integration:
     name: Integration tests, builds, E2E
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 26 minutes on 25 Dec 2026 without the E2E tests, which main runs too
+    timeout-minutes: 45
     services:
       postgres:
         image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325

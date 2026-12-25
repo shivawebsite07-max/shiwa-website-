@@ -58,8 +58,7 @@ export async function decideCheckout(
     pincode: cart.pincode,
     courier,
     payment,
-    // TODO(Task 6.8): count earlier cash orders. There are none yet, so each one is a first one.
-    customer: { ...history, previous_cod_orders: 0 },
+    customer: history,
     recent_orders,
     tried_blocked_pincode: tried,
     tax_identity: tax_identity?.kind ?? null,

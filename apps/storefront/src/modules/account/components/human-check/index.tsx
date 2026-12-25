@@ -15,6 +15,8 @@ declare global {
   }
 }
 
+const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
+
 const HumanCheck = ({ attempt }: { attempt: unknown }) => {
   const box = useRef<HTMLDivElement>(null)
   const [ready, setReady] = useState(false)
@@ -22,11 +24,9 @@ const HumanCheck = ({ attempt }: { attempt: unknown }) => {
 
   useEffect(() => {
     const { turnstile } = window
-    if (!ready || !turnstile || !box.current) return
-    const id = turnstile.render(box.current, {
-      sitekey: process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ?? "",
-      action: "login",
-    })
+    // Cloudflare throws an error for an empty key, which would take the whole page away
+    if (!SITE_KEY || !ready || !turnstile || !box.current) return
+    const id = turnstile.render(box.current, { sitekey: SITE_KEY, action: "login" })
     return () => turnstile.remove(id)
   }, [ready, attempt])
 
@@ -38,7 +38,7 @@ const HumanCheck = ({ attempt }: { attempt: unknown }) => {
         onError={() => setFailed(true)}
       />
       <div ref={box} />
-      {failed && (
+      {(failed || !SITE_KEY) && (
         <p className="text-rose-500 text-small-regular">
           The check that you&apos;re a person could not load. Please reload the page.
         </p>

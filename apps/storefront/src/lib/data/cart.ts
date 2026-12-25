@@ -1,22 +1,15 @@
 "use server"
 
 import { sdk } from "@lib/config"
-import { visitorHeaders } from "@lib/util/backend-call"
+import { messageOf, visitorHeaders } from "@lib/util/backend-call"
 import { addressFromForm } from "@lib/util/address-form"
 import medusaError from "@lib/util/medusa-error"
+import { FetchError } from "@medusajs/js-sdk"
 import { HttpTypes } from "@medusajs/types"
 import { STORE_COUNTRY } from "@shiva/shared"
 import { revalidateTag } from "next/cache"
 import { redirect } from "next/navigation"
-import {
-  getAuthHeaders,
-  getCacheOptions,
-  getCacheTag,
-  getCartId,
-  removeCartId,
-  setOrderPass,
-  setCartId,
-} from "./cookies"
+import { getAuthHeaders, getCacheOptions, getCacheTag, getCartId, setCartId } from "./cookies"
 import { getRegion } from "./regions"
 import { getLocale } from "./locale-actions"
 
@@ -271,24 +264,32 @@ export async function getTotals(payment?: "online" | "cod"): Promise<CheckoutTot
     .catch(() => null)
 }
 
-/**
- * `totalVersion` says which total the customer has in front of them. If another one is right by now, the server refuses
- * and the page shows the new one. The error comes back as a value: Next.js hides the text of thrown ones.
- */
-export async function initiatePaymentSession(
-  cart: HttpTypes.StoreCart,
-  data: HttpTypes.StoreInitializePaymentSession,
-  totalVersion: string,
+/** The link in our "complete your payment" message (CO-10): the backend gives this browser a cart with the same pieces. */
+export async function openPayLink(
+  _state: { error: string | null },
+  formData: FormData,
 ): Promise<{ error: string | null }> {
-  const headers = { ...(await callerHeaders()), "x-total-version": totalVersion }
-  let error: string | null = null
   try {
-    await sdk.store.payment.initiatePaymentSession(cart, data, {}, headers)
-  } catch (problem) {
-    error = errorMessage(problem)
+    const { cart_id } = await sdk.client.fetch<{ cart_id: string }>("/store/payment-link", {
+      method: "POST",
+      headers: await callerHeaders(),
+      body: {
+        token: String(formData.get("token") ?? ""),
+        cart_id: (await getCartId()) ?? null,
+      },
+      cache: "no-store",
+    })
+    await setCartId(cart_id)
+    for (const name of ["carts", "fulfillment"]) {
+      revalidateTag(await getCacheTag(name), { expire: 0 })
+    }
+  } catch (error) {
+    if (error instanceof FetchError && (error.status === 404 || error.status === 400)) {
+      return { error: "This link no longer works. Your pieces are still in the shop." }
+    }
+    return { error: messageOf(error) }
   }
-  revalidateTag(await getCacheTag("carts"), { expire: 0 })
-  return { error }
+  redirect(`/${STORE_COUNTRY}/checkout?step=payment`)
 }
 
 /** What the shop answers about the coupon of a cart (docs/adr/0022). Phase 13.3 also shows the list and the saving. */
@@ -367,52 +368,6 @@ export async function setAddresses(currentState: unknown, formData: FormData) {
   }
 
   redirect(`/${STORE_COUNTRY}/checkout?step=delivery`)
-}
-
-/**
- * Places an order for a cart. If no cart ID is provided, it will use the cart ID from the cookies.
- * @param cartId - optional - The ID of the cart to place an order for.
- * @returns The cart object if the order was successful, or null if not.
- */
-export async function placeOrder(cartId?: string) {
-  const id = cartId || (await getCartId())
-
-  if (!id) {
-    throw new Error("No existing cart found when placing an order")
-  }
-
-  const headers = {
-    ...(await callerHeaders()),
-  }
-
-  const cartRes = await sdk.store.cart
-    .complete(id, {}, headers)
-    .then(async (cartRes) => {
-      const cartCacheTag = await getCacheTag("carts")
-      revalidateTag(cartCacheTag, { expire: 0 })
-      return cartRes
-    })
-    .catch(medusaError)
-
-  if (cartRes?.type === "order") {
-    const countryCode = cartRes.order.shipping_address?.country_code?.toLowerCase()
-
-    // The account page shows the customer together with their orders
-    revalidateTag(await getCacheTag("customers"), { expire: 0 })
-
-    // A guest has no login, so the thank-you page needs a pass for this one order
-    if (!("authorization" in headers)) {
-      await sdk.client
-        .fetch<{ token: string }>(`/store/carts/${id}/order-access`, { method: "POST", body: {} })
-        .then(({ token }) => setOrderPass(token))
-        .catch(() => null)
-    }
-
-    await removeCartId()
-    redirect(`/${countryCode}/order/${cartRes?.order.id}/confirmed`)
-  }
-
-  return cartRes.cart
 }
 
 /**

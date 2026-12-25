@@ -1,28 +1,45 @@
 "use server"
 
 import { sdk } from "@lib/config"
+import { messageOf } from "@lib/util/backend-call"
 import medusaError from "@lib/util/medusa-error"
+import type { OrderStatus } from "@lib/util/order-status"
+import type { PriceParts } from "@modules/common/components/price-rows"
+import { revalidatePath } from "next/cache"
 import { getAuthHeaders, getOrderPass } from "./cookies"
 import { HttpTypes } from "@medusajs/types"
 
+type OrderHead = {
+  order_id: string
+  /** "SJ10482" */
+  number: string
+  status: OrderStatus
+  payment_method: "online" | "cod"
+  placed_at: string
+  grand_total_paise: number
+}
+/** Status and amounts from our own records. Medusa's totals are never shown (docs/adr/0019 and 0028). */
+export type OrderSummary = OrderHead &
+  PriceParts & { can_cancel: boolean; delivery: { label: string; by: string } | null }
+export type Order<Summary = OrderHead> = { order: HttpTypes.StoreOrder; summary: Summary }
+
 /** Orders are never cached: they open only for their customer, or for a short while with a guest's pass. */
-export const retrieveOrder = async (id: string) => {
+export const retrieveOrder = async (id: string): Promise<Order<OrderSummary>> => {
   const headers = {
     ...(await getAuthHeaders()),
     ...(await getOrderPass()),
   }
-
-  return sdk.client
-    .fetch<HttpTypes.StoreOrderResponse>(`/store/orders/${encodeURIComponent(id)}`, {
+  const path = `/store/orders/${encodeURIComponent(id)}`
+  return Promise.all([
+    sdk.client.fetch<HttpTypes.StoreOrderResponse>(path, {
       method: "GET",
-      query: {
-        fields:
-          "*payment_collections.payments,*items,*items.metadata,*items.variant,*items.product",
-      },
+      query: { fields: "*items,*items.metadata,*items.variant,*items.product" },
       headers,
       cache: "no-store",
-    })
-    .then(({ order }) => order)
+    }),
+    sdk.client.fetch<{ summary: OrderSummary }>(`${path}/summary`, { headers, cache: "no-store" }),
+  ])
+    .then(([{ order }, { summary }]) => ({ order, summary }))
     .catch((err) => medusaError(err))
 }
 
@@ -30,13 +47,13 @@ export const listOrders = async (
   limit: number = 10,
   offset: number = 0,
   filters?: Record<string, unknown>,
-) => {
+): Promise<Order[]> => {
   const headers = {
     ...(await getAuthHeaders()),
   }
 
-  return sdk.client
-    .fetch<HttpTypes.StoreOrderListResponse>(`/store/orders`, {
+  return Promise.all([
+    sdk.client.fetch<HttpTypes.StoreOrderListResponse>(`/store/orders`, {
       method: "GET",
       query: {
         limit,
@@ -47,7 +64,40 @@ export const listOrders = async (
       },
       headers,
       cache: "no-store",
-    })
-    .then(({ orders }) => orders)
+    }),
+    sdk.client.fetch<{ summaries: OrderHead[] }>("/store/orders/summaries", {
+      headers,
+      cache: "no-store",
+    }),
+  ])
+    .then(([{ orders }, { summaries }]) =>
+      orders.flatMap((order) => {
+        const summary = summaries.find(({ order_id }) => order_id === order.id)
+        return summary ? [{ order, summary }] : []
+      }),
+    )
     .catch((err) => medusaError(err))
+}
+
+/** The customer cancels before the order is packed (OP-04). The shop decides whether it is still possible. */
+export async function cancelOrder(
+  _state: { error: string | null },
+  form: FormData,
+): Promise<{ error: string | null }> {
+  const reason = String(form.get("reason") ?? "")
+  try {
+    await sdk.client.fetch(
+      `/store/orders/${encodeURIComponent(String(form.get("order_id") ?? ""))}/cancel`,
+      {
+        method: "POST",
+        headers: { ...(await getAuthHeaders()), ...(await getOrderPass()) },
+        body: { reason: reason || null },
+      },
+    )
+  } catch (error) {
+    // The backend's sentence, for example that it is packed already
+    return { error: messageOf(error) }
+  }
+  revalidatePath("/[countryCode]/account", "layout")
+  return { error: null }
 }

@@ -6,14 +6,7 @@
  */
 
 /** What an id can point to. Each kind has its check in ownership.ts. */
-export type Kind =
-  | "cart"
-  | "cart_item"
-  | "cart_address"
-  | "payment_collection"
-  | "payment_session"
-  | "order"
-  | "address"
+export type Kind = "cart" | "cart_item" | "cart_address" | "order" | "address"
 
 export type OwnedId = {
   from: "params" | "query" | "body"
@@ -58,6 +51,11 @@ const NO_TRANSFER = {
 
 const OWN_COUPONS = {
   closed: "One coupon per order, with our own conditions: /store/carts/:id/coupon (ADR 0022)",
+}
+
+/** Medusa's way to an order holds no pieces and sends money back when something fails (ADR 0024) */
+const OWN_CHECKOUT = {
+  closed: "Orders are made by /store/carts/:id/pay and a confirmed payment (ADRs 0024 and 0028)",
 }
 
 export const STORE_ACCESS: Record<string, Access> = {
@@ -137,10 +135,13 @@ export const STORE_ACCESS: Record<string, Access> = {
     owns: [id("address", "params", "address_id")],
   },
 
+  /** The test page for payments: closed in production by the route itself (docs/adr/0031) */
+  "GET /store/dev/checkouts/:id": { owns: [cart] },
+
   "POST /store/carts": { owns: cartAddresses },
   "GET /store/carts/:id": { owns: [cart] },
   "POST /store/carts/:id": { owns: [cart, ...cartAddresses] },
-  "POST /store/carts/:id/complete": { owns: [cart] },
+  "POST /store/carts/:id/complete": OWN_CHECKOUT,
   "POST /store/carts/:id/customer": { login: true, owns: [cart] },
   "POST /store/carts/:id/line-items": { owns: [cart] },
   "POST /store/carts/:id/line-items/:line_id": {
@@ -152,6 +153,12 @@ export const STORE_ACCESS: Record<string, Access> = {
   "POST /store/carts/:id/consent": { owns: [cart] },
   "POST /store/carts/:id/order-access": { owns: [cart] },
   "GET /store/carts/:id/totals": { owns: [cart] },
+  "POST /store/carts/:id/pay": { owns: [cart] },
+  "POST /store/carts/:id/payment-callback": { owns: [cart] },
+  "GET /store/carts/:id/payment-status": { owns: [cart] },
+  "POST /store/payment-link": {
+    open: "Works only with the sealed key from our message; an account's cart also needs its login (ADR 0028)",
+  },
   "POST /store/carts/:id/gift-wrap": { owns: [cart] },
   "DELETE /store/carts/:id/gift-wrap": { owns: [cart] },
   "GET /store/carts/:id/offers": { owns: [cart] },
@@ -166,14 +173,15 @@ export const STORE_ACCESS: Record<string, Access> = {
   "POST /store/carts/:id/taxes": { owns: [cart] },
   "GET /store/shipping-options": { owns: [id("cart", "query", "cart_id")] },
   "POST /store/shipping-options/:id/calculate": { owns: [cartInBody] },
-  "POST /store/payment-collections": { owns: [cartInBody] },
-  "POST /store/payment-collections/:id/payment-sessions": { owns: [id("payment_collection")] },
-  "POST /store/payment-collections/:id/payment-sessions/:session_id": {
-    owns: [id("payment_collection"), id("payment_session", "params", "session_id")],
-  },
+  "POST /store/payment-collections": OWN_CHECKOUT,
+  "POST /store/payment-collections/:id/payment-sessions": OWN_CHECKOUT,
+  "POST /store/payment-collections/:id/payment-sessions/:session_id": OWN_CHECKOUT,
 
   "GET /store/orders": { login: true },
   "GET /store/orders/:id": { owns: [id("order")] },
+  "GET /store/orders/summaries": { login: true },
+  "GET /store/orders/:id/summary": { owns: [id("order")] },
+  "POST /store/orders/:id/cancel": { owns: [id("order")] },
   "POST /store/orders/track": TRACKING,
   "POST /store/orders/track/code": TRACKING,
   "POST /store/orders/track/verify": TRACKING,

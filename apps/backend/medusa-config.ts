@@ -9,7 +9,7 @@ import {
   workerMode,
   secretEnv,
 } from "./src/lib/env"
-import { assertNoLiveKeys } from "./src/lib/live-key-guard"
+import { assertNoLiveKeys, assertNoTestPage } from "./src/lib/live-key-guard"
 import { assertPaymentSettings } from "./src/lib/razorpay"
 import { assertMessageSettings } from "./src/lib/whatsapp/config"
 
@@ -18,6 +18,7 @@ loadEnv(process.env.NODE_ENV || "development", process.cwd())
 const env = process.env
 // Refuses to start a development or staging backend that has live payment keys (Task 2A.4, rule 11).
 assertNoLiveKeys(env)
+assertNoTestPage(env)
 // Refuses to start with half or wrong Razorpay keys, and the live shop without live ones (Task 6.2).
 assertPaymentSettings(env)
 // Refuses to start the live shop while emails or WhatsApp messages go to the test inbox (Task 4.1).
@@ -68,6 +69,7 @@ module.exports = defineConfig({
     { resolve: "./src/modules/order-checks" },
     { resolve: "./src/modules/offers" },
     { resolve: "./src/modules/checkout" },
+    { resolve: "./src/modules/order-ops" },
     {
       resolve: "@medusajs/medusa/auth",
       options: {

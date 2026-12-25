@@ -14,7 +14,37 @@
   isn't open yet. See below for 6.3.
 - [x] 6.3 Webhooks (24 Dec 2026): ADR 0026. `/hooks/razorpay` checks the signature, saves the event once and answers; the work comes afterwards, with 9 tries and an alert.
   Table `payment_event` without personal data, read-only admin API, `pnpm razorpay:events`. T29 and T39 are proven as far as orders and refunds don't exist yet.
-  Owner's trial (25 Dec 2026): test payments and a refund work, but Razorpay delivers nothing to the `trycloudflare.com` tunnel (ADR 0026). Again in 6.9 or 2B.2. **Next: Task 6.4.**
+  Owner's trial (25 Dec 2026): test payments and a refund work, but Razorpay delivers nothing to the `trycloudflare.com` tunnel (ADR 0026). Again in 2B.2.
+- [x] 6.4 Stock holds (24 Dec 2026): ADR 0027. `POST /store/carts/:id/pay` sets the pieces aside for 15 minutes, all or none, and only then asks Razorpay. What the customer saw is kept as a
+  snapshot. A job gives unpaid pieces back every minute, after asking Razorpay whether somebody paid. The database itself refuses to promise more than there is. T07 (50 at once), T42 (counter
+  against website) and T12 part 1 are proven. Tried with the owner's Razorpay test account: tapping Pay twice gives one order there.
+- [x] 6.5 Order confirmation (24 Dec 2026): ADR 0028. A payment that Razorpay confirms becomes exactly one order, through the webhook or the browser's callback. If the server stops at any step, the
+  minute job finishes it. New: our own order status with a history, the ledger, invoice numbers without gaps, orders on hold for the owner, reminder after 15 minutes and closing after 60. Medusa's own
+  checkout and order buttons are closed. **One more move than in the PRD:** "Pending payment" → "COD placed", because a customer may change to cash after a failed payment (CO-10).
+- [x] 6.6 Double and late payments (24 Dec 2026): ADR 0028. Second payment or sold piece: no second order, a request for a refund, an alert to the owner, a message to the customer (with an apology coupon when
+  the piece was sold). Until Task 7.2 the owner sends that money back in Razorpay's dashboard.
+- [x] 6.7 Regular checks (24 Dec 2026): ADR 0029. Every 15 minutes the shop reads Razorpay's list of payments and makes every order that is missing; every night for 7 days. It also compares the count of reserved
+  pieces and corrects it. Each run is written down. New for the owner: `pnpm razorpay:reconcile` and runbook 4 "Money taken, but no order" (`docs/runbooks/`).
+- [x] 6.8 Cash orders, cancelling and counter sales (24 Dec 2026): ADR 0030. Cash on delivery works on the server from the tap to "confirmed"; without an answer the order is on the call list after 12 hours and cancelled
+  after 24. Customers can cancel until an order is packed (button on the order page); a paid order then asks for its refund by itself. `POST /admin/counter-sales` records a sale in the shop. Pages for staff: Phase 11.
+- [x] 6.9 Test page for payments (25 Dec 2026): ADR 0031. http://localhost:8000/dev/checkout-harness goes from an empty cart to the customer's order page and shows what the shop writes down. It can't get into
+  the real shop: a build with it stops. **The owner's part:** `docs/payment-test-script.md`, 10 scenarios with test cards. Not proven before that: a payment in Razorpay's real window. No real webhook yet (2B.2).
+  Not built: a test number without a login code, because a guest needs no code. The list of payments of Razorpay's real test account was read with our own client.
+- On 24 Dec 2026 the owner gave Tasks 6.4 to 6.9 in one go, to be built without a stop for approval between them.
+- **Closing review of 6.4 to 6.9 (25 Dec 2026).** Two things found and corrected, each with a test: a payment that was partly sent back by hand would still have made an order that counts as fully
+  paid; five new routes ignored unknown fields instead of refusing them (rule 8). Three more findings wait in `docs/later.md` (7.1 ledger without double and late payments, 7.2 refund id,
+  11.1 who may do what). Scheduled jobs no longer start by themselves in integration tests (ADR 0004).
+- **Gate of Phase 6:** first run (25 Dec 2026) not passed: nobody has paid in Razorpay's real window yet (`docs/reviews/phase-6-gate.md`). No failing test and no known fault in the code.
+- **Independent review C.5 and second gate run (25 Dec 2026): not passed.** 15 faults, each proven (`docs/reviews/phase-6-review.md`): 1 blocker (a changed quantity or coupon in the moment of Pay
+  gives a total that is far too low), 1 critical (a once-only coupon used twice), 7 major, 6 minor. Corrected since, see below.
+  New tests: `review-phase6.spec.ts`, `phase6-edges.spec.ts`, and `phase6-mixed.spec.ts` (random actions; `MIX_SEED`, `MIX_ROUNDS`).
+- **All 15 faults corrected (25 Dec 2026, the owner: "Fix all 15 faults"):** ADR 0032; what changed for each fault is in the last table of `docs/reviews/phase-6-review.md`. The most important: the shop works out every discount a second
+  time by itself, and nobody can pay while it differs from Medusa's. New for customers: a payment that is started after the order has closed goes back; at most 3 cash orders per phone number wait for their confirmation.
+  New tests: `discount-check.spec.ts` (random carts, our discount against Medusa's) and 11 cases more in `review-phase6.spec.ts`. No test is marked "known to fail" any more.
+- **Third gate run:** only the owner's payments in Razorpay's real window are missing (item 12).
+- **Fourth gate run (26 Dec 2026): PASSED.** Scenarios 1 to 10 are right in Razorpay's real window, with test money (`docs/reviews/phase-6-gate.md`). Not proven yet: a real webhook (2B.2), sending refunds (7.2), UPI (14.4).
+  Two tests that failed by chance on GitHub are corrected, and one is new; the shop's own code didn't change. The owner's answers (direct settlement off, no cashback offers): `docs/decisions.md` Part 0, item 10.
+- Next: the owner decides whether the branch goes into `main`; then Task 7.1.
 - Found by trying Medusa 2.25.1 on a temporary database: its own order completion can make two orders after a crash and refunds a paid
   customer after a short database error, so we build our own from its parts. A CHECK on the stock table would stop the last piece from being
   shipped; a trigger on the reservations is proposed instead. The trial code isn't in the repository.
@@ -667,6 +697,8 @@ They are in **`docs/later.md` part 2**, with the task that needs each one and th
 | Phase 2A set-up on websites: Cloudflare, R2, Turnstile, Pages, Sentry, Telegram bot, UptimeRobot (`infra/cloudflare/README-2A.md`) | Now (Phase 2A) | In progress: Bitwarden + 2FA, Cloudflare + 2FA, R2 done (22 Dec 2026). Backups bucket: lifecycle delete after **36** days, bucket lock **9** days (lock shorter than delete, OK). Dev bucket key saved in Bitwarden. Telegram bot created, token rotated (the first one was shown in a chat), chat id found, both in Bitwarden. Sentry: org `shiva-website`, projects `shiva-backend` (Express) and `shiwa-website` (Next.js storefront), 2FA, data scrubber and no IP storage, both DSNs in Bitwarden. Pages: project `shivajewel`, **https://shivajewel.pages.dev** live as a preview (`SITE_MODE=preview` until Q6/Q7/Q11 are real). Turnstile widget for `shivajewel.pages.dev` + `localhost`, keys in Bitwarden. UptimeRobot terms read: business use allowed (section 3, since 26 May 2026). Gmail app password **on hold** until the owner can pass Google's verification (22 Dec 2026). UptimeRobot: account (Google sign-in), free plan shows 50 monitors, monitor `Coming-soon site` on https://shivajewel.pages.dev/ every 5 min, email alerts: **Up**. Left: Gmail app password (on hold), Pages build watch paths (not confirmed), `pnpm alert:test` and `pnpm tunnel:up` on the owner's computer |
 | Gmail app password for the shop's email (`infra/email/README.md`) | Now (Phase 2A) | Open |
 | CA confirmation of GSTIN, HSN 7117 at 3% (Q13), and the GST rounding rule in ADR 0003 (line level, to the paisa, halves up) | Before Phase 5 (final before Phase 8) | Deferred by owner |
+| Pay with test cards: scenarios 1 to 10 of `docs/payment-test-script.md` (45 minutes; 11 to 16 are 30 more), and read the order messages in the test inbox meanwhile | Gate of Phase 6 | 1 to 10 done 26 Dec 2026, all right; messages read, better wording waits for a yes (`docs/later.md`, 10.1). 11 to 16: optional |
+| Until Task 7.2: send refunds by hand in Razorpay's dashboard when the shop asks for it (alert with payment and amount) | Whenever an alert comes | Only test payments so far |
 | Domain on Cloudflare (decision 4, only a nameserver change; guide part 10) | Last step before launch | Deferred by owner |
 | Submit WhatsApp templates to Meta | When Meta verifies the business (by Phase 10) | Waiting on Meta; owner works on this in Phase 10 |
 | Partner signature on `docs/decisions.md` (Q14) | Before Phase 15 | Open |

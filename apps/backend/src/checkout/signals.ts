@@ -49,12 +49,13 @@ const hashesOf = (place: Place | null, ip: string) => ({
   network: networkHash(ip),
 })
 
-/** Noted just before a cart becomes an order. It counts only when the order really comes. */
+/** Noted just before a cart becomes an order, each time: the phone number may have been corrected. It counts only when the order really comes. */
 export async function noteOrderSignals(sql: Sql, cartId: string, ip: string): Promise<void> {
   const { phone, address, network } = hashesOf(await placeOf(sql, cartId), ip)
   await sql(
     `insert into order_signal (id, cart_id, phone_hash, address_hash, network_hash) values (?, ?, ?, ?, ?)
-     on conflict (cart_id) where deleted_at is null do nothing`,
+     on conflict (cart_id) where deleted_at is null do update
+       set phone_hash = excluded.phone_hash, address_hash = excluded.address_hash, network_hash = excluded.network_hash, updated_at = now()`,
     [letterId("osig"), cartId, phone, address, network],
   )
 }
@@ -99,8 +100,8 @@ export async function triedBlockedPincode(sql: Sql, phone: string): Promise<bool
 }
 
 /**
- * Notes that the customer refused the parcel of a cash order. The same order counts once.
- * TODO(Task 9.3): call this when Shiprocket reports the parcel as returned (RTO).
+ * Notes that the customer refused the parcel of a cash order. The same order counts once. `OrderOpsService` calls it when a cash order
+ * gets the status "rto".
  */
 export async function recordRefusal(sql: Sql, orderId: string): Promise<void> {
   const [order] = await sql<{ customer_id: string | null; phone: string | null }>(

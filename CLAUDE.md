@@ -131,7 +131,8 @@
 - COD, PAN and order checks (ADR 0021): `src/checkout`; decide with `checkCart()`, never from what the browser says. PANs only
   through `tax-identity.ts`; `DATA_ENCRYPTION_KEY` must never change (docs/secret-keys.md). Admin page COD blocks.
 - Coupons (ADR 0022): `src/offers`; admin page Promotions → Coupons. Medusa only works out the discount; whether a coupon fits comes
-  from `couponProblem()`. A payment that starts must call `holdCoupon()`. Amounts per line only from `cartLines()`.
+  from `couponProblem()`. A payment that starts must call `holdCoupon()`. Amounts per line only from `cartLines()`. We check every discount ourselves:
+  a new kind of coupon needs its line in `discountIsRight()` (ADR 0032), and `discount-check.spec.ts` compares it with Medusa on random carts.
 - Totals (ADR 0023, `docs/pricing.md`): what a cart costs comes only from `computeCheckoutTotals()` in `src/checkout/totals.ts`, never
   from Medusa's cart. A payment starts only with the `version` of the total that the customer has seen (`x-total-version`).
   Storefront: coupon, totals, payment and order calls send `callerHeaders()` (login + visitor's address).
@@ -139,7 +140,15 @@
   (`src/checkout/attempts.ts`); what a payment means says `judgePayment()`.
 - Webhooks (ADR 0026): `/hooks/razorpay` only checks and saves; the work is in `src/checkout/process-event.ts` and may run twice. Every payment goes through
   `confirmOrderFromPayment()`, which asks Razorpay. `pnpm razorpay:events` shows what arrived. Things that are due every minute: `src/jobs/checkout-timers.ts`.
-- Checkout, stock hold, payment and order status (Phase 6): ADR 0024. Hold and confirmation are still a design. Read it before any code there; where a task text differs,
+- Errors in logs: `errorNote(error)` (`src/lib/error-note.ts`), never `String(error)`: the database's text has names and addresses in it.
+- Regular checks (ADR 0029): `src/reconciliation`; a new one goes through `recordRun()`. `pnpm razorpay:reconcile [hours | pay_…]` makes missing orders now. Runbooks: `docs/runbooks`.
+- Stock holds (ADR 0027): a payment starts only through `startPayment()`; pieces are reserved, freed and counted only through `src/checkout/stock.ts` and `holds.ts`. Order of locks: cart
+  (`withCartLock`), pieces (`withStockLocks`), database. Never a Medusa workflow inside a lock on pieces.
+- Orders (ADR 0028): a paid order is made only by `confirmOrderFromPayment()`; our own status is in `order_ops` and changes only through `OrderOpsService.transition()` (`src/orders`). The list of moves is in
+  `moves.ts` **and** in a trigger of the module `order-ops`. Amounts of an order come from its snapshot (`src/orders/summary.ts`), never from Medusa. Money goes back only through `requestRefund()`.
+- Cash orders, cancelling, counter sales (ADR 0030): confirm and cancel only through `confirmCashOrder()` and `cancelOrder()` (`src/orders/cancel.ts`), a sale in the shop only through `sellAtCounter()`. Times: `src/orders/cod-calls.ts`.
+- Test page for payments (ADR 0031): `/dev/checkout-harness` with `DEV_HARNESS=true`, never in production. The owner's scenarios: `docs/payment-test-script.md`. Paying from the storefront: `src/lib/data/payment.ts`.
+- Checkout, stock hold, payment and order status (Phase 6): ADR 0024. Read it before any code there; where a task text differs,
   the ADR wins. Medusa's `completeCartWorkflow` isn't used.
 - New `/store` route (ADR 0015): add it to `src/api/_guards/access.ts`, or it answers 404 and `ownership.spec.ts` fails.
   New kind of personal data: add its check to `ownership.ts` in the same folder.

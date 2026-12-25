@@ -1,8 +1,10 @@
 const checkEnvVariables = require("./check-env-variables")
+const { assertNoHarnessInProduction } = require("./dev-harness")
 
 // The shop can't run without its settings, but generating types (`next typegen`, used by `pnpm typecheck`
 // in CI and on a fresh clone) doesn't need them.
 if (!process.argv.includes("typegen")) {
+  assertNoHarnessInProduction(process.env)
   checkEnvVariables()
 }
 

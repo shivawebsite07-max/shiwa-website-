@@ -1,9 +1,6 @@
 /**
  * What the browser says after a payment (Task 6.2; CO-06, rule 3; ADR 0024, 3.1). It is only a hint: the ids are looked up in our
  * own table, the signature is checked, and then Razorpay itself is asked. Amounts from the browser don't exist here.
- *
- * TODO(Task 6.5): the route POST /store/carts/:id/payment-callback (owner of the cart only), which gives a payment with the verdict
- * "paid" to confirmOrderFromPayment(source: "client_callback") and reports a wrong signature (security-log.ts).
  */
 import { z } from "@medusajs/framework/zod"
 

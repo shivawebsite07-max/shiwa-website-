@@ -21,7 +21,10 @@ jest.setTimeout(120 * 1000)
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
-    const { send, startPaying, sql, address, shop, logIn, alerts } = shopVisitors(api, getContainer)
+    const { send, startPaying, pay, sql, address, shop, logIn, alerts } = shopVisitors(
+      api,
+      getContainer,
+    )
 
     async function piece(code: string, rupees: number, more: object = {}) {
       const price = { pricePaise: rupees * 100, mrpPaise: rupees * 100 }
@@ -185,13 +188,10 @@ medusaIntegrationTestRunner({
       expect((await totalsOf(cart, `?payment=online&seen=${before.version}`)).changed).toBe(false)
 
       await setPrice(variant, 750)
-      const { data } = await send("POST /store/payment-collections", {}, { cart_id: cart })
       const pay = (version?: string) =>
-        send(
-          `POST /store/payment-collections/${data.payment_collection.id}/payment-sessions`,
-          version ? { [TOTAL_VERSION_HEADER]: version } : {},
-          { provider_id: "pp_system_default" },
-        )
+        send(`POST /store/carts/${cart}/pay`, version ? { [TOTAL_VERSION_HEADER]: version } : {}, {
+          method: "online",
+        })
       const refused = await pay(before.version)
       expect(refused.status).toBe(409)
       expect(refused.data).toMatchObject({
@@ -269,6 +269,7 @@ medusaIntegrationTestRunner({
       await send(`POST /store/carts/${cart}/shipping-methods`, {}, { option_id: shop().optionId })
       const paying = await newCart([[variant, 1]])
       await send(`POST /store/carts/${paying}/coupon`, {}, { code: "SHORT" })
+      await send(`POST /store/carts/${paying}/shipping-methods`, {}, { option_id: shop().optionId })
       expect((await startPaying(paying)).status).toBe(200)
       const [held] = await sql("select held_until from cart_coupon where cart_id = ?", [paying])
 
@@ -320,8 +321,10 @@ medusaIntegrationTestRunner({
       const fewLeft = totals.warnings.find((w: any) => w.code === "less_stock")
       expect(fewLeft.text).toMatch(/^Only 1 of .+ can be ordered now, and your cart has 2\./)
       const { status, data } = await startPaying(cart)
-      expect([status, data.type]).toEqual([409, "cannot_pay"])
-      expect(data.message).toBe(totals.warnings[0].text)
+      expect([status, data.type]).toEqual([409, "sold_out"])
+      // The lines are saved in one moment, so any of the three can be the first warning
+      const first = totals.warnings.find((w: any) => w.code !== "unavailable")
+      expect(data.message).toBe(`${first.text} Nothing was charged.`)
     })
 
     it("delivery, switches and COD rules stand in the way with a reason", async () => {
@@ -380,13 +383,12 @@ medusaIntegrationTestRunner({
 
       // Staff see it at the order
       await send(`POST /store/carts/${cart}/shipping-methods`, {}, { option_id: shop().optionId })
-      expect((await startPaying(cart)).status).toBe(200)
-      const { data } = await send(`POST /store/carts/${cart}/complete`)
+      const { order } = (await pay(cart)).data.payment
       const { headers } = await adminHeaders(getContainer())
-      const seen = await send(`GET /admin/orders/${data.order.id}/gift-wrap`, headers)
+      const seen = await send(`GET /admin/orders/${order.id}/gift-wrap`, headers)
       expect(seen.data).toEqual({ gift_wrap: { message: card } })
       expect((await wrap({ message: "Too late" })).status).toBe(400)
-      await forgetGiftWraps(sqlFrom(getContainer()), { orderIds: [data.order.id] })
+      await forgetGiftWraps(sqlFrom(getContainer()), { orderIds: [order.id] })
       expect(await sql("select 1 from cart_gift_wrap")).toEqual([])
       const other = await newCart([[variant, 1]])
       await send(`POST /store/carts/${other}/gift-wrap`, {}, {})
@@ -398,9 +400,6 @@ medusaIntegrationTestRunner({
       const cart = await newCart([[variant, 1]])
       const logger = getContainer().resolve(ContainerRegistrationKeys.LOGGER)
       const warn = jest.spyOn(logger, "warn")
-      const { data } = await send("POST /store/payment-collections", {}, { cart_id: cart })
-      const sessions = `/store/payment-collections/${data.payment_collection.id}/payment-sessions`
-      const provider_id = "pp_system_default"
       const tries: [string, object, string[]][] = [
         [
           "POST /store/carts/:id/line-items",
@@ -414,18 +413,16 @@ medusaIntegrationTestRunner({
           { option_id: "x", data: { amount: 0 } },
           ["amount"],
         ],
-        ["POST /store/payment-collections", { cart_id: cart, amount: 1 }, ["amount"]],
+        ["POST /store/carts/:id/payment-callback", { amount: 1 }, ["amount"]],
         [
-          "POST /store/payment-collections/:id/payment-sessions",
-          { provider_id, data: { order: { total_paise: 100 } } },
+          "POST /store/carts/:id/pay",
+          { method: "online", data: { order: { total_paise: 100 } } },
           ["total_paise"],
         ],
       ]
       for (const [route, body, fields] of tries) {
         warn.mockClear()
-        const path = route.endsWith("payment-sessions")
-          ? `POST ${sessions}`
-          : route.replace(":id", cart)
+        const path = route.replace(":id", cart)
         const answer = await send(path, {}, body)
         expect([route, answer.status, answer.data.message]).toEqual([
           route,
@@ -441,7 +438,8 @@ medusaIntegrationTestRunner({
       await send(`POST /store/carts/${cart}/shipping-methods`, {}, { option_id: shop().optionId })
       expect((await startPaying(cart)).status).toBe(200)
       const [session] = await sql<{ amount: string }>("select amount::text from payment_session")
-      expect(roundMedusaAmount(session?.amount as string)).toBe(150_000)
+      // ₹1,500 less ₹50 for paying online
+      expect(roundMedusaAmount(session?.amount as string)).toBe(145_000)
 
       // Many tries from one place reach the owner
       const same = { [IP_HEADER]: newIp() }

@@ -107,6 +107,8 @@ services:
       TEST_INBOX_HOST: mailpit
       # Cloudflare's public test keys (always "a person") unless .env has others (Task 4.2)
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-1x0000000000000000000000000000000AA}
+      # Test page for payments (Task 6.9)
+      DEV_HARNESS: ${DEV_HARNESS:-true}
       CHOKIDAR_USEPOLLING: ${DEV_POLLING:-false}
       # Admin hot reload: a fixed websocket port that is published below (read by @medusajs/admin-bundler 2.25.1)
       HMR_PORT: "5173"
@@ -150,6 +152,8 @@ services:
       NEXT_PUBLIC_DEFAULT_REGION: in
       NEXT_PUBLIC_BASE_URL: http://localhost:8000
       NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-1x00000000000000000000AA}
+      # Test page for payments (Task 6.9)
+      DEV_HARNESS: ${DEV_HARNESS:-true}
       WATCHPACK_POLLING: ${DEV_POLLING:-false}
       # NEXT_PUBLIC_MEDUSA_PUBLISHABLE_KEY comes from apps/storefront/.env.local, written by `pnpm db:seed`
     volumes:

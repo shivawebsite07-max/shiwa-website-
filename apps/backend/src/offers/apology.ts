@@ -1,7 +1,4 @@
-/**
- * The coupon that says sorry when a payment came too late and the piece was already sold (PRD §10, T32; ADR 0022).
- * TODO(Task 6.6): the late-payment job calls this and puts the code in the apology message.
- */
+/** The coupon that says sorry when a payment came too late and the piece was already sold (PRD §10, T32; ADR 0022). */
 import { randomInt } from "node:crypto"
 import type { MedusaContainer } from "@medusajs/framework/types"
 

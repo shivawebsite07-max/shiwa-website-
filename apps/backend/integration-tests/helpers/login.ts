@@ -29,7 +29,14 @@ export function newPhone(): string {
 }
 /** Messages from before belong to other test files */
 const STARTED = Date.now()
-export const newIp = () => `198.51.${randomInt(256)}.${randomInt(256)}`
+const usedIps = new Set<string>()
+/** Each address only once in a test file: attempts are counted per visitor, and two equal ones would count together (GitHub, 25 Dec 2026). */
+export function newIp(): string {
+  const ip = `198.51.${randomInt(256)}.${randomInt(256)}`
+  if (usedIps.has(ip)) return newIp()
+  usedIps.add(ip)
+  return ip
+}
 
 export async function publishableKey(container: MedusaContainer): Promise<string> {
   const key = await container
@@ -38,12 +45,18 @@ export async function publishableKey(container: MedusaContainer): Promise<string
   return key.token
 }
 
+/** What answers now: the real one, or the fake of before, so that several fakes can stand in front of each other */
+export const fetchBefore = (): typeof fetch => {
+  const now = globalThis.fetch as typeof fetch & Partial<jest.MockInstance<unknown, unknown[]>>
+  return (now.getMockImplementation?.() as typeof fetch | undefined) ?? now
+}
+
 /**
  * Cloudflare's answer, faked: the token "robot" fails, "down" is a broken Cloudflare, everything else is a person.
  * All other requests go out as usual.
  */
 export function fakeTurnstile(): jest.SpyInstance {
-  const real = globalThis.fetch
+  const real = fetchBefore()
   return jest.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
     if (String(input) !== SITEVERIFY_URL) return real(input, init)
     const token = (init?.body as URLSearchParams).get("response")

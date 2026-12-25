@@ -14,12 +14,14 @@ import { formatINR, fromMedusaAmount, type MedusaAmount, type Paise } from "../l
 import { chosenCoupon, savingRules } from "../offers/cart-coupon"
 import { cartLines } from "../offers/facts"
 import { onlineSavingText, onlineSaving, showCoupon } from "../offers/rules"
-import { readSetting } from "../settings"
-import { deliveryFee, type DeliveryCode } from "../shipping/options"
+import { onlinePaymentPossible, readSetting } from "../settings"
+import { deliveryFee, type DeliveryCode, type DeliveryOption } from "../shipping/options"
 import { DELIVERY_PROVIDER_ID, cartParcel, deliveryOf, type Piece } from "../shipping/parcel"
 import { placeOfSupply, productTaxes } from "../tax/facts"
+import { buyerOfCart, placesHash, type Buyer } from "./buyer"
 import { decideCheckout, type Decided } from "./facts"
 import { giftWrapOf } from "./gift-wrap"
+import { cartBusy } from "./refusal"
 import { priceOrder, type OrderAmounts, type Payment, type PricedLine } from "./price-order"
 
 type SavedLine = {
@@ -34,7 +36,7 @@ const savedLines = (sql: Sql, cartId: string) =>
     `select i.id, i.variant_id, coalesce(i.product_title, i.title) as title, i.unit_price::text as price,
             s.price_paise::float8 as shown_paise
      from cart_line_item i left join cart_shown_price s on s.line_id = i.id
-     where i.cart_id = ? and i.deleted_at is null order by i.created_at, i.id`,
+     where i.cart_id = ? and i.deleted_at is null and i.quantity > 0 order by i.created_at, i.id`,
     [cartId],
   )
 
@@ -100,8 +102,7 @@ async function bringUpToDate(
   container: MedusaContainer,
   sql: Sql,
   cart: Cart,
-  triesLeft = 3,
-): Promise<Set<string>> {
+): Promise<Set<string> | "busy"> {
   const lines = await savedLines(sql, cart.id)
   if (lines.length === 0) return new Set()
   const unknown = lines.filter(({ shown_paise }) => shown_paise === null)
@@ -113,10 +114,9 @@ async function bringUpToDate(
     )
   }
   const variantIds = [...new Set(lines.flatMap(({ variant_id }) => variant_id ?? []))]
-  const [prices, coupon, withDiscount] = await Promise.all([
+  const [prices, coupon] = await Promise.all([
     pricesNow(container, cart, variantIds),
     chosenCoupon(sql, cart.id, null),
-    cartLines(sql, cart.id),
   ])
   // Medusa refuses to work out a cart with a deleted piece. The customer is asked to remove it.
   const unpriced = lines.filter(({ variant_id }) => !prices.has(variant_id ?? ""))
@@ -124,20 +124,18 @@ async function bringUpToDate(
   const priceChanged = lines.some(
     (line) => prices.get(line.variant_id ?? "") !== fromMedusaAmount(line.price),
   )
-  const discounted = withDiscount.some(({ discount_paise }) => discount_paise > 0)
-  const expected =
-    coupon !== null && coupon.problem === null && coupon.coupon.kind !== "free_shipping"
-  if (!priceChanged && discounted === expected) return new Set()
+  const settled = coupon
+    ? coupon.settled
+    : (await cartLines(sql, cart.id)).every(({ discount_paise }) => discount_paise === 0)
+  if (!priceChanged && settled) return new Set()
   try {
     await refreshCartItemsWorkflow(container).run({
       input: { cart_id: cart.id, force_refresh: true },
     })
   } catch (error) {
-    // Medusa waits only 2 seconds for another change of this cart, such as the same look in a second tab. Look again:
-    // that one has usually done the work already.
-    const busy = (error as { type?: string }).type === MedusaError.Types.CONFLICT
-    if (!busy || triesLeft <= 1) throw error
-    return bringUpToDate(container, sql, cart, triesLeft - 1)
+    // Medusa waits only 2 seconds for another change of this cart, such as the same look in a second tab
+    if ((error as { type?: string }).type === MedusaError.Types.CONFLICT) return "busy"
+    throw error
   }
   return new Set()
 }
@@ -219,7 +217,7 @@ function pieceWarnings(
 
 export type CheckoutTotals = Omit<OrderAmounts, "lines"> &
   Decided & {
-    /** Changes whenever an amount changes. A payment starts only with the one the customer has seen. */
+    /** Changes whenever an amount, the coupon or an address changes. A payment starts only with the one the customer has seen. */
     version: string
     currency: "INR"
     payment: Payment
@@ -232,6 +230,10 @@ export type CheckoutTotals = Omit<OrderAmounts, "lines"> &
     online_saving_text: string | null
     warnings: Warning[]
     can_pay: boolean
+    /** For the snapshot of a payment, never for the browser */
+    chosen_delivery: DeliveryOption | null
+    coupon_id: string | null
+    buyer: Buyer | null
   }
 
 export type TotalsOptions = {
@@ -253,17 +255,24 @@ export async function computeCheckoutTotals(
   if (cart.done) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "This order has already been placed.")
   }
-  const unpriced = await bringUpToDate(container, sql, cart)
-  return readTotals(sql, cartId, options, unpriced)
+  // Somebody can change the cart while we read it. What doesn't fit together is worked out again, and never charged (ADR 0032)
+  for (let tries = 0; tries < TRIES; tries++) {
+    const unpriced = await bringUpToDate(container, sql, cart)
+    const totals = unpriced === "busy" ? null : await readTotals(sql, cartId, options, unpriced)
+    if (totals) return totals
+  }
+  throw cartBusy()
 }
+const TRIES = 5
 
+/** Null: the cart is being changed in this moment, so its lines and its discount don't belong together */
 async function readTotals(
   sql: Sql,
   cartId: string,
   { paymentMethod: payment, shippingOptionId, ip }: TotalsOptions,
   unpriced: Set<string>,
-): Promise<CheckoutTotals> {
-  const [parcel, saved, saving, shipping, cod, charges, wrapRules, switches, wrap, [address]] =
+): Promise<CheckoutTotals | null> {
+  const [parcel, saved, saving, shipping, cod, charges, wrapRules, switches, wrap, buyer] =
     await Promise.all([
       cartParcel(sql, cartId, payment),
       savedLines(sql, cartId),
@@ -274,17 +283,17 @@ async function readTotals(
       readSetting(sql, "gift_wrap"),
       readSetting(sql, "switches"),
       giftWrapOf(sql, cartId),
-      sql<{ postal_code: string | null; province: string | null; metadata: Json | null }>(
-        `select a.postal_code, a.province, a.metadata from cart c
-         join cart_address a on a.id = c.shipping_address_id where c.id = ?`,
-        [cartId],
-      ),
+      buyerOfCart(sql, cartId),
     ])
   if (!parcel) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Cart was not found")
+  const sameLines =
+    parcel.lines.length === saved.length &&
+    parcel.lines.every(({ id }) => saved.some((line) => line.id === id))
+  if (!parcel.settled || !sameLines) return null
   const productIds = parcel.lines.flatMap(({ product_id }) => product_id ?? [])
   const [taxes, state, delivery, possible] = await Promise.all([
     productTaxes(sql, productIds),
-    placeOfSupply(sql, address),
+    placeOfSupply(sql, buyer?.shipping_address),
     chosenDelivery(sql, cartId, shippingOptionId),
     deliveryOf(sql, parcel, parcel.pincode),
   ])
@@ -347,7 +356,7 @@ async function readTotals(
   if (payment === "cod" && decided.decision.codReason) {
     warn("cod", decided.decision.codReason.text, true)
   }
-  if (payment === "online" && !switches.online_payment_enabled) {
+  if (payment === "online" && !onlinePaymentPossible(switches)) {
     warn("online_payment", "Online payment isn't available right now.", true)
   }
   if (switches.checkout_paused) warn("checkout_paused", switches.checkout_paused_message, true)
@@ -356,11 +365,19 @@ async function readTotals(
     const { title = "", variant_id = null } = saved.find(({ id }) => id === line.id) ?? {}
     return { ...line, title, variant_id }
   })
+  const couponId = coupon && !coupon.problem ? coupon.coupon.promotion_id : null
   const afterCoupon = amounts.subtotal_paise - amounts.discount_total_paise
   return {
     ...amounts,
     ...decided,
-    version: versionOf(amounts, payment, delivery.option_id, wrap?.message),
+    version: versionOf(
+      amounts,
+      payment,
+      delivery.option_id,
+      wrap?.message,
+      couponId,
+      placesHash(buyer),
+    ),
     currency: "INR",
     payment,
     lines,
@@ -381,10 +398,12 @@ async function readTotals(
     online_saving_text: onlineSavingText(saving, onlineSaving(afterCoupon, saving)),
     warnings,
     can_pay: lines.length > 0 && !warnings.some(({ blocking }) => blocking),
+    coupon_id: couponId,
+    chosen_delivery:
+      (delivery.option_id && possible.options.find(({ code }) => code === delivery.code)) || null,
+    buyer,
   }
 }
-type Json = Record<string, unknown>
-
 function versionOf(amounts: OrderAmounts, payment: Payment, ...more: unknown[]): string {
   const { lines, gst: _, ...sums } = amounts
   const seen = [
@@ -408,7 +427,8 @@ export async function acceptPrices(sql: Sql, totals: CheckoutTotals): Promise<vo
 
 /** What the shop may show. Not that an order will be checked by hand: that would show how to get around it. */
 export function showTotals(totals: CheckoutTotals, seen?: string) {
-  const { gst, decision, tax_identity, lines, gift_wrap, gift_wrap_paise, ...rest } = totals
+  const { gst, decision, tax_identity, lines, gift_wrap, gift_wrap_paise, ...more } = totals
+  const { buyer: _buyer, chosen_delivery: _delivery, coupon_id: _coupon, ...rest } = more
   const { totals: tax, supply, place_of_supply } = gst
   return {
     ...rest,
