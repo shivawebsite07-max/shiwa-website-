@@ -6,6 +6,7 @@ import { closeUnpaidOrders, expireHolds } from "../../src/checkout/expire-holds"
 import { confirmOrderFromPayment } from "../../src/checkout/confirm-payment"
 import reconcileHourly from "../../src/jobs/reconcile-hourly"
 import reconcileNightly from "../../src/jobs/reconcile-nightly"
+import reconcileEveryQuarter from "../../src/jobs/reconcile-payments"
 import { reconcilePayments } from "../../src/reconciliation/payments"
 import { forgetOldRuns, recordRun } from "../../src/reconciliation/runs"
 import { reconcileStock } from "../../src/reconciliation/stock"
@@ -114,6 +115,43 @@ medusaIntegrationTestRunner({
       const second = razorpayNow().pay(sold.order, { created_at: ago(30) })
       expect((await check())?.details).toEqual({ sold_out: [second.id] })
       expect([await orders(), await refunds()]).toEqual([1, ["paid_but_sold"]])
+    })
+
+    it("T31, T32: no message, and the order was closed before its money showed up: the list of 24 hours, read every hour, makes the order", async () => {
+      const container = getContainer()
+      // The bank took hours. The shop asked at 21 and at 62 minutes and closed the order
+      const slow = await atRazorpay()
+      const late = razorpayNow().pay(slow.order, { status: "authorized", created_at: ago(150) })
+      await expireHolds(container, { now: new Date(Date.now() + 21 * 60_000) })
+      const closing = { now: new Date(Date.now() + 62 * 60_000) }
+      expect(await closeUnpaidOrders(container, closing)).toBe(1)
+      late.status = "captured"
+      // The cart was changed, and Pay tapped again. The customer paid in the first window
+      const changed = await atRazorpay()
+      const [line] = await sql<{ id: string }>("select id from cart_line_item where cart_id = ?", [
+        changed.cart,
+      ])
+      const more = { quantity: 2 }
+      const path = `POST /store/carts/${changed.cart}/line-items/${line?.id}`
+      expect((await send(path, {}, more)).status).toBe(200)
+      expect((await startPaying(changed.cart)).status).toBe(200)
+      const first = razorpayNow().pay(changed.order, { created_at: ago(140) })
+      const closed = await sql(
+        "select h.id from checkout_hold h join checkout_attempt a on a.hold_id = h.id where h.status = 'closed' and a.gateway_order_id in (?, ?)",
+        [slow.order, changed.order],
+      )
+      expect(closed).toHaveLength(2)
+
+      // The job itself. Three times an hour it reads 2 hours, and once 24
+      const minute = jest.spyOn(Date.prototype, "getUTCMinutes").mockReturnValue(20)
+      await reconcileEveryQuarter(container)
+      expect(await orders()).toBe(0)
+      minute.mockReturnValue(5)
+      await reconcileEveryQuarter(container)
+      minute.mockRestore()
+      expect(await orders()).toBe(2)
+      expect(await refunds()).toEqual([])
+      expect((await runs("payments")).at(-1)?.details).toEqual({ confirmed: [late.id, first.id] })
     })
 
     it("money the shop doesn't know, and one payment that can't be worked on, don't stop the others", async () => {

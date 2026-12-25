@@ -338,7 +338,9 @@ medusaIntegrationTestRunner({
       }
       for (let run = 0; run < 4; run++) {
         for (const cart of carts) await minutesPass(cart, 61)
-        await reconcilePayments(container, { hours: 2, now: new Date(Date.now() + 6 * 60_000) })
+        // 24 hours, as the shop does once an hour. Four hours pass here: a payment that no message told us of, for an order that is closed,
+        // is only found by this list, and 2 hours would be too short for it (GitHub, 25 Dec 2026)
+        await reconcilePayments(container, { hours: 24, now: new Date(Date.now() + 6 * 60_000) })
         await finishUnfinished(container)
         await expireHolds(container)
         await closeUnpaidOrders(container)
