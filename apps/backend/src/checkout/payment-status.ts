@@ -8,7 +8,7 @@ import { orderNumber } from "../orders/find-for-tracking"
  * - `expired`: the time is over. Paying again starts anew
  * - `checking`: there is a payment, and the order is being made
  * - `confirmed`: there is an order
- * - `money_back`: the payment came too late, the piece is sold, and the money goes back
+ * - `money_back`: the payment came too late, and the money goes back
  */
 export type PaymentStatus = {
   state: "none" | "open" | "expired" | "checking" | "confirmed" | "money_back"
@@ -31,7 +31,7 @@ export async function paymentStatus(sql: Sql, cartId: string): Promise<PaymentSt
     `select h.status, h.expires_at as held_until, h.order_id, h.next_cart_id,
        (select o.display_id from "order" o where o.id = h.order_id) as display_id,
        exists (select 1 from gateway_payment p where p.hold_id = h.id and p.outcome = 'accepted') as paid,
-       exists (select 1 from gateway_payment p where p.hold_id = h.id and p.outcome = 'sold_out') as late
+       exists (select 1 from gateway_payment p where p.hold_id = h.id and p.outcome in ('sold_out', 'too_late')) as late
      from checkout_hold h where h.cart_id = ?
      -- The order first, then what isn't closed, then the newest
      order by h.status = 'converted' desc, h.status = 'closed', h.created_at desc limit 1`,

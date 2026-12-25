@@ -172,14 +172,14 @@ Gate
 - [~] Razorpay provider: order for the server amount, status fetch, webhook mapping work; the refund comes in 7.2
 - [x] Stock holds: atomic, expire, released every minute (T07, T42)
 - [x] Webhook: signature check, unique event log, fast 200, queue processing (T29, T39)
-- [ ] Confirm-order in one transaction; amount and currency checked (T09, T33). Open: faults 1a, 1b, 2 of `docs/reviews/phase-6-review.md`
-- [ ] Status machine with history; unpaid orders close at 60 minutes (T12). Open: fault 6
-- [ ] Failure and retry make one order (T10); closed browser still confirms (T11); crash recovers (T31). Open: faults 4, 8, 9
+- [x] Confirm-order in one transaction; amount and currency checked (T09, T33); faults 1a, 1b and 2 of the review corrected (ADR 0032)
+- [x] Status machine with history; unpaid orders close at 60 minutes (T12); fault 6 of the review corrected
+- [x] Failure and retry make one order (T10); closed browser still confirms (T11); crash recovers (T31); faults 4, 8 and 9 of the review corrected
 - [~] Second payment auto-refunded (T30); late payment after sale auto-refunded (T32): the refund is asked for by itself, sent by hand until 7.2
 - [~] COD: placed → confirm/cancel → auto-cancel at 24 h (T14); cancel before dispatch asks for the refund (OP-04), sent in 7.2
 - [x] Reconciliation jobs write exceptions and alert
 - [x] Counter sale racing an online payment: only one wins (T42)
-- [ ] Real Razorpay **test** payment locally (the owner's scenarios 1 to 10). The webhook through the tunnel moved to 2B.2: Razorpay delivers nothing there. Gate: two runs, not passed (`docs/reviews/phase-6-gate.md`)
+- [ ] Real Razorpay **test** payment locally (the owner's scenarios 1 to 10). The webhook through the tunnel moved to 2B.2: Razorpay delivers nothing there. Gate: three runs; only this line is missing (`docs/reviews/phase-6-gate.md`)
 
 ## Phase 7 · Refunds, returns and the money ledger
 

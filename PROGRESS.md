@@ -36,9 +36,13 @@
   11.1 who may do what). Scheduled jobs no longer start by themselves in integration tests (ADR 0004).
 - **Gate of Phase 6:** first run (25 Dec 2026) not passed: nobody has paid in Razorpay's real window yet (`docs/reviews/phase-6-gate.md`). No failing test and no known fault in the code.
 - **Independent review C.5 and second gate run (25 Dec 2026): not passed.** 15 faults, each proven (`docs/reviews/phase-6-review.md`): 1 blocker (a changed quantity or coupon in the moment of Pay
-  gives a total that is far too low), 1 critical (a once-only coupon used twice), 7 major, 6 minor. Nothing corrected yet, as the prompts demand. 13 tests are marked `it.failing` until then.
+  gives a total that is far too low), 1 critical (a once-only coupon used twice), 7 major, 6 minor. Corrected since, see below.
   New tests: `review-phase6.spec.ts`, `phase6-edges.spec.ts`, and `phase6-mixed.spec.ts` (random actions; `MIX_SEED`, `MIX_ROUNDS`).
-- Next: the owner allows the corrections; correct 1 to 9 (and 10 to 15); the owner's scenarios 1 to 10 (`docs/payment-test-script.md`); the gate once more; then 7.1.
+- **All 15 faults corrected (25 Dec 2026, the owner: "Fix all 15 faults"):** ADR 0032; what changed for each fault is in the last table of `docs/reviews/phase-6-review.md`. The most important: the shop works out every discount a second
+  time by itself, and nobody can pay while it differs from Medusa's. New for customers: a payment that is started after the order has closed goes back; at most 3 cash orders per phone number wait for their confirmation.
+  New tests: `discount-check.spec.ts` (random carts, our discount against Medusa's) and 11 cases more in `review-phase6.spec.ts`. No test is marked "known to fail" any more.
+- **Third gate run:** only the owner's payments in Razorpay's real window are missing (item 12).
+- Next: the owner's scenarios 1 to 10 (`docs/payment-test-script.md`); then the gate once more; then 7.1.
 - Found by trying Medusa 2.25.1 on a temporary database: its own order completion can make two orders after a crash and refunds a paid
   customer after a short database error, so we build our own from its parts. A CHECK on the stock table would stop the last piece from being
   shipped; a trigger on the reservations is proposed instead. The trial code isn't in the repository.

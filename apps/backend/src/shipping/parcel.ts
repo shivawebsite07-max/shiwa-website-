@@ -81,6 +81,8 @@ type CartParcel = Parcel & {
   /** With the discount of the coupon only if it fits this way of paying */
   lines: Line[]
   coupon: Chosen | null
+  /** False while Medusa is still working out the discount of a cart that has just changed. Nothing may be paid then (ADR 0032) */
+  settled: boolean
   /** By variant. One that is missing isn't sold any more. */
   pieces: Map<string, Piece>
   /** How many of each variant the cart has */
@@ -92,17 +94,18 @@ export async function cartParcel(
   cartId: string,
   payment: Chosen["facts"]["payment"] = null,
 ): Promise<CartParcel | null> {
-  const [[cart], saved, coupon] = await Promise.all([
+  const [[cart], coupon] = await Promise.all([
     sql<{ channel: string | null; pincode: string | null }>(
       `select c.sales_channel_id as channel, a.postal_code as pincode
        from cart c left join cart_address a on a.id = c.shipping_address_id where c.id = ?`,
       [cartId],
     ),
-    cartLines(sql, cartId),
     chosenCoupon(sql, cartId, payment),
   ])
   if (!cart) return null
   const fits = coupon !== null && coupon.problem === null
+  // The same lines that the coupon was judged by: read twice, they could differ
+  const saved = coupon ? coupon.facts.lines : await cartLines(sql, cartId)
   const lines = saved.map((line) => (fits ? line : { ...line, discount_paise: 0 }))
   const wanted = new Map<string, number>()
   for (const line of lines) {
@@ -122,6 +125,8 @@ export async function cartParcel(
     pincode: cart.pincode,
     lines,
     coupon,
+    // The discount of a coupon that doesn't fit isn't used, whatever it is
+    settled: !fits || coupon.settled,
     pieces,
     wanted,
   }

@@ -20,6 +20,8 @@ const MEANING: Record<ConfirmResult | "later", string> = {
     "This customer paid twice for the same order. There is one order, and a request to send this payment back.",
   sold_out:
     "The payment came too late and the piece is sold. There is no order, and a request to send the money back.",
+  too_late:
+    "The payment was started after its order had closed. There is no order, and a request to send the money back.",
   mismatch:
     "The amount or currency isn't what the shop asked for, or a part was sent back already. A person must decide.",
   unknown: "The shop doesn't know this payment. It may be from a payment link or another shop.",

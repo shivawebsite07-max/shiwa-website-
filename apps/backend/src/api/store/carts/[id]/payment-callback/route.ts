@@ -11,8 +11,8 @@ import { confirmOrderFromPayment, TryLater } from "../../../../../checkout/confi
 import { paymentStatus, type PaymentStatus } from "../../../../../checkout/payment-status"
 import { callbackSchema, checkCallback } from "../../../../../checkout/razorpay-callback"
 import { sqlFrom } from "../../../../../lib/db"
+import { errorNote } from "../../../../../lib/error-note"
 import { RazorpayError, razorpayConfig, razorpayFrom } from "../../../../../lib/razorpay"
-import { scrubText } from "../../../../../lib/scrub"
 import { reportBlocked } from "../../../../../lib/security-log"
 import { clientIp, notFound, parse } from "../../../../_lib"
 
@@ -63,7 +63,7 @@ export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<voi
     if (!(error instanceof TryLater || error instanceof RazorpayError)) {
       req.scope
         .resolve<Logger>(ContainerRegistrationKeys.LOGGER)
-        .error(`${ROUTE}: ${scrubText(String(error))}`)
+        .error(`${ROUTE}: ${errorNote(error)}`)
     }
   }
   await answer(checking)

@@ -73,6 +73,12 @@ export async function sellAtCounter(
           "This key was used for another sale. Every sale needs its own key.",
         )
       }
+      // First the lock on the row, then the look. In one statement we would wait for a reservation of the website and still not see it, because
+      // a statement sees the database as it was when it began. So this holds even if the lock in Redis is lost
+      await sql(
+        "select id from inventory_level where inventory_item_id = ? and location_id = ? and deleted_at is null for update",
+        [itemId, locationId],
+      )
       const [stock] = await sql<{ free: number; until: Date | null }>(
         `select (l.stocked_quantity - coalesce((select sum(r.quantity) from reservation_item r
              where r.inventory_item_id = l.inventory_item_id and r.location_id = l.location_id and r.deleted_at is null
@@ -80,7 +86,7 @@ export async function sellAtCounter(
            (select min(h.expires_at) from checkout_hold h join checkout_hold_line hl on hl.hold_id = h.id
              where h.status = 'active' and hl.inventory_item_id = l.inventory_item_id and hl.location_id = l.location_id
                and not hl.backorder) as until
-         from inventory_level l where l.inventory_item_id = ? and l.location_id = ? and l.deleted_at is null for update of l`,
+         from inventory_level l where l.inventory_item_id = ? and l.location_id = ? and l.deleted_at is null`,
         [itemId, locationId],
       )
       const free = Math.max(stock?.free ?? 0, 0)

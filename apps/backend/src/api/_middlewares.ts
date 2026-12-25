@@ -17,6 +17,7 @@ import {
 import { noteBlockedPincode } from "../checkout/signals"
 import { recordPriceChange, variantsOfPriceLists } from "../catalogue/price-history"
 import { sqlFrom } from "../lib/db"
+import { errorNote } from "../lib/error-note"
 import { RateLimiter } from "../lib/rate-limit"
 import { reportTampering } from "../lib/security-log"
 import { checkAddress } from "../pincodes/check-address"
@@ -119,7 +120,7 @@ export function noteWhoChangedPrices(
     work().catch((error) =>
       req.scope
         .resolve(ContainerRegistrationKeys.LOGGER)
-        .error("Could not note who changed a price", error as Error),
+        .error(`Could not note who changed a price: ${errorNote(error)}`),
     )
   })
   next()
@@ -146,7 +147,7 @@ async function withoutStopping(
   try {
     await work()
   } catch (error) {
-    req.scope.resolve(ContainerRegistrationKeys.LOGGER).error(problem, error as Error)
+    req.scope.resolve(ContainerRegistrationKeys.LOGGER).error(`${problem}: ${errorNote(error)}`)
   }
 }
 
@@ -304,6 +305,27 @@ export function refusePromoCodes(
 ): void {
   if (req.body && typeof req.body === "object" && "promo_codes" in req.body) {
     throw refuse("Please add a coupon with /store/carts/:id/coupon.")
+  }
+  next()
+}
+
+/** Far more than anybody orders, and still small enough for every sum of money */
+const MOST_PIECES = 10_000
+
+/** A quantity is a whole number of pieces. 0 takes a line out of the cart; Medusa refuses it where that makes no sense. */
+export function wholePieces(
+  req: MedusaRequest,
+  _res: MedusaResponse,
+  next: MedusaNextFunction,
+): void {
+  const body = (req.body ?? {}) as { quantity?: unknown; items?: unknown }
+  const items = Array.isArray(body.items) ? (body.items as { quantity?: unknown }[]) : []
+  for (const { quantity } of [body, ...items.map((item) => item ?? {})]) {
+    // Anything that isn't a number is left for Medusa's own validation to refuse
+    if (typeof quantity !== "number") continue
+    if (!Number.isInteger(quantity) || quantity < 0 || quantity > MOST_PIECES) {
+      throw refuse("Please choose a whole number of pieces.")
+    }
   }
   next()
 }

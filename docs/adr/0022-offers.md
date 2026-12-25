@@ -1,6 +1,6 @@
 # ADR 0022: Coupons and the saving for paying online
 
-Date: 23 Dec 2026 · Status: accepted · Task 5.5
+Date: 23 Dec 2026 · Status: accepted (points 4 and 6 changed by ADR 0032) · Task 5.5
 PRD: OF-01, OF-02, OF-03, CT-03, CO-13, PD-16, AD-08, §12 (coupons), §21, T08, T35; decisions 11, Q1 and Q2; builds on
 ADRs 0015, 0017, 0018 and 0020
 

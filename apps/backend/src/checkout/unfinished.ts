@@ -6,8 +6,8 @@ import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { sqlFrom } from "../lib/db"
+import { errorNote } from "../lib/error-note"
 import { alertOwner } from "../lib/owner-alerts"
-import { scrubText } from "../lib/scrub"
 import { finishHold } from "./finish-order"
 import { LockBusy, withCartLock } from "./stock"
 import { announceRefund } from "./tell"
@@ -40,7 +40,7 @@ export async function finishUnfinished(
       finished += 1
       logger.warn(`Hold ${hold.id} had stopped halfway and is now ${end}`)
     } catch (error) {
-      const text = error instanceof LockBusy ? error.message : scrubText(String(error))
+      const text = errorNote(error)
       logger.error(`Hold ${hold.id} could not be finished: ${text}`)
       if (Date.now() - hold.since.getTime() > STUCK_MS) {
         await alertOwner(logger, {
@@ -53,13 +53,15 @@ export async function finishUnfinished(
     }
   }
   const untold = await sql<{ id: string }>(
-    `select payment_id as id from gateway_payment where announced_at is null and outcome in ('duplicate', 'sold_out')
+    `select payment_id as id from gateway_payment where announced_at is null and outcome in ('duplicate', 'sold_out', 'too_late')
        and updated_at <= now() - interval '1 minute' order by updated_at limit 20`,
   )
   for (const { id } of untold) {
     if (Date.now() >= stopAt) break
-    await announceRefund(container, id).catch((error: unknown) => {
-      logger.error(`Nobody was told about the refund of ${id}: ${scrubText(String(error))}`)
+    await announceRefund(container, id).catch(async (error: unknown) => {
+      logger.error(`Nobody was told about the refund of ${id}: ${errorNote(error)}`)
+      // To the back of the queue: one that never works mustn't hold up the others
+      await sql("update gateway_payment set updated_at = now() where payment_id = ?", [id])
     })
   }
   return finished

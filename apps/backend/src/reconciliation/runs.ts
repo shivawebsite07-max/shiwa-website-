@@ -6,9 +6,9 @@ import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { sqlFrom, type Sql } from "../lib/db"
+import { errorNote } from "../lib/error-note"
 import { letterId } from "../lib/letter-id"
 import { alertOwner } from "../lib/owner-alerts"
-import { scrubText } from "../lib/scrub"
 
 export type RunKind =
   | "payments"
@@ -60,7 +60,7 @@ export async function recordRun(
     )
     return { checked, fixed, mismatches, ...(details ? { details } : {}) }
   } catch (error) {
-    const text = scrubText(error instanceof Error ? error.message : String(error)).slice(0, 300)
+    const text = errorNote(error)
     loggerOf(container).error(`The check "${kind}" failed: ${text}`)
     await sql(
       "update reconciliation_run set status = 'failed', finished_at = now(), updated_at = now(), error = ? where id = ?",

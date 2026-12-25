@@ -7,9 +7,9 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { confirmOrderFromPayment, TryLater } from "../checkout/confirm-payment"
 import { sqlFrom, type Sql } from "../lib/db"
+import { errorNote } from "../lib/error-note"
 import { alertOwner } from "../lib/owner-alerts"
 import { razorpayFrom } from "../lib/razorpay"
-import { scrubText } from "../lib/scrub"
 import { orderNumber } from "../orders/find-for-tracking"
 import { recordRun, type Found } from "./runs"
 
@@ -49,7 +49,7 @@ async function compare(container: MedusaContainer, hours: number, now: Date): Pr
       result = await confirmOrderFromPayment(container, id, "reconciliation")
     } catch (error) {
       result = error instanceof TryLater ? "later" : "error"
-      const text = scrubText(error instanceof Error ? error.message : String(error))
+      const text = errorNote(error)
       logger.error(`Payment ${id} could not be compared: ${text}`)
     }
     results[result] = [...(results[result] ?? []), id]

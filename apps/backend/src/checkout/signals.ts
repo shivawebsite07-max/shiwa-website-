@@ -49,12 +49,13 @@ const hashesOf = (place: Place | null, ip: string) => ({
   network: networkHash(ip),
 })
 
-/** Noted just before a cart becomes an order. It counts only when the order really comes. */
+/** Noted just before a cart becomes an order, each time: the phone number may have been corrected. It counts only when the order really comes. */
 export async function noteOrderSignals(sql: Sql, cartId: string, ip: string): Promise<void> {
   const { phone, address, network } = hashesOf(await placeOf(sql, cartId), ip)
   await sql(
     `insert into order_signal (id, cart_id, phone_hash, address_hash, network_hash) values (?, ?, ?, ?, ?)
-     on conflict (cart_id) where deleted_at is null do nothing`,
+     on conflict (cart_id) where deleted_at is null do update
+       set phone_hash = excluded.phone_hash, address_hash = excluded.address_hash, network_hash = excluded.network_hash, updated_at = now()`,
     [letterId("osig"), cartId, phone, address, network],
   )
 }

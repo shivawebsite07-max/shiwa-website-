@@ -10,10 +10,10 @@ import { linesOfHold } from "../checkout/holds"
 import { freeLines, LockBusy, withCartLock, withStockLocks } from "../checkout/stock"
 import { announceOrder, callName, contactOfOrder, refundHint, tellCustomer } from "../checkout/tell"
 import { inTransaction, sqlFrom, type Sql } from "../lib/db"
+import { errorNote } from "../lib/error-note"
 import { letterId } from "../lib/letter-id"
 import type { Paise } from "../lib/money"
 import { alertOwner } from "../lib/owner-alerts"
-import { scrubText } from "../lib/scrub"
 import { SYSTEM, type Actor, type OrderStatus } from "./moves"
 import { orderOpsOf, OrderOpsService, type OrderOps } from "./order-ops"
 
@@ -94,9 +94,7 @@ export async function cancelOrder(
     })
     // What follows is done again by the minute job, should it stop here
     await finishCancellation(container, orderId).catch((error: unknown) => {
-      loggerOf(container).error(
-        `Cancelled order ${orderId} isn't finished: ${scrubText(String(error))}`,
-      )
+      loggerOf(container).error(`Cancelled order ${orderId} isn't finished: ${errorNote(error)}`)
     })
     return cancelled
   })
@@ -170,9 +168,10 @@ export async function finishCancellations(
   container: MedusaContainer,
   { stopAt = Date.now() + 10_000 } = {},
 ): Promise<number> {
-  const rows = await sqlFrom(container)<{ id: string; cart: string }>(
+  const sql = sqlFrom(container)
+  const rows = await sql<{ id: string; cart: string }>(
     `select c.order_id as id, s.cart_id as cart from order_cancellation c join order_ops s on s.order_id = c.order_id
-     where c.finished_at is null and c.created_at <= now() - interval '1 minute' order by c.created_at limit 20`,
+     where c.finished_at is null and c.created_at <= now() - interval '1 minute' order by c.updated_at limit 20`,
   )
   let finished = 0
   for (const { id, cart } of rows) {
@@ -182,7 +181,12 @@ export async function finishCancellations(
       finished += 1
     } catch (error) {
       if (error instanceof LockBusy) continue
-      loggerOf(container).error(`Cancelled order ${id} isn't finished: ${scrubText(String(error))}`)
+      loggerOf(container).error(`Cancelled order ${id} isn't finished: ${errorNote(error)}`)
+      // To the back of the queue: one that never works mustn't hold up the others
+      await sql(
+        "update order_cancellation set updated_at = now() where order_id = ? and finished_at is null",
+        [id],
+      )
     }
   }
   return finished

@@ -12,9 +12,12 @@ import { orderOpsOf, OrderOpsService, type Change } from "../orders/order-ops"
 import { Refusal } from "./refusal"
 import { freeLines, NotEnoughStock, reserveLines, withStockLocks, type Place } from "./stock"
 
-/** Against people who only block stock (ADR 0024, 2.1). Many phones in India share one connection. */
+/** Against people who only block stock (ADR 0024, 2.1): so many payments may be open at once. Many phones in India share one connection. */
 export const MAX_OPEN_PER_PERSON = 3
 export const MAX_OPEN_PER_NETWORK = 10
+/** So many cash orders may wait for their confirmation (ADR 0032). More per connection, because they wait for hours and not for minutes. */
+export const MAX_CASH_PER_PHONE = 3
+export const MAX_CASH_PER_NETWORK = 20
 
 export type HoldStatus = "opening" | "active" | "confirming" | "converted" | "expired" | "closed"
 export type Hold = {
@@ -83,27 +86,55 @@ export function samePieces(
   )
 }
 
-/** Inside a transaction. Two tabs of one person wait for each other here, so nobody gets around the limit. */
-export async function checkOpenHolds(
-  sql: Sql,
-  cartId: string,
-  { customerId, phoneHash, networkHash }: Person,
-): Promise<void> {
+/** Inside a transaction. Two tabs of one person wait for each other here, so nobody gets around the limits. */
+async function oneByOne(sql: Sql, { customerId, phoneHash, networkHash }: Person): Promise<void> {
   const keys = [customerId, phoneHash, networkHash].flatMap((key) => (key ? [`holds:${key}`] : []))
   for (const key of keys.sort()) {
     await sql("select pg_advisory_xact_lock(hashtextextended(?, 0))", [key])
   }
+}
+
+/**
+ * Anybody can type somebody else's phone number or email address, and must not be able to keep that person from paying. So a guest is only
+ * the same person as before on the same internet connection. An account is one person everywhere: only its owner can pay with its cart.
+ */
+export async function checkOpenHolds(sql: Sql, cartId: string, person: Person): Promise<void> {
+  const { customerId, phoneHash, networkHash } = person
+  await oneByOne(sql, person)
   const [open] = await sql<{ person: number; network: number }>(
-    `select count(*) filter (where customer_id = ? or phone_hash = ?)::int as person,
+    `select count(*) filter (where (customer_id = ? and exists (select 1 from customer u where u.id = customer_id and u.has_account))
+         or ((customer_id = ? or phone_hash = ?) and network_hash = ?))::int as person,
        count(*) filter (where network_hash = ?)::int as network
      from checkout_hold where status in ('opening', 'active') and cart_id <> ?`,
-    [customerId, phoneHash, networkHash, cartId],
+    [customerId, customerId, phoneHash, networkHash, networkHash, cartId],
   )
   if ((open?.person ?? 0) >= MAX_OPEN_PER_PERSON || (open?.network ?? 0) >= MAX_OPEN_PER_NETWORK) {
     throw new Refusal(429, {
       type: "too_many_open",
       message:
         "You have already started other payments. Please finish one of them, or wait 15 minutes.",
+    })
+  }
+}
+
+/**
+ * A cash order keeps its pieces for up to 24 hours without any proof that somebody wants them, so only a few may wait for their confirmation.
+ * Here the phone number counts alone: we call it to confirm, and one more order wouldn't help. Paying online stays possible.
+ */
+export async function checkCashOrders(sql: Sql, cartId: string, person: Person): Promise<void> {
+  await oneByOne(sql, person)
+  const [open] = await sql<{ phone: number; network: number }>(
+    `select count(*) filter (where h.phone_hash = ?)::int as phone, count(*) filter (where h.network_hash = ?)::int as network
+     from order_ops o join checkout_hold h on h.id = o.hold_id
+     where o.payment_method = 'cod' and o.cart_id <> ?
+       and (o.status = 'cod_placed' or (o.status = 'pending_payment' and h.status in ('opening', 'active', 'confirming')))`,
+    [person.phoneHash, person.networkHash, cartId],
+  )
+  if ((open?.phone ?? 0) >= MAX_CASH_PER_PHONE || (open?.network ?? 0) >= MAX_CASH_PER_NETWORK) {
+    throw new Refusal(429, {
+      type: "too_many_cash_orders",
+      message:
+        "Some of your cash on delivery orders aren't confirmed yet. Please confirm or cancel them first, or pay online.",
     })
   }
 }

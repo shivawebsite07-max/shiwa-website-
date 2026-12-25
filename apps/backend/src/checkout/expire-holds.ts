@@ -6,9 +6,9 @@ import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { inTransaction, sqlFrom, type Sql } from "../lib/db"
+import { errorNote } from "../lib/error-note"
 import { alertOwner } from "../lib/owner-alerts"
 import { decidingPayment, razorpayFrom } from "../lib/razorpay"
-import { scrubText } from "../lib/scrub"
 import { assertPaise } from "../lib/money"
 import { SYSTEM } from "../orders/moves"
 import { getSetting } from "../settings"
@@ -20,6 +20,8 @@ import { LockBusy } from "./stock"
 export const WAIT_FOR_BANK_MS = 5 * 60_000
 /** For the question whether somebody paid. No answer: the hold ends; a payment that comes later is dealt with then */
 const ASK_MS = 3_000
+/** Most holds have one or two attempts. Somebody who keeps changing address or coupon can have many */
+const ASK_AT_ONCE = 5
 /** Something is wrong if a hold is still here so long after its end */
 const STUCK_MS = 15 * 60_000
 
@@ -48,27 +50,50 @@ async function moneyFor(sql: Sql, holdId: string): Promise<Money> {
   const client = razorpayFrom(process.env)
   const attempts = await sql<{ order: string; amount: string }>(
     `select gateway_order_id as "order", amount_paise::text as amount from checkout_attempt
-     where hold_id = ? and gateway_order_id is not null order by created_at desc limit 5`,
+     where hold_id = ? and gateway_order_id is not null order by created_at desc`,
     [holdId],
   )
   if (!client) return { state: "none" }
-  const found = await Promise.all(
-    attempts.map(async ({ order, amount }) => {
-      try {
-        const expected = { gatewayOrderId: order, amountPaise: assertPaise(Number(amount)) }
-        return decidingPayment(await client.paymentsOf(order, ASK_MS), expected)
-      } catch {
-        return undefined
-      }
-    }),
-  )
-  const paid = found.find((one) => one?.verdict === "paid")
-  if (paid) return { state: "paid", paymentId: paid.payment.id }
-  // "created": the customer was sent to the bank, which happens to everybody who then gives up
-  return found.some((one) => one?.payment.status === "authorized")
-    ? { state: "coming" }
-    : { state: "none" }
+  let coming = false
+  for (let at = 0; at < attempts.length; at += ASK_AT_ONCE) {
+    let answers = 0
+    const found = await Promise.all(
+      attempts.slice(at, at + ASK_AT_ONCE).map(async ({ order, amount }) => {
+        try {
+          const expected = { gatewayOrderId: order, amountPaise: assertPaise(Number(amount)) }
+          const payments = await client.paymentsOf(order, ASK_MS)
+          answers += 1
+          return decidingPayment(payments, expected)
+        } catch {
+          return undefined
+        }
+      }),
+    )
+    const paid = found.find((one) => one?.verdict === "paid")
+    if (paid) return { state: "paid", paymentId: paid.payment.id }
+    // "created": the customer was sent to the bank, which happens to everybody who then gives up
+    coming ||= found.some((one) => one?.payment.status === "authorized")
+    // Razorpay can't be reached: asking for the older ones as well would only take time
+    if (answers === 0) break
+  }
+  return { state: coming ? "coming" : "none" }
 }
+
+/**
+ * While we asked Razorpay, a second try by the customer may have made the hold longer, or its payment may have arrived. First the lock on the
+ * row, then the look at the payments: `decide` in confirm-payment.ts locks the same row, and one statement alone wouldn't see what it saved.
+ */
+const expire = (container: MedusaContainer, hold: Hold, now: Date): Promise<boolean> =>
+  inTransaction(container, async (sql) => {
+    await sql("select id from checkout_hold where id = ? for update", [hold.id])
+    const ended = await sql(
+      `update checkout_hold set status = 'expired', updated_at = now()
+       where id = ? and status = ? and (status = 'opening' or expires_at <= ?)
+         and not exists (select 1 from gateway_payment p where p.hold_id = checkout_hold.id and p.outcome = 'accepted') returning id`,
+      [hold.id, hold.status, now],
+    )
+    return ended.length > 0
+  })
 
 /**
  * `close`: for good, with its unpaid order, and why. Otherwise the customer can still come back to it.
@@ -99,13 +124,7 @@ export async function endHold(
     const why = { actor: SYSTEM, reason: close }
     if (!(await inTransaction(container, (tx) => closeHold(tx, hold.id, why)))) return "changed"
   } else if (hold.status === "active" || hold.status === "opening") {
-    // A second try by the customer may have made the hold longer while we asked Razorpay
-    const [still] = await sql(
-      `update checkout_hold set status = 'expired', updated_at = now()
-       where id = ? and status = ? and (status = 'opening' or expires_at <= ?) returning id`,
-      [hold.id, hold.status, now],
-    )
-    if (!still) return "changed"
+    if (!(await expire(container, hold, now))) return "changed"
   }
   await giveBack(container, hold.id)
   return "ended"
@@ -129,7 +148,7 @@ export async function expireHolds(
       logger.info(`Hold ${hold.id} (${hold.status}): ${end}`)
     } catch (error) {
       // One that fails doesn't hold up the others. It comes back in a minute
-      const text = error instanceof LockBusy ? error.message : scrubText(String(error))
+      const text = errorNote(error)
       logger.error(`Hold ${hold.id} could not be ended: ${text}`)
     }
     if (
@@ -178,7 +197,7 @@ export async function closeUnpaidOrders(
       const close = `Not paid within ${unpaid_order_close_minutes} minutes`
       if ((await endHold(container, hold, { now, close })) === "ended") closed += 1
     } catch (error) {
-      logger.error(`Hold ${hold.id} could not be closed: ${scrubText(String(error))}`)
+      logger.error(`Hold ${hold.id} could not be closed: ${errorNote(error)}`)
     }
   }
   return closed

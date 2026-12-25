@@ -77,6 +77,9 @@ pnpm razorpay:check
 ```
 Expected: "Razorpay works (test mode): order order_… of ₹1 was made and read." No money moves.
 
+5. Two things in Razorpay's dashboard stay **off**, in test mode now and in live mode later: that the **customer pays Razorpay's fee**, and Razorpay's own **Offers**.
+   Both change the amount that is paid. The shop makes an order only for exactly the amount that it asked for, so every such payment would wait for you as a problem.
+
 ## Step 7 · Razorpay's messages to the shop (needed from Task 6.3 on)
 Razorpay tells the shop about each payment. The shop only believes messages that are signed with a secret that both know.
 

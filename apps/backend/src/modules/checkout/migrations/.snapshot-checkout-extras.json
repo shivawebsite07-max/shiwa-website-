@@ -1,7 +1,5 @@
 {
-  "namespaces": [
-    "public"
-  ],
+  "namespaces": ["public"],
   "name": "public",
   "tables": [
     {
@@ -126,9 +124,7 @@
         },
         {
           "keyName": "cart_gift_wrap_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -286,9 +282,7 @@
         },
         {
           "keyName": "cart_shown_price_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -362,10 +356,7 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": [
-            "online",
-            "cod"
-          ],
+          "enumItems": ["online", "cod"],
           "mappedType": "enum"
         },
         "provider": {
@@ -445,11 +436,7 @@
           "scale": null,
           "default": "'open'",
           "comment": null,
-          "enumItems": [
-            "open",
-            "superseded",
-            "accepted"
-          ],
+          "enumItems": ["open", "superseded", "accepted"],
           "mappedType": "enum"
         },
         "gateway_order_id": {
@@ -604,9 +591,7 @@
         },
         {
           "keyName": "checkout_attempt_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -680,14 +665,7 @@
           "scale": null,
           "default": "'opening'",
           "comment": null,
-          "enumItems": [
-            "opening",
-            "active",
-            "confirming",
-            "converted",
-            "expired",
-            "closed"
-          ],
+          "enumItems": ["opening", "active", "confirming", "converted", "expired", "closed"],
           "mappedType": "enum"
         },
         "customer_id": {
@@ -913,9 +891,7 @@
         },
         {
           "keyName": "checkout_hold_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -1119,9 +1095,7 @@
         },
         {
           "keyName": "checkout_hold_line_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -1307,34 +1281,7 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": [
-            "accepted",
-            "duplicate",
-            "sold_out",
-            "mismatch",
-            "unknown"
-          ],
-          "mappedType": "enum"
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "unsigned": false,
-          "autoincrement": false,
-          "primary": false,
-          "nullable": false,
-          "unique": false,
-          "length": null,
-          "precision": null,
-          "scale": null,
-          "default": null,
-          "comment": null,
-          "enumItems": [
-            "webhook",
-            "client_callback",
-            "reconciliation",
-            "timer"
-          ],
+          "enumItems": ["accepted", "duplicate", "sold_out", "too_late", "mismatch", "unknown"],
           "mappedType": "enum"
         },
         "announced_at": {
@@ -1352,6 +1299,22 @@
           "comment": null,
           "enumItems": [],
           "mappedType": "datetime"
+        },
+        "source": {
+          "name": "source",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": ["webhook", "client_callback", "reconciliation", "timer"],
+          "mappedType": "enum"
         },
         "created_at": {
           "name": "created_at",
@@ -1416,9 +1379,7 @@
         },
         {
           "keyName": "gateway_payment_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -1620,11 +1581,7 @@
           "scale": null,
           "default": "'open'",
           "comment": null,
-          "enumItems": [
-            "open",
-            "done",
-            "failed"
-          ],
+          "enumItems": ["open", "done", "failed"],
           "mappedType": "enum"
         },
         "result": {
@@ -1770,9 +1727,7 @@
         },
         {
           "keyName": "payment_event_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,

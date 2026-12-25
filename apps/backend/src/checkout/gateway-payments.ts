@@ -9,7 +9,11 @@ import type { RazorpayPayment } from "../lib/razorpay"
 import { RAZORPAY } from "./attempts"
 
 export type Source = "webhook" | "client_callback" | "reconciliation" | "timer"
-export type Outcome = "accepted" | "duplicate" | "sold_out" | "mismatch" | "unknown"
+/**
+ * `too_late`: started after the time at which the unpaid order closes (decision 9). `sold_out`: on time or a little late, but the pieces are
+ * gone. The money of these two and of a `duplicate` goes back.
+ */
+export type Outcome = "accepted" | "duplicate" | "sold_out" | "too_late" | "mismatch" | "unknown"
 export type GatewayPayment = {
   paymentId: string
   attemptId: string | null
@@ -75,6 +79,7 @@ export async function savePayment(
 export type ExceptionType =
   | "duplicate_payment"
   | "paid_but_sold"
+  | "paid_too_late"
   | "payment_mismatch"
   | "unknown_payment"
   | "order_total_differs"
@@ -104,10 +109,12 @@ export async function noteException(
   )
 }
 
-export type RefundReason = "duplicate_payment" | "paid_but_sold" | "order_cancelled"
+export type RefundReason =
+  "duplicate_payment" | "paid_but_sold" | "paid_too_late" | "order_cancelled"
 const KEY: Record<RefundReason, string> = {
   duplicate_payment: "double",
   paid_but_sold: "late",
+  paid_too_late: "late",
   order_cancelled: "cancel",
 }
 

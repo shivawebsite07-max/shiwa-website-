@@ -8,10 +8,10 @@ import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 import { createCartWorkflow } from "@medusajs/medusa/core-flows"
 
 import { sqlFrom, type Sql } from "../lib/db"
+import { errorNote } from "../lib/error-note"
 import { formatINR, type Paise } from "../lib/money"
 import { alertOwner } from "../lib/owner-alerts"
 import { parseIndianMobile } from "../lib/phone"
-import { scrubText } from "../lib/scrub"
 import { queueMessage } from "../messaging/queue"
 import type { TemplateName, TemplateParams } from "../messaging/templates"
 import { giveApologyCoupon } from "../offers/apology"
@@ -186,7 +186,7 @@ async function closeCart(
       } catch (error) {
         // For example sold out by now. The order is what counts
         loggerOf(container).warn(
-          `Hold ${holdId}: no new cart for the other pieces: ${scrubText(String(error))}`,
+          `Hold ${holdId}: no new cart for the other pieces: ${errorNote(error)}`,
         )
       }
     }
@@ -217,23 +217,23 @@ export async function announceRefund(container: MedusaContainer, paymentId: stri
   const sql = sqlFrom(container)
   const [due] = await sql<{ id: string; orderId: string; attemptId: string }>(
     `select id, order_id as "orderId", attempt_id as "attemptId" from gateway_payment
-     where payment_id = ? and outcome in ('duplicate', 'sold_out') and announced_at is null`,
+     where payment_id = ? and outcome in ('duplicate', 'sold_out', 'too_late') and announced_at is null`,
     [paymentId],
   )
   if (!due) return
   const payment = await paymentById(sql, paymentId)
   if (!payment) throw new Error(`Payment ${paymentId} doesn't exist`)
-  const late = payment.outcome === "sold_out"
+  const why = payment.outcome as "duplicate" | "sold_out" | "too_late"
   const contact = await contactOfRefund(sql, due)
   if (contact) {
-    const coupon = late ? await giveApologyCoupon(container, paymentId) : null
+    const coupon = why === "sold_out" ? await giveApologyCoupon(container, paymentId) : null
     await tellCustomer(container, contact, {
-      event: late ? "payment.late" : "payment.duplicate",
+      event: why === "duplicate" ? "payment.duplicate" : "payment.late",
       template: "payment_returned",
       params: {
         name: callName(contact.name),
         amount_paise: payment.amountPaise,
-        why: late ? "sold_out" : "duplicate",
+        why,
         coupon,
       },
       key: `payment-returned:${due.id}`,
@@ -242,14 +242,18 @@ export async function announceRefund(container: MedusaContainer, paymentId: stri
   await alertOwner(loggerOf(container), {
     severity: "critical",
     key: `payment:refund:${paymentId}`,
-    title: late
-      ? "A payment came too late and the piece is sold: please send the money back"
-      : "A customer has paid twice: please send one payment back",
+    title: SEND_BACK[why],
     details: refundHint(paymentId, payment.amountPaise),
   })
   await sql("update gateway_payment set announced_at = now(), updated_at = now() where id = ?", [
     due.id,
   ])
+}
+
+const SEND_BACK = {
+  duplicate: "A customer has paid twice: please send one payment back",
+  sold_out: "A payment came too late and the piece is sold: please send the money back",
+  too_late: "A payment was started after its order had closed: please send the money back",
 }
 
 /** TODO(Task 7.2): the shop sends the money back itself */

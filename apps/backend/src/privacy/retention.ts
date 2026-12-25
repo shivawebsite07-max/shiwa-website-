@@ -7,6 +7,7 @@ import { forgetOldHolds } from "../checkout/holds"
 import { forgetOldEvents } from "../checkout/payment-events"
 import { forgetOldChecks } from "../checkout/signals"
 import { sqlFrom } from "../lib/db"
+import { errorNote } from "../lib/error-note"
 import { alertOwner } from "../lib/owner-alerts"
 import { forgetOldCartCoupons } from "../offers/cart-coupon"
 import { MESSAGES_MODULE } from "../modules/messages"
@@ -111,7 +112,7 @@ export async function runRetention(
       })
       logger.info(`Retention ${rule.name}: ${deleted} deleted`)
     } catch (error) {
-      logger.error(`Retention ${rule.name} failed`, error as Error)
+      logger.error(`Retention ${rule.name} failed: ${errorNote(error)}`)
       await alertOwner(logger, {
         severity: "warning",
         key: `retention:${rule.name}`,

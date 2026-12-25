@@ -1,8 +1,5 @@
 /// <reference types="jest" />
-/**
- * Phase 6, looked at once more before its gate: situations that the specs of each task don't cover (PRD §10; T09 to T42).
- * `it.failing` = a defect that is still in the code (docs/reviews/phase-6-review.md). Take the word away once it is corrected.
- */
+/** Phase 6, looked at once more before its gate: situations that the specs of each task don't cover (PRD §10; T09 to T42; ADR 0032). */
 import { deleteProductsWorkflow, updateProductsWorkflow } from "@medusajs/medusa/core-flows"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 
@@ -68,7 +65,7 @@ medusaIntegrationTestRunner({
       )
 
     describe("who gets the order", () => {
-      it.failing("a mistyped email that is corrected before the second tap on Pay", async () => {
+      it("a mistyped email that is corrected before the second tap on Pay", async () => {
         const { cart } = await readyCart()
         await tapPay(cart)
         const right = newEmail()
@@ -88,25 +85,20 @@ medusaIntegrationTestRunner({
         expect(await sql(`select email from "order"`)).toEqual([{ email: right }])
       })
 
-      it.failing(
-        "a guest who logs in between two taps finds the order in the account",
-        async () => {
-          const { cart } = await readyCart()
-          await tapPay(cart)
-          const me = await logIn()
-          const moved = await send(`POST /store/carts/${cart}/customer`, me.headers, {})
-          expect(moved.status).toBe(200)
-          const { order_id } = await tapPay(cart, me.headers)
-          expect(await confirm(razorpayNow().pay(order_id).id)).toBe("confirmed")
-          const [order] = await sql<{ id: string; customer_id: string }>(
-            `select id, customer_id from "order"`,
-          )
-          expect(order?.customer_id).toBe(me.id)
-          expect((await send(`GET /store/orders/${order?.id}/summary`, me.headers)).status).toBe(
-            200,
-          )
-        },
-      )
+      it("a guest who logs in between two taps finds the order in the account", async () => {
+        const { cart } = await readyCart()
+        await tapPay(cart)
+        const me = await logIn()
+        const moved = await send(`POST /store/carts/${cart}/customer`, me.headers, {})
+        expect(moved.status).toBe(200)
+        const { order_id } = await tapPay(cart, me.headers)
+        expect(await confirm(razorpayNow().pay(order_id).id)).toBe("confirmed")
+        const [order] = await sql<{ id: string; customer_id: string }>(
+          `select id, customer_id from "order"`,
+        )
+        expect(order?.customer_id).toBe(me.id)
+        expect((await send(`GET /store/orders/${order?.id}/summary`, me.headers)).status).toBe(200)
+      })
     })
 
     describe("things that change while somebody pays", () => {
@@ -377,59 +369,56 @@ medusaIntegrationTestRunner({
     })
 
     describe("a coupon and a changing cart", () => {
-      it.failing(
-        "cash on delivery: the quantity changes at the same moment as Place order: never the discount of ten pieces for one",
-        async () => {
-          const container = getContainer()
-          await setStock(container, shop().variantId, 50)
-          await createCoupon(
-            container,
-            newCouponSchema.parse({
-              code: "TEN",
-              title: "TEN",
-              offer: { kind: "percent", value_bp: 1000 },
-            }),
-            "test",
-          )
-          const { cart } = await readyCart()
-          await send(`POST /store/carts/${cart}/coupon`, {}, { code: "TEN" })
-          const totals = async () =>
-            (await send(`GET /store/carts/${cart}/totals?payment=cod`)).data.totals
-          const honest = (await totals()).grand_total_paise as number
-          const line = (await send(`GET /store/carts/${cart}`)).data.cart.items[0].id
-          const setTo = (quantity: number) =>
-            send(`POST /store/carts/${cart}/line-items/${line}`, {}, { quantity })
-          const placed = async () =>
-            (await sql("select 1 from order_ops where status = 'cod_placed'")).length
-          await withSlowDiscounts(sql, async () => {
-            for (let round = 0; round < 4 && !(await placed()); round++) {
-              await setTo(10)
-              let done = false
-              const change = setTo(1).finally(() => (done = true))
-              while (!done) {
-                const now = await totals()
-                if (now.lines[0]?.quantity === 1 && now.grand_total_paise < honest) {
-                  await send(
-                    `POST /store/carts/${cart}/pay`,
-                    { "x-total-version": now.version },
-                    { method: "cod" },
-                  )
-                  break
-                }
+      it("cash on delivery: the quantity changes at the same moment as Place order: never the discount of ten pieces for one", async () => {
+        const container = getContainer()
+        await setStock(container, shop().variantId, 50)
+        await createCoupon(
+          container,
+          newCouponSchema.parse({
+            code: "TEN",
+            title: "TEN",
+            offer: { kind: "percent", value_bp: 1000 },
+          }),
+          "test",
+        )
+        const { cart } = await readyCart()
+        await send(`POST /store/carts/${cart}/coupon`, {}, { code: "TEN" })
+        const totals = async () =>
+          (await send(`GET /store/carts/${cart}/totals?payment=cod`)).data.totals
+        const honest = (await totals()).grand_total_paise as number
+        const line = (await send(`GET /store/carts/${cart}`)).data.cart.items[0].id
+        const setTo = (quantity: number) =>
+          send(`POST /store/carts/${cart}/line-items/${line}`, {}, { quantity })
+        const placed = async () =>
+          (await sql("select 1 from order_ops where status = 'cod_placed'")).length
+        await withSlowDiscounts(sql, async () => {
+          for (let round = 0; round < 4 && !(await placed()); round++) {
+            await setTo(10)
+            let done = false
+            const change = setTo(1).finally(() => (done = true))
+            while (!done) {
+              const now = await totals()
+              if (now.lines[0]?.quantity === 1 && now.grand_total_paise < honest) {
+                await send(
+                  `POST /store/carts/${cart}/pay`,
+                  { "x-total-version": now.version },
+                  { method: "cod" },
+                )
+                break
               }
-              await change
             }
-          })
-          const orders = await sql<{ amount: number; discount: number }>(
-            `select a.amount_paise::int as amount, (a.snapshot->>'discount_total_paise')::int as discount
+            await change
+          }
+        })
+        const orders = await sql<{ amount: number; discount: number }>(
+          `select a.amount_paise::int as amount, (a.snapshot->>'discount_total_paise')::int as discount
            from order_ops s join checkout_attempt a on a.id = s.attempt_id where s.status = 'cod_placed'`,
-          )
-          expect({ honest, cheap: orders.filter(({ amount }) => amount < honest) }).toEqual({
-            honest,
-            cheap: [],
-          })
-        },
-      )
+        )
+        expect({ honest, cheap: orders.filter(({ amount }) => amount < honest) }).toEqual({
+          honest,
+          cheap: [],
+        })
+      })
     })
 
     describe("money back", () => {

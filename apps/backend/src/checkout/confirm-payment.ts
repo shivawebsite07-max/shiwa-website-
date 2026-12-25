@@ -9,7 +9,9 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 
 import { inTransaction, sqlFrom, type Sql } from "../lib/db"
 import { judgePayment, razorpayFrom, type RazorpayPayment, type Verdict } from "../lib/razorpay"
+import { SYSTEM } from "../orders/moves"
 import { noteOrderToPay } from "../orders/order-ops"
+import { getSetting } from "../settings"
 import { attemptByGatewayOrder, type Attempt } from "./attempts"
 import { finishHold } from "./finish-order"
 import {
@@ -22,6 +24,7 @@ import {
 } from "./gateway-payments"
 import {
   closeHold,
+  giveBack,
   giveBackLocked,
   holdById,
   holdOfCart,
@@ -40,10 +43,11 @@ export { TryLater } from "./try-later"
  * - `confirmed`: there is an order for it, new or since the last time
  * - `duplicate`: this cart has its order already. The money goes back
  * - `sold_out`: it came too late and the pieces are gone. The money goes back
+ * - `too_late`: it was started after the order had closed. The money goes back, also if the pieces are still there (decision 9)
  * - `unknown`: money for an order that isn't ours
  */
 export type ConfirmResult =
-  Exclude<Verdict, "paid"> | "unknown" | "confirmed" | "duplicate" | "sold_out"
+  Exclude<Verdict, "paid"> | "unknown" | "confirmed" | "duplicate" | "sold_out" | "too_late"
 
 export async function confirmOrderFromPayment(
   container: MedusaContainer,
@@ -116,6 +120,7 @@ async function settle(
       return finishHold(container, saved.holdId as string)
     case "duplicate":
     case "sold_out":
+    case "too_late":
       await announceRefund(container, payment.id)
   }
   return saved.outcome
@@ -131,7 +136,10 @@ async function decide(
   const sql = sqlFrom(container)
   const hold = await holdById(sql, attempt.holdId)
   if (!hold) throw new Error(`Attempt ${attempt.id} has no hold`)
-  if (hold.status === "closed" && !(await orderBefore(sql, attempt))) {
+  const taken = await orderBefore(sql, attempt)
+  if (!taken && (await startedTooLate(container, hold, payment))) {
+    await sendBack(container, hold, payment, attempt, source)
+  } else if (hold.status === "closed" && !taken) {
     await reviveHold(container, hold, payment, attempt, source)
   } else {
     await inTransaction(container, async (tx) => {
@@ -167,6 +175,48 @@ async function decide(
   const saved = await paymentById(sql, payment.id)
   if (!saved) throw new Error(`Payment ${payment.id} wasn't saved`)
   return saved
+}
+
+/**
+ * The owner's decision 9: an unpaid order closes 60 minutes after Pay (a setting), and a payment that is started after that makes no order. The
+ * customer may have kept Razorpay's window open for days, and the price may be another one by now. What counts is when the payment was
+ * started, as Razorpay says: one that was on time and that we only hear of later still makes the order. We go by the clock and not by the
+ * status, because the job that closes orders may be late, and a changed cart closes them early.
+ */
+async function startedTooLate(
+  container: MedusaContainer,
+  hold: Hold,
+  payment: RazorpayPayment,
+): Promise<boolean> {
+  const { reservation_minutes, unpaid_order_close_minutes } = await getSetting(container, "payment")
+  const closes =
+    hold.expiresAt.getTime() + (unpaid_order_close_minutes - reservation_minutes) * 60_000
+  return payment.created_at * 1000 > closes
+}
+
+/** Started too late: no order. The refund is asked for in the same step, so it can't be forgotten. */
+async function sendBack(
+  container: MedusaContainer,
+  hold: Hold,
+  payment: RazorpayPayment,
+  attempt: Attempt,
+  source: Source,
+): Promise<void> {
+  await inTransaction(container, async (tx) => {
+    const about = { attemptId: attempt.id, holdId: hold.id, orderId: hold.orderId }
+    await savePayment(tx, payment, { ...about, outcome: "too_late", source })
+    const paid = { orderId: hold.orderId, amountPaise: payment.amount }
+    await noteException(tx, {
+      type: "paid_too_late",
+      reference: payment.id,
+      cartId: attempt.cartId,
+      ...paid,
+    })
+    await requestRefund(tx, { reason: "paid_too_late", paymentId: payment.id, ...paid })
+    // Usually it is closed already
+    await closeHold(tx, hold.id, { actor: SYSTEM, reason: "The payment was started too late" })
+  })
+  await giveBack(container, hold.id)
 }
 
 /**

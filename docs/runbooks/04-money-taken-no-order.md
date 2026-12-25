@@ -38,6 +38,7 @@ This is always safe: the shop asks Razorpay itself and never makes a second orde
 | `confirmed` and an order number | The order is there now | Send the customer the order number. Done |
 | `duplicate` | They paid twice. There is one order | Send the second payment back, step 3 |
 | `sold_out` | Too late, and the piece is sold | Send the money back, step 3. The customer has already got a message and a coupon |
+| `too_late` | The payment was started after the order had closed (60 minutes after Pay) | Send the money back, step 3, also if the piece is still there. The customer has already got a message |
 | `mismatch` | The amount isn't what the shop asked for | Don't send a parcel. Ask the developer |
 | `unknown` | The payment isn't from this shop, for example from a payment link | Look at Razorpay what it was for |
 | `not_yet`, `later` | Not decided yet | Try again in some minutes |

@@ -6,9 +6,9 @@ import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { sqlFrom } from "../lib/db"
+import { errorNote } from "../lib/error-note"
 import { alertOwner } from "../lib/owner-alerts"
 import { RazorpayError, UNREADABLE } from "../lib/razorpay"
-import { scrubText } from "../lib/scrub"
 import { confirmOrderFromPayment, TryLater } from "./confirm-payment"
 import {
   claimEvent,
@@ -82,7 +82,7 @@ export async function processPaymentEvent(
   } catch (error) {
     // Only texts of our own are saved and shown to staff. Other errors can hold anything: they go to the log, scrubbed
     const reason = isOurs(error) ? error.message : "Unexpected error, see the log"
-    if (!isOurs(error)) logger.error(`${about}: ${scrubText(String(error))}`)
+    if (!isOurs(error)) logger.error(`${about}: ${errorNote(error)}`)
     if (error instanceof RazorpayError && (error.kind === "keys" || error.kind === "odd_answer")) {
       await alertOwner(logger, {
         severity: "critical",

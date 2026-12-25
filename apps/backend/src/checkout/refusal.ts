@@ -1,4 +1,4 @@
-/** A payment that can't start, with the answer for the customer's browser. Not an error of the shop. */
+/** Something the customer can't do now, with the answer for their browser. Not an error of the shop. `src/api/middlewares.ts` sends it. */
 export class Refusal extends Error {
   override name = "Refusal"
   constructor(
@@ -14,4 +14,11 @@ export const tryAgain = (): Refusal =>
   new Refusal(409, {
     type: "busy",
     message: "Many people are buying right now. Nothing was charged. Please try again.",
+  })
+
+/** The cart is being changed in another tab, or a payment for it is just starting. */
+export const cartBusy = (): Refusal =>
+  new Refusal(409, {
+    type: "busy",
+    message: "Your cart was being changed at this moment. Please try again.",
   })

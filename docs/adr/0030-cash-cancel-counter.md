@@ -1,6 +1,6 @@
 # ADR 0030: Cash orders, cancelling before packing, and sales across the counter
 
-Date: 24 Dec 2026 · Status: accepted · Task 6.8
+Date: 24 Dec 2026 · Status: accepted (limits for cash orders and the lock of the counter sale: ADR 0032) · Task 6.8
 PRD: Flow C, OP-04, OP-05, CO-07, AD-17, AD-21, §10, §11, T14, T20 (first part), T24, T41, T42; carries out ADR 0024, 2.8 and section 5
 
 ## Cash on delivery

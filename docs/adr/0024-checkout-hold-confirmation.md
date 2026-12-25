@@ -1,6 +1,6 @@
 # ADR 0024: Checkout, stock hold and confirmation of an order
 
-Date: 24 Dec 2026 · Status: **accepted** by the owner. The owner chose to go on without the independent review of the design; the review after the phase covers it. No code exists yet · Task 6.1
+Date: 24 Dec 2026 · Status: **accepted** by the owner (2.1 and 3.4 changed by ADR 0032). The owner chose to go on without the independent review of the design; the review after the phase covers it. No code exists yet · Task 6.1
 PRD: §9 (10 steps), §10 (all), §15 Flow C and D, CO-10, CO-11, CO-15, OP-04, OP-05, AD-17, AD-21, AD-22, T07, T09–T12, T14, T29–T33,
 T39, T41, T42; builds on ADRs 0003, 0008, 0013, 0021, 0022, 0023. The Prompt Book calls this file `010-…`; that number was taken.
 

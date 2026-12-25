@@ -157,7 +157,7 @@ export async function exportData(container: MedusaContainer, customerId: string)
       [customerId, orderIds],
     ),
     sqlFrom(container)<{ noted_at: Date; amount: string; method: string | null; back: boolean }>(
-      `select p.created_at as noted_at, p.amount_paise::text as amount, p.method, p.outcome in ('duplicate', 'sold_out') as back
+      `select p.created_at as noted_at, p.amount_paise::text as amount, p.method, p.outcome in ('duplicate', 'sold_out', 'too_late') as back
        from gateway_payment p join checkout_hold h on h.id = p.hold_id
        where h.customer_id = ? or h.order_id = any(?) order by p.created_at`,
       [customerId, orderIds],

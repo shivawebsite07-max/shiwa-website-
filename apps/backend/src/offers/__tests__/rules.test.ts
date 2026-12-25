@@ -5,12 +5,14 @@ import {
   couponConditions,
   couponLabel,
   couponProblem,
+  discountIsRight,
   onlineSaving,
   onlineSavingText,
   showCoupon,
   withinReach,
   type Coupon,
   type CouponFacts,
+  type DiscountedLine,
 } from "../rules"
 
 const now = new Date("2026-12-23T12:00:00Z")
@@ -224,5 +226,44 @@ describe("saving for paying online (CO-13, decision 11)", () => {
     expect(onlineSavingText(flat, 0)).toBeNull()
     expect(onlineSavingText({ ...flat, online_payment_enabled: false })).toBeNull()
     expect(onlineSavingText({ ...flat, saving: { type: "flat", value_paise: 0 } })).toBeNull()
+  })
+})
+
+describe("discountIsRight (T33, ADR 0032)", () => {
+  const line = (gross: number, discount = 0, quantity = 1, fits = true): DiscountedLine => ({
+    gross_paise: gross,
+    discount_paise: discount,
+    quantity,
+    fits,
+  })
+  const ten = { ...base, value_bp: 1000 }
+  const flat = { ...base, kind: "flat", value_bp: 0, value_paise: 20_000 } as const
+  const free = { ...base, kind: "buy_get", value_bp: 0, buy_quantity: 2, get_quantity: 1 } as const
+  const delivery = { ...base, kind: "free_shipping", value_bp: 0 } as const
+
+  it.each<[string, Coupon | null, DiscountedLine[], boolean]>([
+    ["no coupon, no discount", null, [line(150_000)], true],
+    ["no coupon, but a discount", null, [line(150_000, 1)], false],
+    ["an empty cart", ten, [], true],
+    ["10%", ten, [line(150_000, 15_000)], true],
+    // The fault that this is for: one piece, still with the discount of ten
+    ["the discount of the pieces before", ten, [line(150_000, 150_000)], false],
+    ["the discount hasn't arrived yet", ten, [line(150_000, 0)], false],
+    ["a paisa of rounding", ten, [line(33_333, 3_334)], true],
+    ["two paise", ten, [line(33_333, 3_335)], false],
+    ["on the wrong piece", ten, [line(100_000, 0), line(100_000, 20_000)], false],
+    ["a piece it isn't for", ten, [line(100_000, 10_000), line(50_000, 0, 1, false)], true],
+    ["a discount there", ten, [line(100_000, 10_000), line(50_000, 5_000, 1, false)], false],
+    ["₹200, shared", flat, [line(100_000, 5_000), line(300_000, 15_000)], true],
+    ["₹200, shared the wrong way", flat, [line(100_000, 15_000), line(300_000, 5_000)], false],
+    ["₹200 on pieces for ₹150", flat, [line(15_000, 15_000), line(90_000, 0, 1, false)], true],
+    ["buy 2, get 1: the cheapest", free, [line(100_000), line(60_000, 20_000, 3)], true],
+    ["buy 2, get 1: a dearer one", free, [line(100_000, 100_000), line(60_000, 0, 3)], false],
+    ["buy 2, get 1, but only 2 pieces", free, [line(60_000, 30_000, 2)], false],
+    ["buy 2, get 1, same price", free, [line(40_000, 0, 2), line(20_000, 20_000)], true],
+    ["free delivery is no discount on pieces", delivery, [line(100_000)], true],
+    ["free delivery with the discount before", delivery, [line(100_000, 10_000)], false],
+  ])("%s", (_name, coupon, lines, right) => {
+    expect(discountIsRight(coupon, lines)).toBe(right)
   })
 })

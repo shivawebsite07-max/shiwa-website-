@@ -7,7 +7,7 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { addShippingMethodToCartWorkflow, createCartWorkflow } from "@medusajs/medusa/core-flows"
 
 import { sqlFrom } from "../lib/db"
-import { scrubText } from "../lib/scrub"
+import { errorNote } from "../lib/error-note"
 import { chooseCoupon } from "../offers/cart-coupon"
 import { buyerOfCart } from "./buyer"
 import { addGiftWrap, giftWrapOf } from "./gift-wrap"
@@ -66,7 +66,7 @@ export async function openPayLink(
     work.catch((error: unknown) => {
       container
         .resolve<Logger>(ContainerRegistrationKeys.LOGGER)
-        .warn(`A reminder's cart was opened without one of its extras: ${scrubText(String(error))}`)
+        .warn(`A reminder's cart was opened without one of its extras: ${errorNote(error)}`)
     })
   const [option] = cart.options ?? []
   if (option) {

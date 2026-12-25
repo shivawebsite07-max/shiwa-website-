@@ -1,7 +1,6 @@
 # Phase 6: independent review and extra tests (Prompt Book C.5)
 
-25 Dec 2026, code of commit `594aece` (after it only documents changed). **Nothing has been corrected yet**: both prompts, C.4 and C.5, forbid it. The
-owner decides first.
+25 Dec 2026, code of commit `594aece`. **All 15 faults are corrected since**, on the same day and with the owner's consent: what changed is in the last table and in ADR 0032. The report itself stays as it was written.
 
 Three looks at the same code:
 - **Reviewer:** a separate Claude that didn't write the code and got only the text of C.5. Findings marked R.
@@ -12,8 +11,8 @@ The shop isn't live and has only test keys, so nobody has lost money.
 
 ## Findings
 
-The tests are in `apps/backend/integration-tests/http`: `review-phase6.spec.ts` (R) and `phase6-edges.spec.ts` (A). The three that depend on timing make Medusa's gap 0.4 seconds long (`integration-tests/helpers/slow-discounts.ts`); without that help the gap was hit in all but 1 of about 20 tries. They are marked `it.failing` ("known to fail"): GitHub stays green, and the
-day a fault is corrected its test turns red until the word `.failing` is taken away. Paths are below `apps/backend/src`.
+The tests are in `apps/backend/integration-tests/http`: `review-phase6.spec.ts` (R) and `phase6-edges.spec.ts` (A). The three that depend on timing make Medusa's gap 0.4 seconds long (`integration-tests/helpers/slow-discounts.ts`); without that help the gap was hit in all but 1 of about 20 tries. Until the corrections they were
+marked "known to fail". Paths are below `apps/backend/src`.
 
 | # | Severity | What happens | Where | Test | Correction |
 |---|---|---|---|---|---|
@@ -55,3 +54,30 @@ Also: the browser tests of the test page use one email, so a second run within 1
 ## Not looked at
 Razorpay's real window and a real message from it · the reviewer didn't read `src/settings`, `src/api/admin/product-codes`, all of `src/messaging/queue.ts`, `offers/coupons.ts`, `offers/apology.ts` and
 the admin pages · load (Phase 14).
+
+## Corrected (25 Dec 2026, ADR 0032)
+Every test that showed a fault passes now, without a change to what it expects. New tests are in *italics*.
+
+| # | What is different now | Test |
+|---|---|---|
+| 1a | We work out every discount ourselves. If Medusa's differs, there is no total until it fits | "BLOCKER 1, T33"; "cash on delivery: the quantity changes …"; *`discount-check.spec.ts`: random carts, our amount and Medusa's are the same*; *20 cases in `rules.test.ts`* |
+| 1b | As 1a. The coupon is part of `version`, and changing it waits for the lock of the cart | "BLOCKER 1, T35" |
+| 2 | A coupon counts as used by every payment that can still arrive | "CRITICAL 2, T35" |
+| 3 | Started after the order had closed: money back, no order, one message | "MAJOR 3, decision 9"; *on time but heard of two days later: order*; *too late, with the order closed and with the closing job behind* |
+| 4 | An accepted payment is finished before anything else can happen with this cart | "MAJOR 4" (2) |
+| 5 | 3 waiting cash orders per phone number, 20 per connection | "MAJOR 5"; *confirmed and cancelled ones don't count*; *8 at once*; *many phone numbers* |
+| 6 | Medusa's workflow routes can only be read | "MAJOR 6, N13" |
+| 7 | Logs name the kind of the error only | "MAJOR 7, rule 10"; *`error-note.test.ts`* |
+| 8, 9 | Another email or a login in between is a new attempt | "a mistyped email …"; "a guest who logs in …" |
+| 10 | The minute job locks the row, then looks for an accepted payment | "MINOR: the minute job …" |
+| 11 | Whole pieces only. A line of 0 pieces from before is left out | *"MINOR 11"* |
+| 12 | The last phone number counts | *"MINOR 12"* |
+| 13 | A guest is the same person only on the same connection | *"MINOR 13"* |
+| 14 | The counter sale locks the row in the database, then counts | *"MINOR 14, T42"*: with the lock in Redis switched off |
+| 15 | A build without the site key stops | tried by hand, see the gate report |
+
+**The points that were only read:** the minute job asks Razorpay about all attempts of a hold · failed cancellations, refund messages and cash orders go to the end of their queue · `docs/owner-setup.md` says that "customer pays the fee" and
+"Offers" stay off · **not changed:** a refund made by hand in the second between "accepted" and "in the books" can still leave an order unfinished, with alerts. Until the shop sends refunds itself (Task 7.2) that takes a person who refunds
+a payment within a second of its arrival.
+
+**Who has checked the corrections:** their author, with the tests above and the third gate run. Another independent look is planned in Task 12.1.

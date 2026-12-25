@@ -100,14 +100,14 @@ export const ORDER_TEMPLATES = {
     }),
     ({ name, amount_paise, until }) => [name, plain(amount_paise), until],
   ),
-  /** Money that goes back without an order: paid twice, or too late for a piece that is sold (T30, T32) */
+  /** Money that goes back without an order: paid twice, too late for a piece that is sold (T30, T32), or started after the order had closed */
   payment_returned: orderMessage(
     "sj_payment_returned",
     z
       .object({
         name,
         amount_paise: paise,
-        why: z.enum(["duplicate", "sold_out"]),
+        why: z.enum(["duplicate", "sold_out", "too_late"]),
         coupon: z
           .object({ code: z.string().regex(/^[A-Z0-9]{4,30}$/), value_paise: paise })
           .strict()
@@ -175,8 +175,10 @@ const returned = ({
   why,
 }: {
   amount_paise: number
-  why: "duplicate" | "sold_out"
+  why: "duplicate" | "sold_out" | "too_late"
 }) =>
-  why === "duplicate"
-    ? `we received ${formatINR(amount_paise)} from you a second time for the same order. We are sending this second payment back in full. Your order isn't affected.`
-    : `your payment of ${formatINR(amount_paise)} reached us after the time for paying was over, and by then the piece was sold. There is no order, and we are sending your money back in full.`
+  ({
+    duplicate: `we received ${formatINR(amount_paise)} from you a second time for the same order. We are sending this second payment back in full. Your order isn't affected.`,
+    sold_out: `your payment of ${formatINR(amount_paise)} reached us after the time for paying was over, and by then the piece was sold. There is no order, and we are sending your money back in full.`,
+    too_late: `you started your payment of ${formatINR(amount_paise)} after the time for paying was over, and the order was closed by then. There is no order, and we are sending your money back in full. If you still want the pieces, please order them again.`,
+  })[why]

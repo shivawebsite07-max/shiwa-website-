@@ -1,6 +1,6 @@
 # ADR 0028: From a payment to an order, and the status of an order
 
-Date: 24 Dec 2026 · Status: accepted · Tasks 6.5 and 6.6
+Date: 24 Dec 2026 · Status: accepted (point 10 changed by ADR 0032) · Tasks 6.5 and 6.6
 PRD: §9 step 5, §10 (statuses, payments), §11, §13, CO-10, AD-17, T09–T12, T29–T33; carries out ADR 0024, sections 3 and 5
 
 ## Context

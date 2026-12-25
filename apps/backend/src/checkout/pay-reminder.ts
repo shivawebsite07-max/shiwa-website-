@@ -8,8 +8,8 @@ import { z } from "@medusajs/framework/zod"
 
 import { sqlFrom, type Sql } from "../lib/db"
 import { requireEnv } from "../lib/env"
+import { errorNote } from "../lib/error-note"
 import { assertPaise } from "../lib/money"
-import { scrubText } from "../lib/scrub"
 import { seal, unseal } from "../lib/seal"
 import { storefrontUrl } from "../lib/storefront-url"
 import { formatIstTime } from "../lib/time"
@@ -65,7 +65,7 @@ export async function remindToPay(
     try {
       if (until > now && (await remind(container, sql, due, until))) sent += 1
     } catch (error) {
-      logger.error(`No reminder for hold ${due.id}: ${scrubText(String(error))}`)
+      logger.error(`No reminder for hold ${due.id}: ${errorNote(error)}`)
     }
   }
   return sent

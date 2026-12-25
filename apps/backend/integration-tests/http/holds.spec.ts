@@ -19,6 +19,7 @@ import { createCoupon, newCouponSchema } from "../../src/offers/coupons"
 import { exportData } from "../../src/privacy/export"
 import { SETTINGS, saveSetting, type Setting, type SettingName } from "../../src/settings"
 import { keepForCounter, payableCart, setStock, stockOf } from "../helpers/holds"
+import { IP_HEADER, newIp } from "../helpers/login"
 import { fakeRazorpay } from "../helpers/razorpay"
 import { saveProduct, sheetProduct, variantIds } from "../helpers/shop"
 import { MARKER, shopVisitors } from "../helpers/visitors"
@@ -273,11 +274,13 @@ medusaIntegrationTestRunner({
     it("one person can't block the whole shop", async () => {
       const ring = await piece("SJ-RG-6414", 20)
       const mine = address()
+      const home = { [IP_HEADER]: newIp() }
       const answers = []
       for (let i = 0; i <= MAX_OPEN_PER_PERSON; i++) {
-        answers.push(await pay(await cartOf([[ring, 1]], undefined, mine)))
+        answers.push(await pay(await cartOf([[ring, 1]], undefined, mine), home))
       }
       expect(answers.map(({ status }) => status)).toEqual([200, 200, 200, 429])
+      expect(answers[3]?.data.type).toBe("too_many_open")
       expect((await stock(ring)).promised).toBe(3)
     })
 

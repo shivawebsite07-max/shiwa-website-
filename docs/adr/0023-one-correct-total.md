@@ -1,6 +1,6 @@
 # ADR 0023: One correct total
 
-Date: 23 Dec 2026 · Status: accepted · Task 5.6
+Date: 23 Dec 2026 · Status: accepted (points 2 and 4 changed by ADR 0032) · Task 5.6
 PRD: CO-08, CO-15, CT-04, CT-05, CT-08, §12 (every rupee), T33; builds on ADRs 0003 and 0018 to 0022. Formula: `docs/pricing.md`
 
 ## Context

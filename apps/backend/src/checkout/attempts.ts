@@ -42,8 +42,9 @@ export class AttemptError extends Error {
 }
 
 /**
- * The attempt for this hold: the open one while the customer still pays the same total the same way, otherwise a new one that
- * replaces it. The same amount with another `version` is a new attempt too: something else is being bought.
+ * The attempt for this hold: the open one while the same person still pays the same total the same way, otherwise a new one that
+ * replaces it. The same amount with another `version` is a new attempt too: something else is being bought. So is another email address, or
+ * a login in between: the order would go to the wrong address or miss in the account.
  * What the customer has seen is kept with it (snapshot.ts). Call it inside a transaction: `startPayment` does.
  */
 export async function openAttempt(
@@ -58,11 +59,13 @@ export async function openAttempt(
   // Two taps at the same moment: the second waits here and then finds what the first one made
   await sql("select pg_advisory_xact_lock(hashtextextended(?, 0))", [`attempt:${wanted.holdId}`])
   const known = (
-    await sql<Row & { hasBuyer: boolean }>(
-      `select ${COLUMNS}, buyer is not null as "hasBuyer" from checkout_attempt where hold_id = ? and status <> 'superseded'`,
-      [wanted.holdId],
+    await sql<Row & { sameBuyer: boolean }>(
+      // Emptied by the retention rules: not the same, the order would have no address
+      `select ${COLUMNS}, coalesce(buyer = ?::jsonb, false) as "sameBuyer" from checkout_attempt
+       where hold_id = ? and status <> 'superseded'`,
+      [JSON.stringify(wanted.buyer), wanted.holdId],
     )
-  ).map(({ hasBuyer, ...row }) => ({ ...attemptFrom(row), hasBuyer }))
+  ).map(({ sameBuyer, ...row }) => ({ ...attemptFrom(row), sameBuyer }))
   if (known.some(({ status }) => status === "accepted")) {
     throw new AttemptError("already_paid", "This order is already paid")
   }
@@ -74,10 +77,9 @@ export async function openAttempt(
     open?.amountPaise === amount &&
     open.method === wanted.method &&
     open.version === wanted.version &&
-    // Emptied by the retention rules: the order would have no address
-    open.hasBuyer
+    open.sameBuyer
   ) {
-    const { hasBuyer: _, ...same } = open
+    const { sameBuyer: _, ...same } = open
     return same
   }
   if (open) {

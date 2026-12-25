@@ -20,6 +20,8 @@ async function newCart(page: Page) {
   await page
     .locator("input[name=phone]")
     .fill(`90000${String(Date.now() % 100_000).padStart(5, "0")}`)
+  // Its own buyer each time: one person may only have a few payments open
+  await page.locator("input[name=email]").fill(`buyer.${Date.now()}@example.com`)
   await page.getByRole("button", { name: "Make a new test cart" }).click()
   await expect(page.getByTestId("harness-total")).toContainText("to pay ₹")
 }

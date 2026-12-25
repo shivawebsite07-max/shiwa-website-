@@ -10,6 +10,7 @@ export const CheckoutException = model.define(
     type: model.enum([
       "duplicate_payment",
       "paid_but_sold",
+      "paid_too_late",
       "payment_mismatch",
       "unknown_payment",
       "order_total_differs",
@@ -36,7 +37,7 @@ export const RefundRequest = model.define(
     id: model.id({ prefix: "rreq" }).primaryKey(),
     /** For Razorpay's idempotency header: only letters, digits, - and _ */
     key: model.text(),
-    reason: model.enum(["duplicate_payment", "paid_but_sold", "order_cancelled"]),
+    reason: model.enum(["duplicate_payment", "paid_but_sold", "paid_too_late", "order_cancelled"]),
     provider: model.text(),
     payment_id: model.text(),
     order_id: model.text().nullable(),

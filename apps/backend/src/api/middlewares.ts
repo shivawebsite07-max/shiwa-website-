@@ -9,6 +9,7 @@ import {
 } from "@medusajs/framework/http"
 import * as Sentry from "@sentry/node"
 import { guardCustomerSession, staffLoginOnly } from "../auth/session"
+import { Refusal } from "../checkout/refusal"
 import { reportRequestError } from "../lib/sentry"
 import { guardOwnership } from "./_guards/ownership"
 import { ownerOnly } from "./_guards/owner-only"
@@ -26,6 +27,7 @@ import {
   useCouponsPage,
   readOnlyRoute,
   receiveImportFiles,
+  wholePieces,
 } from "./_middlewares"
 
 const medusaErrorHandler = errorHandler()
@@ -35,6 +37,11 @@ const limitTracking = limitPerMinute(10)
 // Reports server errors (5xx) to Sentry, then answers exactly as Medusa would. When Sentry is off,
 // captureException does nothing (Task 2A.5).
 const reportingErrorHandler: MedusaErrorHandlerFunction = (error, req, res, next) => {
+  if (error instanceof Refusal) {
+    res.setHeader("Cache-Control", "no-store")
+    res.status(error.status).json(error.body)
+    return
+  }
   // A web address with broken %-coding is the visitor's mistake, not a server error
   if (error instanceof URIError) {
     res.status(400).json({ type: "invalid_data", message: "This address is not valid." })
@@ -87,6 +94,10 @@ export default defineMiddlewares({
       matcher,
       middlewares: [checkCartAddresses],
     })),
+    // Whole pieces only (Phase 6 review): Medusa takes 0.01 of a piece and saves it as 0
+    ...["/store/carts", "/store/carts/:id/line-items", "/store/carts/:id/line-items/:line_id"].map(
+      (matcher) => ({ method: ["POST" as const], matcher, middlewares: [wholePieces] }),
+    ),
     // Coupons (Task 5.5, ADR 0022): only our own routes and our own admin page, and nobody can guess codes for long
     ...["/store/carts", "/store/carts/:id"].map((matcher) => ({
       method: ["POST" as const],
@@ -120,6 +131,8 @@ export default defineMiddlewares({
       "exchanges",
       "reservations",
       "fulfillments",
+      // "Run a workflow" and "finish its step" can do everything that is closed above, by the name of the workflow
+      "workflows-executions",
     ].flatMap((name) =>
       [`/admin/${name}`, `/admin/${name}/{*splat}`].map((matcher) => ({
         matcher,

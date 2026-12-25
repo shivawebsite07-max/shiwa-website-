@@ -1,7 +1,5 @@
 {
-  "namespaces": [
-    "public"
-  ],
+  "namespaces": ["public"],
   "name": "public",
   "tables": [
     {
@@ -38,6 +36,7 @@
           "enumItems": [
             "duplicate_payment",
             "paid_but_sold",
+            "paid_too_late",
             "payment_mismatch",
             "unknown_payment",
             "order_total_differs"
@@ -121,10 +120,7 @@
           "scale": null,
           "default": "'open'",
           "comment": null,
-          "enumItems": [
-            "open",
-            "resolved"
-          ],
+          "enumItems": ["open", "resolved"],
           "mappedType": "enum"
         },
         "resolved_at": {
@@ -238,9 +234,7 @@
         },
         {
           "keyName": "checkout_exception_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -460,9 +454,7 @@
         },
         {
           "keyName": "counter_sale_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -602,9 +594,7 @@
         },
         {
           "keyName": "invoice_number_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -728,9 +718,7 @@
         },
         {
           "keyName": "invoice_series_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -772,9 +760,7 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": [
-            "payment_captured"
-          ],
+          "enumItems": ["payment_captured"],
           "mappedType": "enum"
         },
         "amount_paise": {
@@ -920,9 +906,7 @@
         },
         {
           "keyName": "money_ledger_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -980,11 +964,7 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": [
-            "by_customer",
-            "not_confirmed",
-            "by_shop"
-          ],
+          "enumItems": ["by_customer", "not_confirmed", "by_shop"],
           "mappedType": "enum"
         },
         "note": {
@@ -1082,9 +1062,7 @@
         },
         {
           "keyName": "order_cancellation_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -1190,10 +1168,7 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": [
-            "online",
-            "cod"
-          ],
+          "enumItems": ["online", "cod"],
           "mappedType": "enum"
         },
         "status": {
@@ -1345,12 +1320,7 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": [
-            "user",
-            "system",
-            "customer",
-            "webhook"
-          ],
+          "enumItems": ["user", "system", "customer", "webhook"],
           "mappedType": "enum"
         },
         "actor_id": {
@@ -1448,9 +1418,7 @@
         },
         {
           "keyName": "order_ops_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -1638,9 +1606,7 @@
         },
         {
           "keyName": "order_ops_history_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -1706,11 +1672,7 @@
           "scale": null,
           "default": "'running'",
           "comment": null,
-          "enumItems": [
-            "running",
-            "done",
-            "failed"
-          ],
+          "enumItems": ["running", "done", "failed"],
           "mappedType": "enum"
         },
         "finished_at": {
@@ -1872,9 +1834,7 @@
         },
         {
           "keyName": "reconciliation_run_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -1932,11 +1892,7 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": [
-            "duplicate_payment",
-            "paid_but_sold",
-            "order_cancelled"
-          ],
+          "enumItems": ["duplicate_payment", "paid_but_sold", "paid_too_late", "order_cancelled"],
           "mappedType": "enum"
         },
         "provider": {
@@ -2016,10 +1972,7 @@
           "scale": null,
           "default": "'requested'",
           "comment": null,
-          "enumItems": [
-            "requested",
-            "done"
-          ],
+          "enumItems": ["requested", "done"],
           "mappedType": "enum"
         },
         "done_at": {
@@ -2133,9 +2086,7 @@
         },
         {
           "keyName": "refund_request_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,

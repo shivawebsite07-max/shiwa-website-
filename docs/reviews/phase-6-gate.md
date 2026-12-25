@@ -1,5 +1,44 @@
 # Phase 6 gate: payments and order integrity
 
+# Third run (25 Dec 2026, after the corrections of ADR 0032)
+
+**Verdict: GATE FAILED,** on one point: nobody has paid in Razorpay's real window yet (item 12). That needs the owner's computer. No test fails, and no fault is known in what is built.
+The code checked is the commit "fix: correct the 15 faults of the Phase 6 review" on branch `claude/amazing-cerf-0k31ka`. The faults were corrected before this run; during it nothing in the shop's code was changed. The numbers in brackets are
+the faults of `docs/reviews/phase-6-review.md`.
+
+| # | Item | Result | Evidence |
+|---|---|---|---|
+| 1 | Design ADR approved and read by the independent reviewer | PASS | ADR 0024; what the review changed: ADR 0032 |
+| 2 | Razorpay provider | PASS / NOT TESTABLE YET: refund (7.2) | `razorpay.spec.ts` 11 of 11. The real test account: tried in the runs before, this part of the code is unchanged |
+| 3 | Stock holds: atomic, expire, every minute, no gap (T07, T42) | PASS (10 corrected) | `stock-race.spec.ts`, `holds.spec.ts` 20 of 20; `review-phase6.spec.ts`: "MINOR: the minute job …" |
+| 4 | Webhook: signature, unique log, fast answer, queue (T29, T39) | PASS / NOT TESTABLE YET: a real message (2B.2) | `webhooks.spec.ts` 25 of 25; in the running shop 21 payments confirmed by message while the server was killed 6 times |
+| 5 | Confirming in one transaction; the right amount (T09, T33) | PASS (1a, 1b, 2 corrected) | `confirm.spec.ts` 18 of 18; "BLOCKER 1, T33", "BLOCKER 1, T35", "CRITICAL 2, T35"; `discount-check.spec.ts`: 180 random carts with 25 coupons, our discount and Medusa's the same before and after a change; pieces, coupon and Pay changed all at once: 253 totals shown and 82 amounts to pay, all right |
+| 6 | Status machine with history; closing at 60 minutes (T12) | PASS (6 corrected) | `order-ops.spec.ts` 7 of 7; "MAJOR 6, N13" |
+| 7 | Retry and change of method (T10); browser closed (T11); crash (T31) | PASS (4, 8, 9 corrected) | `late-payments.spec.ts` 14 of 14; "MAJOR 4" (2); `phase6-edges.spec.ts` 16 of 16; the running shop as its own process, 6 hard stops: 28 payments, 28 orders, nobody told twice |
+| 8 | Second payment (T30), late payment (T32) go back | PASS (3 corrected) / NOT TESTABLE YET: sending (7.2) | "MAJOR 3" (4 tests): started too late goes back, on time but heard of late stays an order |
+| 9 | Cash: placed, confirm, cancel, 24 h (T14); cancel before dispatch (OP-04) | PASS (5 corrected) / NOT TESTABLE YET: buttons (10.2), refund (7.2) | `cod.spec.ts` 15 of 15; "MAJOR 5" (4 tests) |
+| 10 | Regular checks write exceptions and alert | PASS | `reconciliation.spec.ts` 11 of 11; in the running shop 7 payments without any message: the check found all 7 and made their orders |
+| 11 | Counter sale against an online payment (T42) | PASS (14 corrected) | `counter-sales.spec.ts` 6 of 6; "MINOR 14, T42" with the lock in Redis switched off |
+| 12 | A real test payment in Razorpay's window | **FAIL: not done** / NOT TESTABLE YET: the webhook (2B.2) | Needs the owner's computer: `docs/payment-test-script.md`, scenarios 1 to 10 |
+
+**Checks:** integration 39 files, 437 passed, none "known to fail" · unit 750 / 186 / 72 · browser 22 of 22, twice in a row · `money.ts` 100% · types (also without the generated ones), lint (0 errors), format, pins, audit, repo scripts, trace,
+postponed work: OK. The two new migrations: forward, back and forward again on a copy of a used database. A build of the shop without Cloudflare's site key stops (15); with it, it builds.
+
+**Would the tests notice?** 11 copies of the code, each with one correction taken out: every one was noticed. At first two weren't. One test was too weak and is stricter now; the other correction has two safeguards, and without both the test fails.
+
+**Random test:** 16 runs (8 seeds, half of them with 181 stops at random places in total): 119 payments, 33 went back, 3 of these because they were started too late. Every payment, piece, invoice number and message was right at the end.
+
+**Requirements not "done + tested":** as in the first run. T33 and T35 are proven through the API again.
+
+**Debt:** the table of the first run still holds, without its first line. New, low: only the author has looked at the corrections (12.1) · somebody with many phone numbers and connections can still block pieces with cash orders for up to 24 hours; the
+owner sees them on the call list · a refund made by hand within a second of the payment can leave an order unfinished, with alerts (until 7.2).
+
+## To pass
+1. The owner does scenarios 1 to 10 of `docs/payment-test-script.md`.
+2. This gate once more: only item 12, if nothing else has changed.
+
+---
+
 # Second run (25 Dec 2026, code of `594aece`)
 
 **Verdict: GATE FAILED.** The independent review found one blocker (two forms), one critical and five major faults; tests of our own found two more. All are proven

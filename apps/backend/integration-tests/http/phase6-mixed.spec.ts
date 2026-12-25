@@ -115,12 +115,18 @@ medusaIntegrationTestRunner({
         sql<{ id: string }>(
           `select order_id as id from order_ops where ${where} order by created_at`,
         )
-      const minutesPass = (cart: string, minutes: number) =>
-        sql(
+      const minutesPass = (cart: string, minutes: number) => {
+        // What was paid by now was paid so many minutes earlier. A later payment for the same window can then be too late
+        const paid = windows.filter((window) => window.cart === cart).map(({ order }) => order)
+        for (const payment of razorpay.payments) {
+          if (paid.includes(payment.order_id)) payment.created_at -= minutes * 60
+        }
+        return sql(
           `update checkout_hold set expires_at = expires_at - interval '${minutes} minutes', check_at = null,
              updated_at = updated_at - interval '${minutes} minutes' where cart_id = ?`,
           [cart],
         )
+      }
       const told: string[] = []
       let sale = 0
 
@@ -382,7 +388,7 @@ medusaIntegrationTestRunner({
         const kept = book?.outcome === "accepted" && book.order_status !== "cancelled"
         const right =
           book !== undefined &&
-          ["accepted", "duplicate", "sold_out"].includes(book.outcome) &&
+          ["accepted", "duplicate", "sold_out", "too_late"].includes(book.outcome) &&
           book.back === (kept ? 0 : payment.amount) &&
           book.ledger === (book.outcome === "accepted" ? payment.amount : 0)
         return right ? [] : [{ payment, book }]
@@ -410,7 +416,7 @@ medusaIntegrationTestRunner({
       )
       await none(
         "exceptions nobody expects",
-        "select type from checkout_exception where type not in ('duplicate_payment', 'paid_but_sold')",
+        "select type from checkout_exception where type not in ('duplicate_payment', 'paid_but_sold', 'paid_too_late')",
       )
 
       // Promise 3: never more promised than there is, and every piece is somewhere
@@ -458,7 +464,7 @@ medusaIntegrationTestRunner({
         `select count(*) filter (where placed_at is not null and payment_method = 'online')::int as online,
            count(*) filter (where placed_at is not null and payment_method = 'cod')::int as cod,
            count(*) filter (where status = 'cancelled')::int as cancelled,
-           (select count(*)::int from gateway_payment where outcome in ('duplicate', 'sold_out')) as back from order_ops`,
+           (select count(*)::int from gateway_payment where outcome in ('duplicate', 'sold_out', 'too_late')) as back from order_ops`,
       )
       expect({
         online: said("order_confirmed"),
@@ -474,6 +480,7 @@ medusaIntegrationTestRunner({
           cuts,
           captured: captured.length,
           ...should,
+          too_late: books.filter(({ outcome }) => outcome === "too_late").length,
           sold: sales.length,
         }
         const { appendFileSync } = await import("node:fs")

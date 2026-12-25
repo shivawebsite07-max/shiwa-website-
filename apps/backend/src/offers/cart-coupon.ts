@@ -12,12 +12,13 @@ import { letterId } from "../lib/letter-id"
 import type { Paise } from "../lib/money"
 import { getSetting, onlinePaymentPossible, readSetting } from "../settings"
 import { readCoupons } from "./coupons"
-import { buyerOf, cartFacts, cartLines, couponFacts, type CartFacts } from "./facts"
+import { buyerOf, cartFacts, cartLines, couponFacts, linesFor, type CartFacts } from "./facts"
 import {
   NO_EFFECT,
   PHONE_NEEDED,
   UNKNOWN_COUPON,
   couponProblem,
+  discountIsRight,
   onlineSaving,
   onlineSavingText,
   showCoupon,
@@ -34,6 +35,8 @@ export type Chosen = {
   problem: CouponProblem | null
   /** It has ended, but this cart began to pay before that */
   kept: boolean
+  /** What Medusa has saved as the discount belongs to this coupon and to the pieces as they are now */
+  settled: boolean
   facts: CartFacts
 }
 
@@ -55,7 +58,12 @@ export async function chosenCoupon(
   const facts = await cartFacts(sql, cartId, payment)
   const problem = couponProblem(coupon, await couponFacts(sql, cartId, coupon, facts))
   const kept = row?.held === true && problem !== null && ENDED.includes(problem.code)
-  return { coupon, facts, problem: kept ? null : problem, kept }
+  const fits = await linesFor(sql, coupon, facts.lines)
+  const settled = discountIsRight(
+    problem === null || kept ? coupon : null,
+    facts.lines.map((line) => ({ ...line, fits: fits.has(line.id) })),
+  )
+  return { coupon, facts, problem: kept ? null : problem, kept, settled }
 }
 
 /** Lets Medusa work out the cart again: our hook tells it which coupon fits, our delivery fee follows. */
@@ -76,7 +84,10 @@ export async function assertOpen(sql: Sql, cartId: string): Promise<void> {
   }
 }
 
-/** Uses this coupon instead of an earlier one. A coupon that doesn't fit changes nothing. */
+/**
+ * Uses this coupon instead of an earlier one. A coupon that doesn't fit changes nothing. Call it and `removeCoupon` with the lock of the cart
+ * (`withCartLock`), so that it never happens in the middle of a payment that starts.
+ */
 export async function chooseCoupon(
   container: MedusaContainer,
   cartId: string,
@@ -93,14 +104,23 @@ export async function chooseCoupon(
     "select promotion_id from cart_coupon where cart_id = ?",
     [cartId],
   )
+  const undo = () =>
+    before
+      ? save(sql, cartId, before.promotion_id)
+      : sql("delete from cart_coupon where cart_id = ?", [cartId])
   await save(sql, cartId, coupon.promotion_id)
-  await refreshCart(container, cartId)
+  try {
+    await refreshCart(container, cartId)
+  } catch (error) {
+    // The customer is told that it didn't work, so the old coupon stays
+    await undo()
+    throw error
+  }
   if (coupon.kind === "free_shipping") return null
   const lines = await cartLines(sql, cartId)
   if (lines.some(({ discount_paise }) => discount_paise > 0)) return null
   // Medusa found nothing to take off: back to how it was
-  if (before) await save(sql, cartId, before.promotion_id)
-  else await sql("delete from cart_coupon where cart_id = ?", [cartId])
+  await undo()
   await refreshCart(container, cartId)
   return NO_EFFECT
 }
@@ -253,7 +273,7 @@ export async function publicOffers(
 async function stillThere(sql: Sql, coupon: Coupon, productId: string | null): Promise<boolean> {
   const piece = { id: "piece", product_id: productId, variant_id: null, quantity: 1 }
   const facts = await couponFacts(sql, "", coupon, {
-    lines: [{ ...piece, gross_paise: 0, discount_paise: 0 }],
+    lines: [{ ...piece, gross_paise: 0, discount_paise: 0, discountable: true }],
     buyer: { customer_id: null, email: null, phone: null, phones: [] },
     pieces_paise: 0,
     delivery_is_free: false,

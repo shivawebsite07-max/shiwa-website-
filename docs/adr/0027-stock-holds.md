@@ -1,6 +1,6 @@
 # ADR 0027: Stock holds
 
-Date: 24 Dec 2026 · Status: accepted · Task 6.4
+Date: 24 Dec 2026 · Status: accepted (point 9 changed by ADR 0032) · Task 6.4
 PRD: §10 (stock reservations, counter sales), CT-05, CO-10, AD-22, T07, T12, T42; carries out ADR 0024, sections 1.1 and 2
 
 ## Context

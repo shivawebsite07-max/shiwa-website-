@@ -13,6 +13,7 @@ import { forgetHoldsOf } from "../checkout/holds"
 import { forgetChecksOf, phoneHash } from "../checkout/signals"
 import { sqlFrom } from "../lib/db"
 import { requireEnv } from "../lib/env"
+import { errorNote } from "../lib/error-note"
 import { alertOwner } from "../lib/owner-alerts"
 import { unseal } from "../lib/seal"
 import { messageReceiverHash, queueMessage } from "../messaging/queue"
@@ -41,7 +42,7 @@ export async function eraseCustomer(container: MedusaContainer, requestId: strin
         if (request.attempts < MAX_ERASE_ATTEMPTS) throw error
         await privacy.pauseErasure(requestId)
         const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
-        logger.error(`Deletion ${requestId} failed`, error as Error)
+        logger.error(`Deletion ${requestId} failed: ${errorNote(error)}`)
         await alertOwner(logger, {
           severity: "critical",
           key: `erasure:${requestId}`,

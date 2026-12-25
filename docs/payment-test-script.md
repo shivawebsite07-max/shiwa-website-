@@ -20,6 +20,7 @@ pnpm razorpay:check
 You don't need to log in or enter a code: the page buys as a guest.
 All test carts have the same buyer. After three payments that you started and didn't finish, the shop says "You have already started other payments": wait 15 minutes, or open "Test
 address and phone" and change **both** the email (for example `second.buyer@example.com`) and the mobile number (9000000002).
+The same helps against "Some of your cash on delivery orders aren't confirmed yet", which comes after three cash orders that you neither confirmed nor cancelled.
 
 **How each scenario starts:** choose a piece → **Make a new test cart** → look at the total → choose Online or Cash on delivery → **Pay**.
 Part 4 of the page shows what the shop has written down. It refreshes by itself every 4 seconds.

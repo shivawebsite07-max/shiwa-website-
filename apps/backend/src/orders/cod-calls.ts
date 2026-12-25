@@ -6,8 +6,8 @@ import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { sqlFrom, type Sql } from "../lib/db"
+import { errorNote } from "../lib/error-note"
 import { alertOwner } from "../lib/owner-alerts"
-import { scrubText } from "../lib/scrub"
 import { getSetting, readSetting } from "../settings"
 import { cancelOrder } from "./cancel"
 import { orderNumber } from "./find-for-tracking"
@@ -25,7 +25,7 @@ export async function chaseCashOrders(
   const { cod_confirm_call_after_hours: callAfter, cod_auto_cancel_hours: cancelAfter } =
     await getSetting(container, "cod")
   const old = await sql<{ id: string }>(
-    "select order_id as id from order_ops where status = 'cod_placed' and placed_at <= ? order by placed_at limit 50",
+    "select order_id as id from order_ops where status = 'cod_placed' and placed_at <= ? order by updated_at limit 50",
     [hoursBefore(now, cancelAfter)],
   )
   let cancelled = 0
@@ -35,8 +35,9 @@ export async function chaseCashOrders(
       const why = { actor: SYSTEM, code: "not_confirmed", onlyFrom: "cod_placed" } as const
       if (await cancelOrder(container, id, why)) cancelled += 1
     } catch (error) {
-      // The next minute tries again
-      logger.error(`Cash order ${id} could not be cancelled: ${scrubText(String(error))}`)
+      logger.error(`Cash order ${id} could not be cancelled: ${errorNote(error)}`)
+      // The next minute tries again, after the others: one that never works mustn't hold them up
+      await sql("update order_ops set updated_at = now() where order_id = ?", [id])
     }
   }
   const due = await sql<{ display_id: number }>(

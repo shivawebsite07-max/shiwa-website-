@@ -79,15 +79,14 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ## 3 · By task
 
 ### Phase 6, whole phase
-- The next free ADR number is 0032. The Prompt Book's "ADR-010" is our 0024 (`docs/adr/0024-checkout-hold-confirmation.md`).
+- The next free ADR number is 0033. The Prompt Book's "ADR-010" is our 0024 (`docs/adr/0024-checkout-hold-confirmation.md`).
 - Where a task text says BullMQ, "Medusa cart completion" or "workflow with compensation", ADR 0024 differs on purpose and wins.
 - Razorpay **test** key: saved as a network secret of the cloud environment "shiwa-website" for `api.razorpay.com`. Don't ask for it again. The code can't read
   it there, the proxy adds it: start with `RAZORPAY_KEY_ID=rzp_test_placeholder`, `RAZORPAY_KEY_SECRET=proxy-injected` and `NODE_USE_ENV_PROXY=1`. So the
   callback's signature can only be tried on the owner's computer (same key in its `.env`, then `pnpm razorpay:check`).
 - Razorpay's Indian pages: add `.md` to the address. How its test account really behaves: ADR 0025.
-- **Correct the faults of `docs/reviews/phase-6-review.md`** once the owner allows it: 1a, 1b, 2, then 3 to 9, then the minors 10 to 15 and the points under "Only read, not tried". Take `.failing` away from each test that passes
-  (`review-phase6.spec.ts`, `phase6-edges.spec.ts`). Finding 3 changes ADR 0024 §3.4: decision 9 (`docs/decisions.md` Part 0) wins. Then the gate C.4 again.
-- `docs/owner-setup.md` must say that "customer pays the fee" and "Offers" stay off in Razorpay's dashboard (same review).
+- The 15 faults of `docs/reviews/phase-6-review.md` are corrected (ADR 0032). The rule for every new kind of coupon: its line in `discountIsRight()` (`apps/backend/src/offers/rules.ts`), or nobody can pay with it. After an update
+  of Medusa run `discount-check.spec.ts` first.
 - The owner goes through `docs/payment-test-script.md` (scenarios 1 to 10 with test cards are needed for the gate). Until then nobody has paid in Razorpay's real window, and neither the callback's signature with the real
   secret nor UPI in test mode (`success@razorpay`) is proven. Look at the results before the gate C.4.
 - C.5 is done (25 Dec 2026). It read the money code of Phase 5 only where payments use it.
@@ -95,7 +94,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ### Task 7.1
 - The nightly checks "cash from couriers" and "settlements" run but do nothing (`apps/backend/src/reconciliation/later.ts`): fill them in (ADR 0029).
 - The ledger (`money_ledger`, `apps/backend/src/orders/books.ts`) has only "payment captured" yet, and only for payments that became an order. Missing: money that arrived twice, too late, or
-  that fits no order (`gateway_payment`, outcomes `duplicate`, `sold_out`, `mismatch`, `unknown`), and refunds sent by hand (`refund_request`, status `done`). Without them the ledger can't
+  that fits no order (`gateway_payment`, outcomes `duplicate`, `sold_out`, `too_late`, `mismatch`, `unknown`), and refunds sent by hand (`refund_request`, status `done`). Without them the ledger can't
   agree with Razorpay's settlements. Its rule `money_ledger_direction` asks for an order id, which `unknown` payments don't have. Also write these rows for what happened before 7.1.
 
 ### Task 7.2
@@ -220,7 +219,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Monitor of the checkout page: address in `infra/cloudflare/README-2A.md`, from Phase 13.
 
 ### Task 12.1
-- Independent check of the fixes after the Phase 4 gate and of the money code, if C.5 hasn't covered them.
+- Independent check of the fixes after the Phase 4 gate, of the corrections after the review of Phase 6 (ADR 0032: only their author has looked at them) and of the money code that C.5 didn't read.
 - Request limits exist for login, tracking, coupons, pincodes and paying. Missing: reading the totals and the payment status.
 - Seven older routes that only show something ignore unknown fields in the address instead of refusing them (rule 8): admin `orders/:id/gift-wrap`, `orders/:id/tax-identity`, `shop-settings`; store
   `auth/methods`, `customers/me/export`, `settings`; `health/ready`. Nothing is read from them, so it does no harm. `noQuery()` in `apps/backend/src/api/_lib.ts` does it.
