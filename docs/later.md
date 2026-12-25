@@ -219,8 +219,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Only the owner may import, export, and change prices, settings, coupons, COD blocks and login limits.
 - A checked way for customers who lost their only email or phone (ADR 0014).
 - Addresses typed by staff in the admin aren't checked (ADR 0016).
-- Staff login has no limit for wrong passwords. Anybody can register an address at `POST /auth/user/emailpass/register`: no access, but the invitation of the real person then fails. Allow it only with a valid
-  invitation (audit of 25 Dec 2026, findings 7 and 8).
+- Staff login has no limit for wrong passwords (audit of 25 Dec 2026, finding 8). Registering needs an open invitation for the address (`src/auth/staff-invite.ts`).
 
 ### Task 11.2
 - History of stock changes (AD-02).
@@ -237,11 +236,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 
 ### Phases 1 to 5, still open (audit of 25 Dec 2026)
 Findings, evidence and fixes: `docs/reviews/phase-1-5-audit.md`. Items 1 to 3 are corrected on the branch of Phase 6; after its merge `review-phase1-5.spec.ts` must be green (its last test
-starts the payment on the old route: use `/store/carts/:id/pay` there). Not corrected anywhere yet, **before Phase 7 starts**:
-- Finding 4: refuse a price below ₹1, for a product, a variant and a price list (`apps/backend/src/catalogue/mrp-check.ts`, `apps/backend/src/workflows/hooks/catalogue-rules.ts`,
-  `checkPriceListPrices` in `apps/backend/src/api/_middlewares.ts`), and report one in the nightly check.
-- Finding 5: Medusa's error handler and Sentry get the database's statement with name, email and street (`reportingErrorHandler` in `apps/backend/src/api/middlewares.ts`). Give both only the kind of the error.
-- Findings 10 to 12: what `COOKIE_SECRET` really resets (`docs/secret-keys.md`), the fourth letter of a PAN, weak secrets also refused by `APP_ENV`.
+starts the payment on the old route: use `/store/carts/:id/pay` there). Findings 4, 5, 7, 10, 11 and 12 are corrected on the audit's branch (`claude/elegant-pasteur-372rz4`).
+**Both branches must be in `main` before Phase 7 starts**, Phase 6 first.
 
 ### Phase 2A, still open
 - The gate waits for the domain: site live on it, Resend domain, fixed tunnel (`infra/cloudflare/README-2A.md`, part 10).

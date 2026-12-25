@@ -13,7 +13,10 @@ import { seal, unseal } from "../lib/seal"
 const PURPOSE = "tax-identity"
 const key = (): string => requireEnv(process.env, "DATA_ENCRYPTION_KEY")
 
-/** Whether the PAN really exists can't be checked here: that needs a paid service. */
+/**
+ * Whether the PAN really exists can't be checked here: that needs a paid service. The fourth letter is the kind of holder: P person,
+ * C company, H family, F firm, A, B, T, L, J and G others. E (LLP) isn't on every list, but a real buyer must never be refused.
+ */
 export const panSchema = z
   .string()
   .transform((typed) => typed.replace(/[\s-]/g, "").toUpperCase())
@@ -21,8 +24,8 @@ export const panSchema = z
     z
       .string()
       .regex(
-        /^[A-Z]{5}\d{4}[A-Z]$/,
-        "must have 5 letters, 4 digits and 1 letter, for example ABCDE1234F",
+        /^[A-Z]{3}[ABCEFGHJLPT][A-Z]\d{4}[A-Z]$/,
+        "must be written as on the PAN card, for example ABCPE1234F",
       ),
   )
 
@@ -37,7 +40,7 @@ export const taxIdentitySchema = z.discriminatedUnion("kind", [
 export type TaxIdentityInput = z.output<typeof taxIdentitySchema>
 export type TaxIdentity = { kind: "pan" | "form97"; masked: string | null; given_at: Date }
 
-/** "ABCDE1234F" → "AB*******F" */
+/** "ABCPE1234F" → "AB*******F" */
 export const maskPan = (pan: string): string => `${pan.slice(0, 2)}*******${pan.slice(-1)}`
 
 /** One per cart: a new one replaces the old one. Not possible any more once the cart is an order. */

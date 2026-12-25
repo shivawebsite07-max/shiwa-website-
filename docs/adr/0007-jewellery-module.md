@@ -19,6 +19,8 @@ change Medusa's own tables (rule 15). The MRP must never be below the selling pr
 4. **Selling price ≤ MRP** compares two modules, so a CHECK constraint can't do it. It is checked inside the
    workflows of every way in: product and variant hooks, saving details, the import, and a request check on Medusa's
    price-list routes (these have no hook), also when an ended sale is opened again. A refusal undoes the whole change. Code: CHECK format, unique; MRP > 0.
+   *Added 25 Dec 2026 (audit, finding 4):* the same checks refuse a price below ₹1, and new products and variants
+   (`productsCreated`, `productVariantsCreated`) are checked too. ₹1 is the least that Razorpay takes.
 5. **Store API:** our own `GET /store/catalog/products/:handle` gives the full page data in one call. Medusa's
    `/store/products` also allows `fields=*product_details,*variants.variant_details` (`allowFields`).
 6. **Shared rules** live in `packages/shared/src/catalogue.ts`; the backend keeps an identical copy (as in ADR 0006),
@@ -33,7 +35,7 @@ links are the public pages for the same subjects.
 | `model.define`, `MedusaService`, `Module` | our three modules | https://docs.medusajs.com/learn/fundamentals/modules |
 | `defineLink` with `readOnly` | product → details | https://docs.medusajs.com/learn/fundamentals/module-links |
 | `createWorkflow`, `createStep`, `when`, `transform`, `runAsStep` | saving with undo | https://docs.medusajs.com/learn/fundamentals/workflows |
-| hooks `productsCreated`, `productsUpdated`, `productsDeleted`, `productVariantsUpdated`, `categoriesCreated`, `categoriesUpdated`, `categoriesDeleted` | our rules inside Medusa's workflows | https://docs.medusajs.com/learn/fundamentals/workflows/workflow-hooks |
+| hooks `productsCreated`, `productsUpdated`, `productsDeleted`, `productVariantsCreated`, `productVariantsUpdated`, `categoriesCreated`, `categoriesUpdated`, `categoriesDeleted` | our rules inside Medusa's workflows | https://docs.medusajs.com/learn/fundamentals/workflows/workflow-hooks |
 | `query.graph` | reading across modules | https://docs.medusajs.com/learn/fundamentals/module-links/query |
 | `defineMiddlewares`, `allowFields` | routes | https://docs.medusajs.com/learn/fundamentals/api-routes/middlewares |
 | `defineWidgetConfig`, `defineRouteConfig` | admin screens | https://docs.medusajs.com/learn/fundamentals/admin |

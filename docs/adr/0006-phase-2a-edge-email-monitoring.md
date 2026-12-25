@@ -36,6 +36,10 @@ GL-05, CP-04 (content), AD-12 (owner alerts, part)
 6. **Scrubber in two places:** `packages/shared/src/scrub.ts` is the source. The backend compiles to CommonJS
    and cannot load the TypeScript-only shared package at run time, so it keeps a byte-identical copy in
    `apps/backend/src/lib/scrub.ts`; a backend unit test fails if the copies differ.
+   *Added 25 Dec 2026 (audit, finding 5):* Medusa writes whole errors into the log, and the database driver repeats the statement
+   with every value. `medusa-config.ts` therefore gives Medusa our own `logger` (`src/lib/safe-logger.ts`, a filter in front of
+   Medusa's), so its own error handler, event queue and jobs are covered too. The scrubber removes statements also for Sentry. For
+   the log it leaves ids and web addresses readable (`scrubLogText`). The answers to visitors are unchanged.
 7. **Owner alerts:** a small Telegram client (plain `fetch`), three levels, per-incident rate limit and an
    hourly cap, never throws, token never in results or logs.
 

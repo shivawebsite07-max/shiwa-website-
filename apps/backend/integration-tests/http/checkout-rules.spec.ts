@@ -16,7 +16,7 @@ import { shopVisitors, type Headers } from "../helpers/visitors"
 
 jest.setTimeout(120 * 1000)
 
-const PAN = "ABCDE1234F"
+const PAN = "ABCPE1234F"
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
@@ -131,7 +131,7 @@ medusaIntegrationTestRunner({
       expect(await reasons(cart, "online")).toEqual(["high_value", "form97"])
       // Many clicks at once leave one row
       const { fulfilled } = await runConcurrently(5, () =>
-        give(cart, { kind: "pan", pan: "abcde 1234f" }),
+        give(cart, { kind: "pan", pan: "abcpe 1234f" }),
       )
       expect(fulfilled.map(({ status }) => status)).toEqual(Array(5).fill(200))
       expect((await rulesOf(cart)).tax_identity).toEqual({

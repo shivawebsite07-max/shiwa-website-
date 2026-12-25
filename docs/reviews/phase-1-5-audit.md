@@ -3,6 +3,8 @@
 25 Dec 2026, `main` at commit `41f6ba7`. **Audit only: no shop code was changed.** New are this report, the test file `review-phase1-5.spec.ts` with its helper, and
 lines in `docs/later.md` and `PROGRESS.md`. The shop isn't live, so nobody has lost money.
 
+**Corrected the same day, on the owner's word: findings 4, 5, 7, 10, 11 and 12** (table "Corrections" below). The verdicts and findings are left as they were found.
+
 "Phase 6 code" means the branch `claude/amazing-cerf-0k31ka` of the other chat (tried at commit `04da810`). It isn't merged into `main` yet.
 
 ## Verdicts
@@ -38,6 +40,21 @@ lines in `docs/later.md` and `PROGRESS.md`. The shop isn't live, so nobody has l
 
 **Weak spot of the tests:** all test runs share one Redis queue, so two runs at the same time take each other's messages and fail in odd places. It happened three times here; alone every test passes. GitHub isn't affected. Never start two runs at once.
 None of the older tests changed quantity or coupon at the moment of a total, set a price of 0, or read the log after an error of the database.
+
+## Corrections (25 Dec 2026, after the audit)
+
+`audit-fixes.spec.ts`: 6 of its 8 tests fail on the code of the audit and all 8 pass now (the other two show that normal prices and invitations still work).
+
+| # | What is different now | Tests |
+|---|---|---|
+| 4 | A price below ₹1 is refused on every way in: new product, new or changed variant, several at once, new or changed sale, sale opened again. The nightly check alerts the owner if one got in past that | `audit-fixes.spec.ts`: "finding 4" |
+| 5 | Every line that Medusa or we write to the log goes through a filter (`lib/safe-logger.ts`). An error of the database is named by its code and table only. Sentry gets no statement of the database either (`lib/scrub.ts`). ADR 0006 | `audit-fixes.spec.ts`: "finding 5"; `safe-logger.test.ts`, `error-note.test.ts`, `scrub.test.ts` |
+| 7 | Only an address with an open invitation can register as staff (`auth/staff-invite.ts`) | `audit-fixes.spec.ts`: "finding 7"; `login.spec.ts` |
+| 10 | `docs/secret-keys.md` says what is forgotten, and never to change the key | – |
+| 11 | The fourth letter of a PAN must be a kind of holder: A B C E F G H J L P T | `tax-identity.test.ts` |
+| 12 | Weak secrets are also refused when only `APP_ENV` says staging or production | `env.test.ts` |
+
+With these, **Phases 3 and 4 have no open finding.** Phase 5 still waits for findings 1 to 3 (merge of Phase 6), Phase 2A for the owner's steps. Findings 6, 9 and 13 also come with Phase 6; 8 stays planned for 11.1.
 
 ## What was tried and held
 

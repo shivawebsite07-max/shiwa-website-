@@ -18,8 +18,8 @@ the shop needs the buyer's PAN. Some orders should be looked at before packing.
 4. **Blocks and refusals** are kept by account and by keyed hash of the phone number. Staff see `98******10`. A lifted block
    stays in the list. Refusals (`recordRefusal`) are filled by Shiprocket in Phase 9; one order counts once.
 5. **PAN:** `tax_identity`, one row per cart, encrypted with `DATA_ENCRYPTION_KEY` (AES-256-GCM, tied to the cart). It has its
-   own key because `COOKIE_SECRET` may be changed at any time. Everybody sees `AB*******F`. Only asked for and accepted above
-   ₹2 lakh. Payment can't start without it. We check how it is written, not whether it exists.
+   own key, so that a changed `COOKIE_SECRET` never costs a PAN (what that change does cost: `docs/secret-keys.md`). Everybody sees `AB*******F`. Only asked for and accepted above
+   ₹2 lakh. Payment can't start without it. We check how it is written (also the fourth letter, the kind of holder), not whether it exists.
 6. **No PAN:** the customer states so, and the order is held until staff have completed Form 97 with them. **The form itself
    isn't built:** the official text couldn't be opened from here, and news reports say it must be filed electronically.
 7. **Order checks** give reasons: from ₹10,000; first cash order above ₹3,000; third order in 24 hours from one phone,

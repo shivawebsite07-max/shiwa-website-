@@ -99,13 +99,19 @@ AD-13, AC-01, TR-01, T32 (coupon part). ADRs 0014, 0015, 0018, 0022.
   follow the settings. **For Phase 10:** Meta's WhatsApp template names 5 minutes as fixed text; admin says so.
 - One new column (`coupon_terms.given_for`), migration tried forward, back and forward. No new packages.
 
+### Corrections after the audit (25 Dec 2026)
+Findings 4, 5, 7, 10, 11 and 12 of `docs/reviews/phase-1-5-audit.md` (table "Corrections"). The owner said: "Fix the new faults". ADRs 0006, 0007 and 0021 extended.
+- **A price below ₹1 is refused** on every way in, and the nightly check reports one (CO-08, ADR 0007).
+- **No customer's name, email or street reaches the log or Sentry** when the database refuses something: Medusa now writes through our filter, `src/lib/safe-logger.ts` (rule 10).
+- Only invited people can register as staff · the fourth letter of a PAN is checked (CO-16) · weak secrets are refused on staging too · `docs/secret-keys.md` says what `COOKIE_SECRET` really holds.
+- Findings 1 to 3 are left to Phase 6, so `review-phase1-5.spec.ts` stays red here until that is merged. **Order: merge Phase 6 first, then this branch.**
+
 ### Audit of Phases 1 to 5 (25 Dec 2026)
 Gate C.4 for each phase and review C.5, on `main` (`41f6ba7`): `docs/reviews/phase-1-5-audit.md`. No shop code was changed.
 - **Verdicts:** Phase 1 passed. 2A failed as before (domain and owner steps). 3, 4 and 5 failed on new points.
 - **Two blockers and one critical fault** in coupons and totals (T33, T35), found in the Phase 6 review too and corrected on its branch. `review-phase1-5.spec.ts` shows them and **fails on purpose** until
   that is merged, so GitHub is red on the audit's branch.
-- **New, not corrected anywhere:** a price of ₹0 or below is accepted in admin; names, emails and streets reach the log when the database refuses something. Both and the smaller points: `docs/later.md`,
-  "Phases 1 to 5, still open".
+- **New, corrected afterwards (see above):** a price of ₹0 or below is accepted in admin; names, emails and streets reach the log when the database refuses something.
 - Never run two test runs at the same time: they share one Redis queue and take each other's messages.
 
 ### Phase 5 gate (23 Dec 2026): first run FAILED on one point

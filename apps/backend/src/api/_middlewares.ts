@@ -10,7 +10,9 @@ import { networkOf } from "../auth/codes"
 import { importRoot } from "../catalogue/import/job"
 import {
   describeAboveMrp,
+  describeTooLow,
   findWantedAboveMrp,
+  isTooLow,
   pricesOfList,
   type WantedPrice,
 } from "../catalogue/mrp-check"
@@ -31,7 +33,7 @@ const refuse = (message: string) => new MedusaError(MedusaError.Types.INVALID_DA
 type PriceBody = { id?: string; variant_id?: string; amount?: number; currency_code?: string }
 
 /**
- * Refuses sale prices above the MRP. Medusa has no hook for price lists, so the request is checked before it
+ * Refuses sale prices above the MRP and below ₹1. Medusa has no hook for price lists, so the request is checked before it
  * arrives there (docs/adr/0007).
  */
 export async function checkPriceListPrices(
@@ -65,6 +67,7 @@ export async function checkPriceListPrices(
     if (!/^\d+(\.\d{1,2})?$/.test(String(price.amount))) {
       throw refuse(`₹${price.amount} is not a price: use at most 2 decimals.`)
     }
+    if (isTooLow(price.amount)) throw refuse(describeTooLow("Sale price", price.amount))
   }
   const above = await findWantedAboveMrp(sql, wanted)
   if (above.length) throw refuse(describeAboveMrp(above))
@@ -78,7 +81,10 @@ export async function checkReopenedPriceList(
   next: MedusaNextFunction,
 ): Promise<void> {
   const sql = sqlFrom(req.scope)
-  const above = await findWantedAboveMrp(sql, await pricesOfList(sql, String(req.params.id)))
+  const prices = await pricesOfList(sql, String(req.params.id))
+  const low = prices.find((price) => isTooLow(price.amount))
+  if (low) throw refuse(describeTooLow("Sale price", low.amount))
+  const above = await findWantedAboveMrp(sql, prices)
   if (above.length) throw refuse(describeAboveMrp(above))
   next()
 }
