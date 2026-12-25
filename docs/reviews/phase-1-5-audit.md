@@ -75,7 +75,7 @@ PASS · FAIL · NOT TESTABLE YET (with the reason)
 | Coming-soon site on the real domain; addresses sent to Razorpay, Cashfree, Meta | FAIL | Builds; the live build refuses because `siteUrl` is the last dummy value, which is right |
 | Email domain, SPF, DKIM, DMARC, mailboxes | FAIL | Needs the domain. Gmail password on hold |
 | R2 buckets, keys, upload | PASS for the test bucket (the owner's proof) / FAIL for the keys of the other buckets | Not reachable from here |
-| Turnstile and test keys | PASS | The server's check was tried with an imitation: this machine can't reach Cloudflare |
+| Turnstile and test keys | PASS | With Cloudflare's real service and its test keys: login in the browser works; with the key that always says no, the shop sends no code |
 | Tunnel for `/hooks/*` only; live keys refused | PASS / FAIL: fixed address `dev-api` needs the domain | Gate tried with 19 addresses; `live-key-guard.test.ts` |
 | Sentry, Telegram, uptime monitor | FAIL until proven once on the owner's computer; the monitor is done (owner) | Code tested |
 
@@ -156,11 +156,12 @@ Nothing that `docs/later.md` lists for Phases 1, 3, 4 or 5 is still open. For Ph
 |---|---|---|
 | Unit | 700 + 186 + 72 passed | the same |
 | Integration, 26 files | 294 of 295; the one failure came from my own second run at the same time, alone it passes | 295 of 295, in three separate copies with a queue each |
-| Browser tests (phone, desktop) | 18 of 18 | 18 of 18 |
+| Browser tests (phone, desktop) | 18 of 18 | 18 of 18; a third time with Cloudflare's real robot check: 18 of 18 |
 | Types, lint, format, pins, audit, trace, scripts | OK | OK |
 | Builds | storefront, coming-soon | backend |
+| GitHub, commit `fe95d8c` | 295 of 295 older tests pass, the 3 new ones fail. Builds and browser tests come after them there and didn't run | – |
 | `review-phase1-5.spec.ts` | 3 of 3 **fail**, as they should on `main` | the same |
 
 ## Not looked at
 
-Cloudflare's real robot check, Razorpay, R2, Sentry and Telegram (not reachable or no keys here) · the real domain and `pages.dev` · every form on the admin pages (each page was opened; their routes were tried) · how it looks (Phase 13) · load (Phase 14).
+The live keys of Cloudflare's robot check, Razorpay, R2, Sentry and Telegram (not reachable or no keys here) · the real domain and `pages.dev` · every form on the admin pages (each page was opened; their routes were tried) · how it looks (Phase 13) · load (Phase 14).
