@@ -87,8 +87,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Razorpay's Indian pages: add `.md` to the address. How its test account really behaves: ADR 0025.
 - The 15 faults of `docs/reviews/phase-6-review.md` are corrected (ADR 0032). The rule for every new kind of coupon: its line in `discountIsRight()` (`apps/backend/src/offers/rules.ts`), or nobody can pay with it. After an update
   of Medusa run `discount-check.spec.ts` first.
-- The owner goes through `docs/payment-test-script.md` (scenarios 1 to 10 with test cards are needed for the gate). Until then nobody has paid in Razorpay's real window, and neither the callback's signature with the real
-  secret nor UPI in test mode (`success@razorpay`) is proven. Look at the results before the gate C.4.
+- The owner goes through `docs/payment-test-script.md`: scenarios 1 to 10 with test money are needed for the gate C.4. Scenario 1 is right (26 Dec 2026, card, ₹478, Razorpay's real window), so the callback's signature works
+  with the real secret too. UPI can't be tried in test mode any more: Task 14.4.
 - C.5 is done (25 Dec 2026). It read the money code of Phase 5 only where payments use it.
 
 ### Task 7.1
@@ -201,8 +201,10 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ### Task 2B.2
 - No real webhook of Razorpay has ever arrived: `trycloudflare.com` gets none (ADR 0026), and the owner hasn't agreed to a new service (zrok). Prove it on staging with a test payment and a refund,
   **before** live payments are switched on. Does every line of `pnpm razorpay:events` say "event id: yes"? Then correct "Not verified yet" in ADR 0024 and ADR 0026.
-- Record a failed, an authorized and a UPI payment and real webhooks as fixtures (`apps/backend/tests/fixtures/razorpay/README.md`).
+- Record a failed and an authorized payment and real webhooks as fixtures (UPI: Task 14.4) (`apps/backend/tests/fixtures/razorpay/README.md`).
 - The test page for payments (ADR 0031) needs `DEV_HARNESS=true` and `NEXT_PUBLIC_APP_ENV=staging` on staging, behind Cloudflare Access. Production: both settings must say so, or the build and the start stop.
+- Razorpay's window offered "Upto ₹50 cashback on Navi" (UPI, test mode, 26 Dec 2026). The amount stayed ours. We don't know who set it: the owner looks in the dashboard under Offers. Not listed there: ask Razorpay's support
+  before launch, because we want no offers that aren't ours (`docs/owner-setup.md`, step 6).
 - Razorpay's payment page shows a person's name instead of Shiva Jewel: the owner corrects the business or brand name in its dashboard before launch.
 - The live shop refuses to start without `RAZORPAY_WEBHOOK_SECRET` (ADR 0026). The webhook in Razorpay's **live** mode is a new one, with its own secret and the 13 events of
   `docs/owner-setup.md`, step 7.
@@ -272,6 +274,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - WhatsApp login must be proven on a real phone.
 
 ### Task 14.4
+- UPI has never been tried: since 28 Feb 2026 nobody can type in a UPI ID (NPCI), and Razorpay's QR code and UPI apps only work in live mode. Among the real ₹1 orders of this gate: UPI by QR code on a computer **and** with a UPI
+  app on a phone. Check the amount, the order, and what happens when the customer comes back from the app. Record the payment as a fixture (`apps/backend/tests/fixtures/razorpay/README.md`).
 - Runbook: after a restore, repeat the deletions made since that backup (ADR 0017).
 - No order may wait for Form 97 without the owner knowing how to finish it (Q16, `apps/backend/src/checkout/tax-identity.ts`).
 

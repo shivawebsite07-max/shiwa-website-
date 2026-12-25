@@ -41,6 +41,9 @@ Each message to the customer comes twice into the test inbox: the email, and "Wh
 | 8 | SJ-ER-9017 | ₹949 |
 | 9 | SJ-PD-9012 | ₹1,027 (with the COD fee) |
 
+**UPI:** since 28 Feb 2026 nobody can type in a UPI ID any more (a rule of NPCI). On a computer Razorpay shows a QR code instead, and QR codes only work with real money. Don't scan it.
+UPI is tried with a few real rupees before the launch (Task 14.4).
+
 Razorpay's window must show the same amount, and no "convenience fee" or "fees breakup". If it does, the customer pays Razorpay's fee: that must be off (`docs/owner-setup.md`, step 6).
 
 **To pay in the test window**
@@ -49,7 +52,8 @@ Razorpay's window must show the same amount, and no "convenience fee" or "fees b
 |---|---|
 | Card that works | `4100 2800 0000 1007`, any later date, any CVV. If a test bank page opens, choose Success. If it asks for a code: `754081` (any 4 to 10 digits work) |
 | Card that fails | `4100 2800 0000 0009` (Razorpay: "authentication failed"), and choose Failure on the test bank page. If it asks for a code: 3 digits, such as `123` |
-| UPI that works / fails | `success@razorpay` / `failure@razorpay`. In test mode Razorpay counts a UPI payment that you cancel as paid, so cancel only with cards |
+| Netbanking | Any bank, then **Success** or **Failure** on the test bank page |
+| UPI | Can't be tried with test money any more: see below |
 
 "Messages from Razorpay (webhooks)" stays at "None" on your computer. That is known: Razorpay sends nothing to our tunnel. The shop must manage without it, and this is what you test.
 
@@ -58,7 +62,7 @@ Razorpay's window must show the same amount, and no "convenience fee" or "fees b
 | Nr. | Do this | You should see |
 |---|---|---|
 | 1 | **Paying works.** Online, card that works | Status "confirmed", order number SJ… · Hold: converted · Order: paid · Money book: one line with the exact amount · an email in the test inbox · the customer's order page opens |
-| 2 | **UPI works.** New cart, online, `success@razorpay` | The same as 1. If the window says "invalid UPI ID", write that down: it happened once on a payment link, and we don't know why |
+| 2 | **A second way to pay works.** New cart, online, Netbanking, any bank, Success | The same as 1, with `netbanking` as the method under "Payments at Razorpay" |
 | 3 | **Paying fails, then works.** New cart, online, card that fails. Then pay in the same window with the card that works | First "failed" with the reason, no order, no money in the money book. Then exactly **one** order |
 | 4 | **Closing the window.** New cart, online, close the window. Tap **Pay** again and pay | "window was closed"; Hold stays "active". The second time the same Razorpay order (`order_…`) under "Ways to pay", then one order |
 | 5 | **Two tabs.** New cart, then open the page in a second tab. Tap **Pay** in both, so that both windows are open. Pay in the first, then in the second | **One** order. Either Razorpay refuses the second payment (good), or it takes it: then "Payments" shows a second line "duplicate", and "Money to send back" has one line |
@@ -86,4 +90,4 @@ Claude has done these on this page with an imitated Razorpay (25 Dec 2026); you 
 Take a picture of the whole page (part 3 and 4 say what happened, without names or phone numbers) and send it to Claude with the number of the scenario.
 Never send a key or a password.
 
-Sources: [Razorpay's test cards](https://razorpay.com/docs/payments/payments/test-card-details), [test UPI IDs](https://razorpay.com/docs/payments/payments/test-upi-details), read on 25 Dec 2026. Only the card `…1007` and the code `754081` have been tried with our account so far.
+Sources: [Razorpay's test cards](https://razorpay.com/docs/payments/payments/test-card-details), [the end of typed UPI IDs](https://razorpay.com/docs/announcements/upi-collect-migration/standard-integration), read on 25 Dec 2026. Only the card `…1007` and the code `754081` have been tried with our account so far.
