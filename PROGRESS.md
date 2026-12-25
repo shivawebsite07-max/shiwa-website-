@@ -99,6 +99,15 @@ AD-13, AC-01, TR-01, T32 (coupon part). ADRs 0014, 0015, 0018, 0022.
   follow the settings. **For Phase 10:** Meta's WhatsApp template names 5 minutes as fixed text; admin says so.
 - One new column (`coupon_terms.given_for`), migration tried forward, back and forward. No new packages.
 
+### Audit of Phases 1 to 5 (25 Dec 2026)
+Gate C.4 for each phase and review C.5, on `main` (`41f6ba7`): `docs/reviews/phase-1-5-audit.md`. No shop code was changed.
+- **Verdicts:** Phase 1 passed. 2A failed as before (domain and owner steps). 3, 4 and 5 failed on new points.
+- **Two blockers and one critical fault** in coupons and totals (T33, T35), found in the Phase 6 review too and corrected on its branch. `review-phase1-5.spec.ts` shows them and **fails on purpose** until
+  that is merged, so GitHub is red on the audit's branch.
+- **New, not corrected anywhere:** a price of ₹0 or below is accepted in admin; names, emails and streets reach the log when the database refuses something. Both and the smaller points: `docs/later.md`,
+  "Phases 1 to 5, still open".
+- Never run two test runs at the same time: they share one Redis queue and take each other's messages.
+
 ### Phase 5 gate (23 Dec 2026): first run FAILED on one point
 `docs/reviews/phase-5-gate.md`. Everything that decides a rupee passes. Open: five values of `docs/decisions.md` Part 3 aren't settings
 (four login values, the apology coupon). The owner asked to build them: see "Fixes after the gate" above.
