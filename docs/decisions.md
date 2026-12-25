@@ -124,6 +124,15 @@ the code** (24 Dec 2026); the review after Phase 6 (Prompt Book C.5) covers the 
   the reason).
 - **Money that the bank confirms after the unpaid order has closed (about 60 minutes after Pay):** Razorpay sends it back by itself, in 5
   to 7 working days. No order is made.
+- **The 15 faults that the review of Phase 6 found: correct all of them** (25 Dec 2026, "Fix all 15 faults"; ADR 0032). That includes the point above for a payment that a customer *starts* after the order has closed, for example in a window that
+  was left open: the money goes back, no order, also if the piece is still there. A payment that was started in time and that reaches the shop later still makes the order.
+- **Limits that Claude chose for it:** 3 cash orders per phone number and 20 per internet connection may wait for their confirmation at the same time. The owner can change them; they are numbers in the code (`apps/backend/src/checkout/holds.ts`).
+
+### 10 · Owner answers at the gate of Phase 6 (26 Dec 2026)
+- **"Direct settlement" at Razorpay: off.** The owner showed the page "Settlement Preferences" (test mode): Razorpay collects the money and then pays it to the shop's
+  bank account, by a schedule (the same day, the next day, or after 2 days without a fee). Nothing there sends the money straight to the bank. To be looked at once more in live mode, before launch.
+- **Cashback offers in Razorpay's window: not wanted.** "Upto ₹50 cashback on Navi" isn't listed under Offers in test mode, so it isn't the shop's. Before launch Razorpay's
+  support is asked to switch it off.
 
 ---
 

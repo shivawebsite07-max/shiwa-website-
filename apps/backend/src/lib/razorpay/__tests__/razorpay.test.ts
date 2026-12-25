@@ -8,6 +8,7 @@ import failedEvent from "../../../../tests/fixtures/razorpay/event-payment-faile
 import amountError from "../../../../tests/fixtures/razorpay/error-amount-zero.recorded.json"
 import unknownPayment from "../../../../tests/fixtures/razorpay/error-unknown-payment.recorded.json"
 import orderCreated from "../../../../tests/fixtures/razorpay/order-created.recorded.json"
+import realPayments from "../../../../tests/fixtures/razorpay/payments-list.recorded.json"
 import paymentsOfOrder from "../../../../tests/fixtures/razorpay/payments-of-order.docs.json"
 import { mswServer } from "../../../../tests/helpers/msw"
 import {
@@ -158,6 +159,23 @@ describe("reading payments", () => {
     })
   })
 
+  it("reads real answers of the test account: a card payment, and one that was sent back in full", async () => {
+    answers("get", "/payments", json(realPayments))
+    const found = await client.paymentsBetween(new Date(0), new Date(1_798_150_000_000))
+    expect(found.map(({ status, amount }) => [status, amount])).toEqual([
+      ["refunded", 1000],
+      ["captured", 100],
+    ])
+    expect(JSON.stringify(found)).not.toMatch(/void@|99999|card_|auth_code/)
+    const verdicts = found.map((payment) =>
+      judgePayment(payment, {
+        gatewayOrderId: payment.order_id as string,
+        amountPaise: payment.amount,
+      }),
+    )
+    expect(verdicts).toEqual(["refunded", "paid"])
+  })
+
   it("tries again after a cut line or a busy Razorpay, three times at most", async () => {
     const captured = paymentsOfOrder.items[1]!
     const good = answers(
@@ -245,6 +263,7 @@ describe("what a payment means", () => {
     ["another currency", { currency: "USD" }],
     ["another order", { order_id: "order_AAAAAAAAAAAAAA" }],
     ["no order at all", { order_id: null }],
+    ["a part of it already sent back", { amount_refunded: 1 }],
   ])("captured with %s is a mismatch", (_what, change) => {
     expect(judgePayment({ ...captured, ...change }, expected)).toBe("mismatch")
   })

@@ -3,8 +3,8 @@
 import { randomInt } from "node:crypto"
 import { Modules } from "@medusajs/framework/utils"
 import {
-  createOrderFulfillmentWorkflow,
-  markOrderFulfillmentAsDeliveredWorkflow,
+  createPaymentCollectionForCartWorkflow,
+  createPaymentSessionsWorkflow,
   updateOrderWorkflow,
 } from "@medusajs/medusa/core-flows"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
@@ -15,6 +15,8 @@ import dailyRetention from "../../src/jobs/daily-retention"
 import { addCodBlock } from "../../src/checkout/cod-blocks"
 import { noteOrderSignals, recordRefusal } from "../../src/checkout/signals"
 import { saveTaxIdentity } from "../../src/checkout/tax-identity"
+import { startPayment } from "../../src/checkout/start-payment"
+import { computeCheckoutTotals } from "../../src/checkout/totals"
 import { sqlFrom } from "../../src/lib/db"
 import { requireEnv } from "../../src/lib/env"
 import { letterId } from "../../src/lib/letter-id"
@@ -28,7 +30,8 @@ import { runRetention } from "../../src/privacy/retention"
 import { saveSetting, SETTINGS } from "../../src/settings"
 import { runConcurrently } from "../../tests/helpers/concurrency"
 import { codeFor, newEmail, newPhone } from "../helpers/login"
-import { buy, fullCart } from "../helpers/orders"
+import { payableCart, setStock, stockOf } from "../helpers/holds"
+import { buy, deliver, fullCart, moveTo, type Buyer } from "../helpers/orders"
 import { eventually } from "../helpers/shop"
 import { shopVisitors, type Headers } from "../helpers/visitors"
 
@@ -39,11 +42,11 @@ const agree = { notice_version: CURRENT_NOTICE }
 const PREFERENCES = "/store/customers/me/preferences"
 const DELETE = "/store/customers/me/delete-request"
 
-/** Subjects of the emails somebody got */
+/** Subjects of the emails somebody got, without the ones that every order brings */
 async function subjects(email: string): Promise<string[]> {
   const found = await fetch(`${MAILPIT}/search?query=${encodeURIComponent(`to:"${email}"`)}`)
   const { messages } = (await found.json()) as { messages: { Subject: string }[] }
-  return messages.map(({ Subject }) => Subject)
+  return messages.map(({ Subject }) => Subject).filter((one) => !/^Your order SJ/.test(one))
 }
 const deletedMail = "Your Shiva Jewel account is deleted"
 
@@ -75,25 +78,6 @@ medusaIntegrationTestRunner({
       eventually(async () => expect((await requestOf(customerId))?.status).toBe(status), {
         timeoutMs: 20_000,
       })
-
-    /** Sends the parcel and has it arrive, the way the admin does. */
-    async function deliver(orderId: string) {
-      const items = await sql<{ id: string }>(
-        "select item_id as id from order_item where order_id = ?",
-        [orderId],
-      )
-      const [place] = await sql<{ id: string }>("select id from stock_location limit 1")
-      const { result } = await createOrderFulfillmentWorkflow(getContainer()).run({
-        input: {
-          order_id: orderId,
-          location_id: place?.id as string,
-          items: items.map(({ id }) => ({ id, quantity: 1 })),
-        },
-      })
-      await markOrderFulfillmentAsDeliveredWorkflow(getContainer()).run({
-        input: { orderId, fulfillmentId: result.id },
-      })
-    }
 
     async function askCode(headers: Headers): Promise<string> {
       const { status, data } = await send(`POST ${DELETE}/code`, headers, {
@@ -381,6 +365,25 @@ medusaIntegrationTestRunner({
       })
     })
 
+    /** What Medusa's own checkout left behind before ours took over: it copies the whole customer into the payment session */
+    async function oldPaymentOf(customer_id: string, buyer: Buyer) {
+      const { cartId } = await fullCart(getContainer(), shop(), buyer)
+      await createPaymentCollectionForCartWorkflow(getContainer()).run({
+        input: { cart_id: cartId },
+      })
+      const [link] = await sql<{ id: string }>(
+        "select payment_collection_id as id from cart_payment_collection where cart_id = ?",
+        [cartId],
+      )
+      await createPaymentSessionsWorkflow(getContainer()).run({
+        input: {
+          payment_collection_id: link?.id as string,
+          provider_id: "pp_system_default",
+          customer_id,
+        },
+      })
+    }
+
     /** A customer with something in every place where personal data can be. Every value is unique. */
     async function customerWithEverything() {
       const me = await logIn()
@@ -406,6 +409,7 @@ medusaIntegrationTestRunner({
         email: me.email.toUpperCase(),
         address: withLandmark as never,
       })
+      await oldPaymentOf(me.id, buyer)
       // Medusa keeps the old and new address of a changed order in its list of changes
       await updateOrderWorkflow(getContainer()).run({
         input: {
@@ -429,6 +433,27 @@ medusaIntegrationTestRunner({
         await send(`PUT ${PREFERENCES}`, me.headers, { marketing_email, ...agree })
       }
       await send(`PUT ${PREFERENCES}`, me.headers, { marketing_whatsapp: false })
+      // Pay was tapped for another cart: pieces are held, with the address and the text of a gift card (Task 6.4)
+      await setStock(getContainer(), shop().variantId, 20)
+      const paying = await payableCart(
+        getContainer(),
+        shop(),
+        [[shop().variantId, 1]],
+        withLandmark,
+        {
+          customer_id: me.id,
+          email: me.email,
+        },
+      )
+      const total = await computeCheckoutTotals(getContainer(), paying, {
+        paymentMethod: "online",
+        ip: "192.0.2.1",
+      })
+      await startPayment(getContainer(), paying, {
+        method: "online",
+        seen: total?.version ?? "",
+        ip: "192.0.2.1",
+      })
       return { ...me, phone, secret, bought, asGuest }
     }
 
@@ -458,14 +483,14 @@ medusaIntegrationTestRunner({
         for (const table of ["customer", "customer_address", "cart", "cart_address", "order"]) {
           expect(before).toContain(table)
         }
-        for (const table of ["payment_session", "account_holder"]) {
+        for (const table of ["payment_session", "account_holder", "checkout_attempt"]) {
           expect(before).toContain(table)
         }
         for (const table of ["order_address", "order_change_action", "provider_identity"]) {
           expect(before).toContain(table)
         }
-        await deliver(me.bought.orderId)
-        await deliver(me.asGuest.orderId)
+        await deliver(getContainer(), me.bought.orderId)
+        await deliver(getContainer(), me.asGuest.orderId)
         expect(await tablesWith(words)).toContain("fulfillment_address")
         const otherBefore = await tablesWith([other.secret])
         // What the COD rules know about them, and a PAN that was never used (Task 5.4)
@@ -486,6 +511,9 @@ medusaIntegrationTestRunner({
           await recordRefusal(db, who.bought.orderId)
           await addCodBlock(db, who.email, "Test", "test")
         }
+        const held = async () => (await stockOf(getContainer(), shop().variantId)).promised
+        // One started payment each, and the two orders of the other customer that aren't sent yet
+        expect(await held()).toBe(4)
         const checks = async () => {
           const [row] = await sql<Record<string, number>>(
             `select (select count(*) from tax_identity)::int as pans,
@@ -495,7 +523,7 @@ medusaIntegrationTestRunner({
           )
           return row
         }
-        expect(await checks()).toEqual({ pans: 4, signals: 2, refusals: 2, blocks: 2 })
+        expect(await checks()).toEqual({ pans: 4, signals: 8, refusals: 2, blocks: 2 })
         const amounts = () =>
           sql(
             `select o.display_id, o.status, o.created_at, s.totals, i.quantity, l.title, l.unit_price
@@ -512,10 +540,12 @@ medusaIntegrationTestRunner({
         expect((await send(`GET ${PREFERENCES}`, me.headers)).status).toBe(401)
         await ended(me.id, "done")
 
+        // Their unpaid pieces are free again
+        expect(await held()).toBe(3)
         // The other customer's are left, and what belongs to an order's tax records
-        expect(await checks()).toEqual({ pans: 3, signals: 1, refusals: 1, blocks: 1 })
-        // Medusa's log of finished checkouts empties itself after 3 days (ADR 0017)
-        expect(await tablesWith(words)).toEqual(["workflow_execution"])
+        expect(await checks()).toEqual({ pans: 3, signals: 4, refusals: 1, blocks: 1 })
+        // Nothing at all, not even in Medusa's logs: our checkout doesn't use its workflow for orders (ADR 0028)
+        expect(await tablesWith(words)).toEqual([])
         const [endless] = await sql<{ count: number }>(
           "select count(*)::int as count from workflow_execution where retention_time is null or retention_time > 259200",
         )
@@ -524,8 +554,8 @@ medusaIntegrationTestRunner({
         const [log] = await sql<{ count: number }>(
           "select count(*)::int as count from message_log where to_masked <> 'erased' and template <> 'account_deleted'",
         )
-        // The other customer's message
-        expect(log?.count).toBe(1)
+        // The other customer's: one of the test, and an email and a WhatsApp for each order
+        expect(log?.count).toBe(5)
 
         expect(await amounts()).toEqual(kept)
         const addresses = await sql<Record<string, unknown>>(
@@ -554,7 +584,7 @@ medusaIntegrationTestRunner({
         const [done] = await sql<{ details: object }>(
           "select details from privacy_event where event = 'deletion_done'",
         )
-        expect(done?.details).toMatchObject({ orders: 2, carts: 4, addresses: 1 })
+        expect(done?.details).toMatchObject({ orders: 2, carts: 6, addresses: 1 })
         expect((await requestOf(me.id))?.sealed_contact).toBeNull()
         await eventually(async () => expect(await subjects(me.email)).toContain(deletedMail))
 
@@ -581,20 +611,16 @@ medusaIntegrationTestRunner({
         expect(await subjects(me.email)).toEqual([])
         expect(await audit(me.id)).toEqual(["deletion_refused"])
 
-        await deliver(orderId)
+        await deliver(getContainer(), orderId)
         expect(await state()).toMatchObject({
           possible: true,
           reason: null,
           code_goes_to: expect.stringMatching(/^pr\*{3}@example\.com$/),
         })
         // A piece is on its way back
-        await sql("update order_item set return_requested_quantity = 1 where order_id = ?", [
-          orderId,
-        ])
+        await moveTo(getContainer(), orderId, ["return_requested"])
         expect((await state()).possible).toBe(false)
-        await sql("update order_item set return_requested_quantity = 0 where order_id = ?", [
-          orderId,
-        ])
+        await moveTo(getContainer(), orderId, ["return_rejected", "closed"])
 
         // A guest order with the same email could be anybody's. With the phone number the customer proved, it is theirs.
         const phone = newPhone()
@@ -608,7 +634,7 @@ medusaIntegrationTestRunner({
           to: `+91${phone}`,
         })
         expect((await state()).open_orders).toEqual([guest.number])
-        await sql(`update "order" set status = 'canceled' where id = ?`, [guest.orderId])
+        await moveTo(getContainer(), guest.orderId, ["cancelled"])
         expect((await state()).possible).toBe(true)
       })
 
@@ -623,7 +649,7 @@ medusaIntegrationTestRunner({
         await eraseCustomer(getContainer(), id)
         expect((await requestOf(me.id))?.status).toBe("done")
         // The email goes at once
-        expect(await tablesWith([me.email])).toEqual(["workflow_execution"])
+        expect(await tablesWith([me.email])).toEqual([])
         const parcel = async () =>
           (
             await sql<{ phone: string | null; email: string | null }>(
@@ -636,10 +662,10 @@ medusaIntegrationTestRunner({
         await dailyRetention(getContainer())
         expect(await parcel()).toEqual({ phone, email: null })
 
-        await deliver(guest.orderId)
+        await deliver(getContainer(), guest.orderId)
         await dailyRetention(getContainer())
         expect(await parcel()).toEqual({ phone: null, email: null })
-        expect(await tablesWith([phone])).toEqual(["workflow_execution"])
+        expect(await tablesWith([phone])).toEqual([])
         const left = await sql(
           "select 1 from erasure_request where waiting_order_ids <> '[]'::jsonb",
         )
@@ -653,7 +679,7 @@ medusaIntegrationTestRunner({
         // Somebody else gets the earlier address and shops with it
         await accountOf(getContainer(), { channel: "email", to: me.email })
         const theirs = await buy(getContainer(), shop(), { email: me.email, address: address() })
-        await deliver(theirs.orderId)
+        await deliver(getContainer(), theirs.orderId)
         await eraseCustomer(getContainer(), await quietRequest({ id: me.id, email: next }))
         expect((await requestOf(me.id))?.status).toBe("done")
         const [order] = await sql<{ email: string }>(`select email from "order" where id = ?`, [
@@ -706,10 +732,10 @@ medusaIntegrationTestRunner({
         )
         expect(order).toEqual({ email: me.email, phone: "9876501234" })
         // Once it is delivered, the rest follows
-        await deliver(bought[0] as string)
+        await deliver(getContainer(), bought[0] as string)
         await eraseCustomer(getContainer(), id)
         expect((await requestOf(me.id))?.status).toBe("done")
-        expect(await tablesWith([me.email, "9876501234"])).toEqual(["workflow_execution"])
+        expect(await tablesWith([me.email, "9876501234"])).toEqual([])
       })
 
       it("needs its own code, sent to the customer's own address", async () => {
@@ -781,8 +807,8 @@ medusaIntegrationTestRunner({
 
       it("goes on where it stopped after an error, and tells the owner when it keeps failing", async () => {
         const me = await customerWithEverything()
-        await deliver(me.bought.orderId)
-        await deliver(me.asGuest.orderId)
+        await deliver(getContainer(), me.bought.orderId)
+        await deliver(getContainer(), me.asGuest.orderId)
         const id = await quietRequest(me)
         const customers = getContainer().resolve(Modules.CUSTOMER)
         const broken = jest
@@ -806,7 +832,7 @@ medusaIntegrationTestRunner({
         await sql("update erasure_request set updated_at = now() - interval '2 hours'")
         await dailyRetention(getContainer())
         await ended(me.id, "done")
-        expect(await tablesWith([me.email, me.phone, me.secret])).toEqual(["workflow_execution"])
+        expect(await tablesWith([me.email, me.phone, me.secret])).toEqual([])
         await eventually(async () => expect(await subjects(me.email)).toEqual([deletedMail]))
         expect(await audit(me.id)).toEqual(["deletion_failed", "deletion_done"])
       })
@@ -825,14 +851,24 @@ medusaIntegrationTestRunner({
         ])
         // Bought as a guest: only that it exists
         expect(data.guest_orders.orders).toEqual([
-          { number: me.asGuest.number, placed_at: expect.any(String), status: "pending" },
+          { number: me.asGuest.number, placed_at: expect.any(String), status: "placed" },
         ])
         expect(data.orders[0]).toMatchObject({
           total: expect.stringMatching(/^\d+\.\d\d$/),
           items: [{ quantity: 1, code: expect.stringContaining("SJ-NS-0901") }],
           delivery_address: { landmark: `${me.secret} gate` },
         })
-        expect(data.carts).toHaveLength(1)
+        expect(data.carts).toHaveLength(3)
+        expect(data.started_payments).toMatchObject([
+          {
+            method: "online",
+            email: me.email,
+            delivery_address: { landmark: `${me.secret} gate` },
+          },
+        ])
+        expect(data.payments).toMatchObject([
+          { noted_at: expect.any(String), method: "upi", amount: "1450.00", sent_back: false },
+        ])
         expect(data.logins).toHaveLength(1)
         expect(data.consents).toHaveLength(4)
         const text = JSON.stringify(data)
@@ -864,7 +900,9 @@ medusaIntegrationTestRunner({
           { details: { rule: "order_checks", deleted: 0 } },
           { details: { rule: "cart_coupons", deleted: 0 } },
           { details: { rule: "cart_extras", deleted: 0 } },
+          { details: { rule: "checkout_holds", deleted: 0 } },
           { details: { rule: "payment_events", deleted: 0 } },
+          { details: { rule: "reconciliation_runs", deleted: 0 } },
         ])
 
         await runRetention(getContainer(), [

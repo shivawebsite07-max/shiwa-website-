@@ -204,7 +204,7 @@ medusaIntegrationTestRunner({
       const { result: cart } = await createCartWorkflow(getContainer()).run({
         input: { currency_code: "inr" },
       })
-      const pay = () => api.post("/store/payment-collections", { cart_id: cart.id }, visitor())
+      const pay = () => api.post(`/store/carts/${cart.id}/pay`, { method: "online" }, visitor())
       const switches = SETTINGS.switches.parse({})
 
       const paused = { ...switches, checkout_paused: true, checkout_paused_message: "Back at 5 pm" }
@@ -222,16 +222,13 @@ medusaIntegrationTestRunner({
         first.data.setting.version,
       )
       expect([(await pay()).status, (await pay()).data.type]).toEqual([503, "online_payment_off"])
-      const sessions = "/store/payment-collections/:id/payment-sessions"
 
       await save("switches", switches, second.data.setting.version)
-      const open = await pay()
-      expect(open.status).toBe(200)
-      // The second step of paying has the same check
-      const session = sessions.replace(":id", open.data.payment_collection.id)
+      // On again: now it is only the empty cart that can't be paid
+      expect((await pay()).data.type).toBe("cannot_pay")
       const { version } = (await groups()).switches
       await save("switches", paused, version)
-      expect((await api.post(session, { provider_id: "pp_x" }, visitor())).status).toBe(503)
+      expect((await pay()).status).toBe(503)
     })
 
     it("lets the catalogue follow its settings: stock buffer, New arrivals and 'Only N left'", async () => {
@@ -253,10 +250,11 @@ medusaIntegrationTestRunner({
         expect(
           await sql("select stock_buffer from catalogue_product where product_id = ?", [id]),
         ).toEqual([{ stock_buffer: 2 }])
+        // The product can be refreshed for another reason first, so this may come later
+        expect(await sql("select rule from shop_collection where handle = 'new-arrivals'")).toEqual(
+          [{ rule: { new_within_days: 10 } }],
+        )
       })
-      expect(await sql("select rule from shop_collection where handle = 'new-arrivals'")).toEqual([
-        { rule: { new_within_days: 10 } },
-      ])
       const { data } = await api.get("/store/catalog/products", visitor())
       expect(data.products[0].stock).toEqual({
         status: "low_stock",

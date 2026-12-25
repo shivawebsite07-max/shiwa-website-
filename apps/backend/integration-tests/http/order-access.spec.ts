@@ -6,14 +6,14 @@ import { accountOf } from "../../src/auth/account"
 import { orderAccess } from "../../src/auth/order-access"
 import { saveSetting, SETTINGS } from "../../src/settings"
 import { IP_HEADER, codeFor, newEmail, newIp, newPhone } from "../helpers/login"
-import { buy, fullCart } from "../helpers/orders"
+import { buy, fullCart, moveTo } from "../helpers/orders"
 import { MARKER, shopVisitors, type Headers } from "../helpers/visitors"
 
 jest.setTimeout(120 * 1000)
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
-    const { send, sql, logIn, address, shop } = shopVisitors(api, getContainer)
+    const { send, pay, sql, logIn, address, shop } = shopVisitors(api, getContainer)
 
     describe("a guest", () => {
       const guest = (phone = newPhone(), email: string | undefined = newEmail()) => ({
@@ -25,11 +25,11 @@ medusaIntegrationTestRunner({
         const cart = await fullCart(getContainer(), shop(), guest())
         const access = `POST /store/carts/${cart.cartId}/order-access`
         expect((await send(access, {}, {})).status).toBe(404)
-        const done = await send(`POST /store/carts/${cart.cartId}/complete`, {}, {})
-        expect([done.status, done.data.type]).toEqual([200, "order"])
+        const done = await pay(cart.cartId)
+        expect([done.status, done.data.payment.state]).toEqual([200, "confirmed"])
 
         const { data } = await send(access, {}, {})
-        expect(data.order_id).toBe(done.data.order.id)
+        expect(data.order_id).toBe(done.data.payment.order.id)
         const open = (id: string, headers: Headers) => send(`GET /store/orders/${id}`, headers)
         const pass = { "x-order-token": data.token as string }
         expect((await open(data.order_id, pass)).data.order.id).toBe(data.order_id)
@@ -61,7 +61,7 @@ medusaIntegrationTestRunner({
           cartId,
         ])
         expect(await status(`GET /store/carts/${cartId}`)).toBe(404)
-        expect(await status(`POST /store/carts/${cartId}/complete`)).toBe(404)
+        expect(await status(`POST /store/carts/${cartId}/pay`)).toBe(404)
         expect(await status(`POST /store/carts/${cartId}/order-access`)).toBe(404)
       })
 
@@ -181,25 +181,15 @@ medusaIntegrationTestRunner({
         it("shows shipped, delivered and cancelled", async () => {
           const phone = newPhone()
           const { number, orderId } = await buy(getContainer(), shop(), guest(phone))
-          const status = async () =>
-            (await track({ order_number: number, phone })).data.order.status
-          const [provider] = await sql<{ id: string }>(
-            "select id from fulfillment_provider limit 1",
-          )
-          const [place] = await sql<{ id: string }>("select id from stock_location limit 1")
-          await sql(
-            `insert into fulfillment (id, location_id, provider_id, shipped_at) values ('ful_test', ?, ?, now())`,
-            [place?.id as string, provider?.id as string],
-          )
-          await sql(
-            `insert into order_fulfillment (id, order_id, fulfillment_id) values ('ordful_test', ?, 'ful_test')`,
-            [orderId],
-          )
+          const status = async (order_number = number) =>
+            (await track({ order_number, phone })).data.order.status
+          await moveTo(getContainer(), orderId, ["packed", "shipped"])
           expect(await status()).toBe("shipped")
-          await sql("update fulfillment set delivered_at = now()")
+          await moveTo(getContainer(), orderId, ["out_for_delivery", "delivered"])
           expect(await status()).toBe("delivered")
-          await sql(`update "order" set status = 'canceled' where id = ?`, [orderId])
-          expect(await status()).toBe("cancelled")
+          const other = await buy(getContainer(), shop(), guest(phone))
+          await moveTo(getContainer(), other.orderId, ["cancelled"])
+          expect(await status(other.number)).toBe("cancelled")
         })
 
         it("allows 10 tries a minute from one address", async () => {

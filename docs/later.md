@@ -48,6 +48,8 @@ The 24 decisions and all numbers are in `docs/decisions.md`. These are the ones 
 | Second gateway | Razorpay alone at launch; Cashfree in Task 16.4 | 6.2 |
 | Security test (VAPT) | Before launch if the budget allows, otherwise before the first festive sale (decision 5) | 14.3 |
 | Checkout design (ADR 0024) | Accepted, code may start; the review before the code is skipped. Safety lock on Medusa's stock tables: yes. Missing order moves: added. Money confirmed after the order closed (60 minutes): Razorpay sends it back, no order. `docs/decisions.md` Part 0, item 9 | 6.2, 6.4, 6.5, 6.7 |
+| Direct settlement at Razorpay | Off, seen in test mode (26 Dec 2026): Razorpay pays the bank account by a schedule. `docs/decisions.md` Part 0, item 10 | 7.1, 7.5 |
+| Cashback offers in Razorpay's window | Not wanted. Navi's isn't in our list of Offers | 2B.2, 13.3 |
 | Policy texts | Wording approved by the owner; a lawyer's check is still recommended | 13.2, 14.4 |
 
 ## 2 · Still needed from the owner
@@ -58,6 +60,7 @@ Ask each one once, when it is due, and not before. Until then use the placeholde
 |---|---|---|
 | Before 8.1 | CA: the four points at the end of `docs/pricing.md`, the GSTIN and rates (Q4, Q13), the invoice number (Q5), how long invoices are kept, whether a QR code is needed on the invoice | 3% and HSN 7117 everywhere; 72 months; no QR code |
 | Before 9.1 | Same-day pincodes | Empty list, so same-day isn't offered |
+| Before 10.1 | May the order messages get the better wording listed under Task 10.1? Asked on 26 Dec 2026, no answer yet | Drafts (`apps/backend/src/messaging/order-templates.ts`) |
 | Before 10.1 | WhatsApp set-up at Meta and approved templates; a working email account for the shop | Everything lands in the test inbox |
 | 10.2 | May a COD customer be offered a payment link with a discount? The task says: ask before building | Not built |
 | Before 11.1 | Backup person and their role (Q10) | Owner alone |
@@ -77,87 +80,41 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ## 3 · By task
 
 ### Phase 6, whole phase
-- The next free ADR number is 0027. The Prompt Book's "ADR-010" is our 0024 (`docs/adr/0024-checkout-hold-confirmation.md`).
+- The next free ADR number is 0033. The Prompt Book's "ADR-010" is our 0024 (`docs/adr/0024-checkout-hold-confirmation.md`).
 - Where a task text says BullMQ, "Medusa cart completion" or "workflow with compensation", ADR 0024 differs on purpose and wins.
 - Razorpay **test** key: saved as a network secret of the cloud environment "shiwa-website" for `api.razorpay.com`. Don't ask for it again. The code can't read
   it there, the proxy adds it: start with `RAZORPAY_KEY_ID=rzp_test_placeholder`, `RAZORPAY_KEY_SECRET=proxy-injected` and `NODE_USE_ENV_PROXY=1`. So the
   callback's signature can only be tried on the owner's computer (same key in its `.env`, then `pnpm razorpay:check`).
 - Razorpay's Indian pages: add `.md` to the address. How its test account really behaves: ADR 0025.
-- After the phase: Prompt Book C.5 in a new chat. It must also read ADR 0024 (first 3.3 and E9): the owner skipped the review before the code. The money code of Phase 5 has only been checked by its author.
+- The 15 faults of `docs/reviews/phase-6-review.md` are corrected (ADR 0032). The rule for every new kind of coupon: its line in `discountIsRight()` (`apps/backend/src/offers/rules.ts`), or nobody can pay with it. After an update
+  of Medusa run `discount-check.spec.ts` first.
+- Scenarios 1 to 10 of `docs/payment-test-script.md` are done, all right (26 Dec 2026, Razorpay's real window, test money): `docs/reviews/phase-6-gate.md`. UPI can't be tried in test mode any more: Task 14.4.
+- C.5 is done (25 Dec 2026). It read the money code of Phase 5 only where payments use it.
 
-### Task 6.4
-- The job of every minute exists (`apps/backend/src/jobs/checkout-timers.ts`): add the end of holds there. It works on payment webhooks for up to 45 seconds, so holds go first.
-- `startPayment` calls `openAttempt()` (`apps/backend/src/checkout/attempts.ts`) in its transaction with `grand_total_paise` and `version` of `computeCheckoutTotals()`, then makes Medusa's session with
-  `{ attempt_id }`. It takes over the checks of `checkTotalBeforePayment` (`apps/backend/src/api/_middlewares.ts`). ADR 0025.
-- `checkout_attempt` (`apps/backend/src/modules/checkout/models/attempt.ts`) still needs the snapshot with its privacy rules, and a foreign key to `checkout_hold`.
-- The answer to the browser needs the public key id for Razorpay's window; the payment session doesn't hold it.
-- Close the second-tab race: pieces, prices and coupon stay fixed while a payment is held.
-- `holdCoupon()` runs at the start of an online payment. Move it to where the stock is held, for cash too. After a failed or
-  expired payment call `releaseCoupon()` (`apps/backend/src/offers/cart-coupon.ts`; built and tested, not called yet).
-- Apply the bestseller buffer in the reservation too (ADR 0008).
-- Hidden ways to pay (Shop settings → Switches) are saved but not enforced. Enforce them on the server (AD-22).
-- Refuse an order without an address. Medusa allows it.
-- `startPayment` first finishes an older hold of the cart that stopped halfway (ADR 0024, 2.1; test N15).
-- The new routes with owner, input and limits: ADR 0024, 2.7. The guard must refuse a piece without a stock row (2.4).
-- `version` of the total must also cover the delivery address (ADR 0024, 2.2).
-- Redis locks: one piece per call, nested and sorted. Several keys in one call block each other in Medusa 2.25.1 (ADR 0024, E8).
-- The guard on Medusa's stock tables: a trigger, allowed by the owner (ADR 0024, 2.4). A plain CHECK would stop the last piece from being shipped.
+### Task 7.1
+- The nightly checks "cash from couriers" and "settlements" run but do nothing (`apps/backend/src/reconciliation/later.ts`): fill them in (ADR 0029).
+- The ledger (`money_ledger`, `apps/backend/src/orders/books.ts`) has only "payment captured" yet, and only for payments that became an order. Missing: money that arrived twice, too late, or
+  that fits no order (`gateway_payment`, outcomes `duplicate`, `sold_out`, `too_late`, `mismatch`, `unknown`), and refunds sent by hand (`refund_request`, status `done`). Without them the ledger can't
+  agree with Razorpay's settlements. Its rule `money_ledger_direction` asks for an order id, which `unknown` payments don't have. Also write these rows for what happened before 7.1.
 
-### Task 6.5
-- `confirmOrderFromPayment()` (`apps/backend/src/checkout/confirm-payment.ts`) has its reading half: it asks Razorpay and judges. Add steps C2 to C7 and `source`. Until then a payment
-  that is right stops with `TryLater`, stays open in `payment_event`, and is `failed` after about 4 hours. Work through such rows once 6.5 is done (set them to `open`).
-- T29 to the end: the same event 3 times gives one order, one ledger row, one message. A hold that stopped halfway and unpaid orders of 60 minutes go into
-  `apps/backend/src/jobs/checkout-timers.ts`.
-- The route for the browser's callback: `checkCallback()` is ready (`apps/backend/src/checkout/razorpay-callback.ts`). A payment with the verdict `paid` goes to
-  `confirmOrderFromPayment`; a wrong signature and an order of another cart are noted (`security-log.ts`).
-- One cart, one order: afterwards the cart is always closed, later pieces go to a new cart (ADR 0024, 2.2).
-- Only a clear "not enough stock" counts as sold, never a technical error. A coupon's use is recorded even above its limit (ADR 0024, 3.3, 3.4).
-- Never refuse a paid order: replace `holdCouponForOrder` (`apps/backend/src/api/_middlewares.ts`, ADR 0022).
-- Save with the order: all amounts of the total, the GST per line, gift wrap and card text, delivery fee and promised date.
-  Invoices print these numbers unchanged (ADR 0019).
-- Use our own order status for tracking and for "is this order still open" (`apps/backend/src/orders/find-for-tracking.ts`,
-  `apps/backend/src/privacy/person.ts`).
-- Order numbers: messages and tracking already show and accept `SJ10482`, which is Medusa's own running number with "SJ".
-- Hold orders with a reason from `src/checkout/signals.ts` and alert the owner (AD-17). The reasons are worked out already.
-- Order and account pages still show Medusa's totals; show the saved ones.
-- "Delete my data" and the export must know every new table with personal data (`src/privacy`, test T25).
-- Close `/store/carts/:id/complete`, `/store/payment-collections` and Medusa's admin buttons for orders, payments, returns and
-  reservations (ADR 0024, section 5; `apps/backend/src/api/_guards/access.ts`).
-
-### Task 6.6
-- An online payment that comes through after the customer ordered with cash, and money for a closed hold next to a newer one: both `duplicate`
-  (ADR 0024, 3.2 and 3.4; tests N7, N16).
-- Late payment on a sold piece: `giveApologyCoupon()` is ready and gives one coupon per payment
-  (`apps/backend/src/offers/apology.ts`; ₹100, a setting). Missing: the call and the message (T32).
-
-### Task 6.7
-- Razorpay lists at most 100 payments per page: read all pages. Check that `from` and `to` go by the start of a payment (ADR 0024, section 6).
-
-### Task 6.8
-- "Place order" and the counter sale tapped twice sell once (ADR 0024, 2.7; test N15).
-- Placing a cash order asks `checkCart()` again. The way is the start of a payment: `apps/backend/src/api/_middlewares.ts`.
-- Note phone, address and connection for the order checks, also for cash orders (same file, AD-17).
-- Count earlier cash orders (`apps/backend/src/checkout/facts.ts`). Today every one counts as the first.
-- Medusa's discount of a coupon that is only for online payment must be removed from a cash order (ADR 0023).
-- COD must stay possible while online payment is switched off (T41).
-- The WhatsApp buttons come in 10.2; build the service they will call.
-
-### Task 6.9
-- A real message from Razorpay. The owner's trial of 25 Dec 2026 got none through the `trycloudflare.com` tunnel (ADR 0026), so don't repeat it that way. Razorpay names the
-  tunnel zrok: a new service with an account, so check it and ask the owner first. Otherwise it waits for the server (2B.2). Then: does every line of `pnpm razorpay:events` say
-  "event id: yes", also for a refund? Correct "Not verified yet" in ADR 0026 and ADR 0024.
-- Until then a payment on the owner's computer is only confirmed by the browser's callback and by asking Razorpay (6.5, 6.7): both must work without any webhook.
-- UPI in test mode: on a payment link the owner got "invalid UPI ID", cause unknown. Razorpay's test ID is `success@razorpay`. Try it in our own checkout.
-- Record real test payments (paid, failed, authorized, refunded) as fixtures instead of the documentation's examples
-  (`apps/backend/tests/fixtures/razorpay/README.md`), and try the callback's signature with the real test secret on the owner's computer.
-- Owner's dashboard: does the account settle directly (ADR 0024, "Not verified yet")?
+- On the owner's computer a Postgres 16 service of Windows answers at port 5432, so `pnpm test:integration` is refused there ("password authentication failed"). Start a Postgres of your own from the same image on another port and set
+  `DB_PORT`, `DB_PASSWORD`, `DATABASE_URL`, `TEST_DATABASE_URL` and `REDIS_URL` for the run (26 Dec 2026), or ask the owner whether that service may be stopped.
+  With all 750 unit tests at once, two slow ones (`telegram.test.ts`, `gst.test.ts`) can pass their limit of 5 seconds there; alone, or with `--testTimeout 60000`, they pass.
+- GitHub's big test run took 38 minutes on 26 Dec 2026 (21 to 25 the day before) and is stopped after 45 (`.github/workflows/ci.yml`). Before it gets many more tests, split it into two jobs, after asking the owner.
 
 ### Task 7.2
+- Cancelled orders that were paid online ask for a refund too (reason `order_cancelled`, ADR 0030). T20: then ledger and credit note must be right.
+- The hourly check of refunds runs but does nothing (`apps/backend/src/reconciliation/later.ts`): fill it in. Also find refunds that somebody made in Razorpay's dashboard without a request of ours.
+- Step 3 of runbook 4 (`docs/runbooks/04-money-taken-no-order.md`) is by hand until then: rewrite it.
 - `refundPayment` of the Razorpay provider refuses until then (`apps/backend/src/modules/razorpay/service.ts`).
 - Razorpay refused the full refund of a ₹1 test payment with only "invalid request sent" (400), and took one of ₹10 later. Probably the balance was too low after its fee.
   Such a refund must stay open, be tried again and alert the owner; its text doesn't give the reason.
-- Carry out the refund requests that 6.6 saves (`duplicate`, `sold_out`). Until then the owner refunds in Razorpay's dashboard. The key has at least
+- Carry out the refund requests that 6.6 saves (table `refund_request`, ADR 0028); those that are `done` already were sent by hand. Until then the owner refunds in Razorpay's dashboard
+  and marks them with `POST /admin/refund-requests/:id/done`. Files: `apps/backend/src/api/admin/refund-requests/[id]/done/route.ts`, `apps/backend/src/checkout/gateway-payments.ts`,
+  `apps/backend/src/checkout/tell.ts`, `apps/backend/src/modules/order-ops/models/open-points.ts`. The key has at least
   10 characters, only letters, digits, `-` and `_`; repeat with the same body; 409 means "still working" (ADR 0024).
+- Marking a refund as sent by hand checks at Razorpay that enough was sent back, not that the refund id belongs to this payment (`markRefundDone()`, `apps/backend/src/orders/open-points.ts`).
+- A payment that was partly sent back by hand **before** its order was made becomes no order: an open point `payment_mismatch` and an alert (`judgePayment()`). After the order it changes nothing.
 - Refund webhooks are saved and `noted` (`apps/backend/src/checkout/process-event.ts`): compare them with our refunds, by asking Razorpay how the refund is now. T39 for refunds.
 
 ### Task 7.3
@@ -166,11 +123,12 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ### Task 7.4
 - Medusa's own returns are switched off on purpose: there the browser sets the price (`apps/backend/src/api/_guards/access.ts`,
   ADR 0015). Build ours, with a check in `ownership.ts`. Some older notes say "returns in Phase 8"; they mean this task.
-- "Delete my data" must wait for open refunds and returns: extend `ordersOf()` (`apps/backend/src/privacy/person.ts`).
+- "Delete my data" waits for open returns already, by our own order status. It must also wait for open refunds: extend `ordersOf()` (`apps/backend/src/privacy/person.ts`).
 - Remind the owner of guest orders that were never closed. They keep the address (ADR 0017).
 
 ### Task 8.1
-- The invoice number of a paid order is taken in step C6 of the confirmation (ADR 0024, 3.3). Decide when a cash order gets its number.
+- A paid order that is cancelled before packing keeps its invoice number (ADR 0030): decide with the CA whether it gets an invoice and a credit note.
+- The invoice number of a paid order is taken when it is confirmed (`reserveInvoiceNumber()`, `apps/backend/src/orders/books.ts`). A cash order must get its number when it is packed (ADR 0028).
 - Print the GST saved with the order, never Medusa's tax. Refuse an invoice when the state of delivery isn't known (ADR 0019).
 - The invoice keeps its own copy of the buyer's name, address and state, because "Delete my data" empties the order (ADR 0017).
 - The PAN is in `tax_identity`, encrypted. It is kept as long as the invoice (ADR 0021).
@@ -196,15 +154,21 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Pack one order at a time: Medusa locks several pieces in one call (ADR 0024, E8).
 
 ### Task 9.3
+- The hourly check of parcels runs but does nothing (`apps/backend/src/reconciliation/later.ts`): fill it in (ADR 0029).
 - The path is `/hooks/courier`, not `/hooks/shiprocket` as in the task text: Shiprocket is said to refuse addresses with its own name.
   Confirm this on its settings page.
-- A returned parcel calls `recordRefusal()` (`apps/backend/src/checkout/signals.ts`), which counts towards the COD block.
+- A cash order that gets the status `rto` counts as refused by itself, which leads to the COD block (ADR 0030). Is a parcel also `rto` when the courier made the mistake? Then the staff need a way to take it off the count.
 
 ### Task 10.1
 - **WhatsApp login codes** (moved here from Task 4.1): the sender "meta" (`apps/backend/src/lib/whatsapp/config.ts`),
   `POST /hooks/whatsapp` with Meta's signature check, and delivery reports in the message log. Login with a phone number is
   built and tested but switched off; so are tracking codes to the order's phone. Read Meta's documentation first (rule 14).
-- Submit the 19 templates (`docs/whatsapp-templates.md`), first `sj_login_otp`. Its text says "5 minutes" fixed, while the
+- Wording of the order messages, found while reading them on 26 Dec 2026. Ask the owner first (part 2). Payment not completed: "If money was deducted, it will be refunded automatically" isn't true, because a payment that is found later
+  becomes an order: "If money has left your account, please don't pay again. We will check it, and either confirm your order or send the money back." · Cash order received: say after how many hours an order that isn't
+  confirmed is cancelled (a setting, 24) · "please tell us": add the shop's phone or email · Paid order cancelled: "usually reaches …", not "will reach …" · Cash order cancelled: "You don't have to pay anything." ·
+  Money sent back: the coupon works once, on an order of ₹101 or more, and has no end date.
+- Settle templates 4 and 20 (notes there: a link with `#`, texts that are mostly variables).
+- Submit the 20 templates (`docs/whatsapp-templates.md`), first `sj_login_otp`. Its text says "5 minutes" fixed, while the
   time is a setting.
 - When a real code has arrived on a phone: the owner switches WhatsApp login on (admin → Login codes).
 - Messages already go through `queueMessage()` with a log, retries and no double sending. Extend it. ADR 0013 says why Medusa's
@@ -214,9 +178,13 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
   needs the domain.
 - Order messages pass `orderId` to `queueMessage()`. Marketing only after `preferencesOf()` says "allowed".
 
+### Task 10.2
+- The buttons "Confirm" and "Cancel" call `confirmCashOrder()` and `cancelOrder()` (`apps/backend/src/orders/cancel.ts`, ADR 0030). A tap that comes too late throws `MoveRefused`. T14 again with the real button.
+
 ### Task 11.1
 - One line gives roles to all our admin routes: `apps/backend/src/api/_guards/owner-only.ts` lets every staff login through today.
-- Only the owner may import, export, and change prices, settings, coupons, COD blocks and login limits.
+- Only the owner may import, export, and change prices, settings, coupons, COD blocks and login limits. Also: mark refunds as sent and close open points (`/admin/refund-requests/:id/done`,
+  `/admin/checkout-exceptions/:id/resolve`), which every login may do today. Releasing an order on hold has `ownerOnly` already. Decide who may cancel an order that was paid.
 - A checked way for customers who lost their only email or phone (ADR 0014).
 - Addresses typed by staff in the admin aren't checked (ADR 0016).
 - Staff login has no limit for wrong passwords (audit of 25 Dec 2026, finding 8). Registering needs an open invitation for the address (`src/auth/staff-invite.ts`).
@@ -226,10 +194,12 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - On the page Login codes the last save wins; the page Shop settings already refuses an outdated save.
 
 ### Task 11.3
-- From Task 6.5 on, Medusa's own order buttons (cancel, refund, fulfil, returns) are closed: our pages must offer them all (ADR 0024, section 5).
-- Screen for orders on hold (AD-17). T41 with cash orders.
+- "Sold in store" (AD-21): `POST /admin/counter-sales` with a new `key` per sale; `choose_one` answers with the sizes. List of customers to call: `GET /admin/cod-calls`, then `confirm` or `cancel` of `/admin/order-ops/:id` (ADR 0030).
+- Medusa's own order buttons (cancel, refund, fulfil, returns) are closed: our pages must offer them all (ADR 0028).
+- Screens for orders on hold (AD-17; `GET /admin/order-ops?to_check=true`, `release`), open points (`/admin/checkout-exceptions`) and refund requests (`/admin/refund-requests`). The APIs are ready. T41 with cash orders.
 
 ### Task 11.4
+- Page for the regular checks and for "look at this payment" (AD-18): `GET`/`POST /admin/reconciliation-runs`, `POST /admin/payment-checks`. Then rewrite step 2 of runbook 4 for the page.
 - Page for payment webhooks (AD-18): the API is `GET /admin/payment-events` with the filters `status`, `type` and `payment_id`; `failed` counts what needs a person.
 - Low-stock alert (AD-02); its limit is a setting. Texts of the category pages (PL-06).
 - Reports about coupons (AD-08). The number of uses is there.
@@ -244,7 +214,13 @@ starts the payment on the old route: use `/store/carts/:id/pay` there). Findings
 - Test alert (`pnpm alert:test`), a Sentry test error and `pnpm tunnel:up` once on the owner's computer.
 
 ### Task 2B.2
-- If 6.9 didn't get a real webhook from Razorpay: prove it on staging with a test payment and a refund, **before** live payments are switched on.
+- No real webhook of Razorpay has ever arrived: `trycloudflare.com` gets none (ADR 0026), and the owner hasn't agreed to a new service (zrok). Prove it on staging with a test payment and a refund,
+  **before** live payments are switched on. Does every line of `pnpm razorpay:events` say "event id: yes"? Then correct "Not verified yet" in ADR 0024 and ADR 0026.
+- Record a failed and an authorized payment and real webhooks as fixtures (UPI: Task 14.4) (`apps/backend/tests/fixtures/razorpay/README.md`).
+- The test page for payments (ADR 0031) needs `DEV_HARNESS=true` and `NEXT_PUBLIC_APP_ENV=staging` on staging, behind Cloudflare Access. Production: both settings must say so, or the build and the start stop.
+- Razorpay's window offered "Upto ₹50 cashback on Navi" (UPI, test mode, 26 Dec 2026). The amount stayed ours. It isn't listed under Offers, and the owner doesn't want it: the owner asks Razorpay's support
+  before launch to switch it off (`docs/owner-setup.md`, step 6).
+- "Direct settlement" was off in test mode. The owner looks once more in live mode (ADR 0024).
 - Razorpay's payment page shows a person's name instead of Shiva Jewel: the owner corrects the business or brand name in its dashboard before launch.
 - The live shop refuses to start without `RAZORPAY_WEBHOOK_SECRET` (ADR 0026). The webhook in Razorpay's **live** mode is a new one, with its own secret and the 13 events of
   `docs/owner-setup.md`, step 7.
@@ -261,8 +237,10 @@ starts the payment on the old route: use `/store/carts/:id/pay` there). Findings
 - Monitor of the checkout page: address in `infra/cloudflare/README-2A.md`, from Phase 13.
 
 ### Task 12.1
-- Independent check of the fixes after the Phase 4 gate and of the money code, if C.5 hasn't covered them.
-- Request limits exist for login, tracking, coupons and pincodes. Missing: reading the totals.
+- Independent check of the fixes after the Phase 4 gate, of the corrections after the review of Phase 6 (ADR 0032: only their author has looked at them) and of the money code that C.5 didn't read.
+- Request limits exist for login, tracking, coupons, pincodes and paying. Missing: reading the totals and the payment status.
+- Seven older routes that only show something ignore unknown fields in the address instead of refusing them (rule 8): admin `orders/:id/gift-wrap`, `orders/:id/tax-identity`, `shop-settings`; store
+  `auth/methods`, `customers/me/export`, `settings`; `health/ready`. Nothing is read from them, so it does no harm. `noQuery()` in `apps/backend/src/api/_lib.ts` does it.
 - Checking for many orders from one phone or connection exists (`src/checkout/signals.ts`); don't build it twice.
 
 ### Task 12.3
@@ -286,14 +264,24 @@ starts the payment on the old route: use `/store/carts/:id/pay` there). Findings
 - The line about the source of the pincode list on the terms page (`docs/pincode-list.md`).
 
 ### Task 13.3
+- Use `apps/storefront/src/lib/data/payment.ts` (start, report, status, finish) and `src/modules/dev/checkout-harness/razorpay-window.ts` for the payment step (ADR 0031). Afterwards: is the test page still needed on staging? If not, remove it with its route.
 - The payment step of checkout only says that online payment isn't open yet (`apps/storefront/src/modules/checkout/components/payment/index.tsx`). Build the ways to pay, Razorpay's
-  window and the review of the order. The starter's Stripe and Adyen code is gone.
+  window and the review of the order. The starter's Stripe and Adyen code is gone. `POST /store/carts/:id/pay` gives everything for the window; pass `timeout_seconds` as `timeout`
+  and `hidden_methods` as `config.display.hide` (ADR 0027). While a payment runs, the quantity of the same piece can't be raised: send the customer to payment or let them remove it.
+- The 15 minutes count from the first tap on Pay. Somebody who comes back shortly before the end gets a window that closes after a few seconds (`timeout_seconds`). Show the time that is left, and when it is
+  nearly over, let them wait for a new start instead.
 - Login: designed screens for **email and WhatsApp**, "log out of all devices", add or change a phone or email.
 - PAN field: until it exists, orders above ₹2 lakh can't be paid (ADR 0021).
 - Gift-wrap button (never pre-ticked), list of coupons, bar for free delivery, delivery dates, COD fee next to the choice of payment.
 - Line prices in the cart are Medusa's and can differ by a paisa when a coupon is used; take them from our totals.
 - Tests in a real browser for the cart in the header and for the visitor's address being passed on.
 - Name gift cards (the text on a gift) in the privacy notice, and add the date to `notice.ts`.
+
+- Messages about orders have no "View order" link yet (`apps/backend/src/messaging/order-templates.ts`).
+- Order pages and `/pay` (the page of the reminder's link) work but have the starter's look. After Razorpay's window: `POST /store/carts/:id/payment-callback`, then `GET …/payment-status` until it says
+  `confirmed`, then the guest's pass (`POST …/order-access`) and forget the cart's cookie. With cash the answer of `pay` has the order already; `order: null` means it is still being made.
+- The test page goes on showing "Cancel order" and "Keep order" after an order is cancelled. The real page mustn't.
+- Cancelling (OP-04) works in the account. A guest with the pass may do it too, but the page has no button for guests yet.
 
 ### Task 13.4
 - Old product addresses answer with a 301 from our redirect list (T26).
@@ -303,6 +291,8 @@ starts the payment on the old route: use `/store/carts/:id/pay` there). Findings
 - WhatsApp login must be proven on a real phone.
 
 ### Task 14.4
+- UPI has never been tried: since 28 Feb 2026 nobody can type in a UPI ID (NPCI), and Razorpay's QR code and UPI apps only work in live mode. Among the real ₹1 orders of this gate: UPI by QR code on a computer **and** with a UPI
+  app on a phone. Check the amount, the order, and what happens when the customer comes back from the app. Record the payment as a fixture (`apps/backend/tests/fixtures/razorpay/README.md`).
 - Runbook: after a restore, repeat the deletions made since that backup (ADR 0017).
 - No order may wait for Form 97 without the owner knowing how to finish it (Q16, `apps/backend/src/checkout/tax-identity.ts`).
 

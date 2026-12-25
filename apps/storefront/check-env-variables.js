@@ -7,6 +7,16 @@ const requiredEnvs = [
     description:
       "Learn how to create a publishable key: https://docs.medusajs.com/v2/resources/storefront-development/publishable-api-keys",
   },
+  // Without it nobody can log in, and the login page breaks. `next dev` starts without it and says so on the page
+  ...(process.env.NODE_ENV === "development"
+    ? []
+    : [
+        {
+          key: "NEXT_PUBLIC_TURNSTILE_SITE_KEY",
+          description:
+            "The public key of the check that a visitor is a person: Cloudflare, Turnstile. For tests: 1x00000000000000000000AA",
+        },
+      ]),
 ]
 
 function checkEnvVariables() {

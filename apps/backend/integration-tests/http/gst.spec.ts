@@ -29,6 +29,7 @@ const place = (postal_code: string, province: string) => ({
   country_code: "in",
   postal_code,
   province,
+  phone: "9876500017",
 })
 const DELHI = place("110043", "Delhi")
 const MUMBAI = place("400001", "Maharashtra")
@@ -157,9 +158,10 @@ medusaIntegrationTestRunner({
         const buyer = { email: "buyer@example.com", address }
         orders.push(await taxOf("order", (await buy(getContainer(), shop, buyer)).orderId))
       }
+      // ₹1,500 and ₹79, less ₹50 for paying online
       expect(orders).toMatchObject([
-        { necklace: "CGST 1.5, SGST 1.5", shipping: "CGST 1.5, SGST 1.5", total: 1579 },
-        { necklace: "IGST 3", shipping: "IGST 3", total: 1579 },
+        { necklace: "CGST 1.5, SGST 1.5", shipping: "CGST 1.5, SGST 1.5", total: 1529 },
+        { necklace: "IGST 3", shipping: "IGST 3", total: 1529 },
       ])
     })
 

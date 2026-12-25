@@ -3,14 +3,11 @@ import { useMemo } from "react"
 
 import Thumbnail from "@modules/products/components/thumbnail"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import { convertToLocale } from "@lib/util/money"
-import { HttpTypes } from "@medusajs/types"
+import type { Order } from "@lib/data/orders"
+import { showPaise } from "@lib/util/money"
+import { showDate, STATUS_TEXT } from "@lib/util/order-status"
 
-type OrderCardProps = {
-  order: HttpTypes.StoreOrder
-}
-
-const OrderCard = ({ order }: OrderCardProps) => {
+const OrderCard = ({ order: { order, summary } }: { order: Order }) => {
   const numberOfLines = useMemo(() => {
     return (
       order.items?.reduce((acc, item) => {
@@ -26,17 +23,17 @@ const OrderCard = ({ order }: OrderCardProps) => {
   return (
     <div className="bg-white flex flex-col" data-testid="order-card">
       <div className="uppercase text-large-semi mb-1">
-        #<span data-testid="order-display-id">{order.display_id}</span>
+        <span data-testid="order-display-id">{summary.number}</span>
       </div>
       <div className="flex items-center divide-x divide-gray-200 text-small-regular text-ui-fg-base">
         <span className="pr-2" data-testid="order-created-at">
-          {new Date(order.created_at).toDateString()}
+          {showDate(summary.placed_at)}
         </span>
         <span className="px-2" data-testid="order-amount">
-          {convertToLocale({
-            amount: order.total,
-            currency_code: order.currency_code,
-          })}
+          {showPaise(summary.grand_total_paise)}
+        </span>
+        <span className="px-2" data-testid="order-status">
+          {STATUS_TEXT[summary.status]}
         </span>
         <span className="pl-2">{`${numberOfLines} ${numberOfLines > 1 ? "items" : "item"}`}</span>
       </div>

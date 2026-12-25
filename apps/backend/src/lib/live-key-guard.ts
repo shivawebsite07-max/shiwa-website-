@@ -97,6 +97,15 @@ export function findLiveKeys(env: Env): LiveKeyProblem[] {
   return problems.sort((a, b) => a.setting.localeCompare(b.setting))
 }
 
+/** The test page for payments (docs/adr/0031) must never be switched on in the real shop. */
+export function assertNoTestPage(env: Env): void {
+  if (env.DEV_HARNESS?.trim() === "true" && appEnv(env) === "production") {
+    throw new EnvError(
+      "Refusing to start: DEV_HARNESS=true in production. The test page is only for a developer's computer and staging.",
+    )
+  }
+}
+
 /**
  * Stops the start of a development or staging backend that has any live key configured.
  * Production is not checked here (live keys belong there).

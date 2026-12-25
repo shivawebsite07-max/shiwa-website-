@@ -35,6 +35,7 @@
 | 17 | `sj_account_deleted` | UTILITY | None | P1 |
 | 18 | `sj_account_not_deleted` | UTILITY | None | P1 |
 | 19 | `sj_contact_changed` | UTILITY | None | P1 |
+| 20 | `sj_payment_returned` | UTILITY | None | P1 |
 
 "Return update" from PRD §14.14 is split into three templates (11–13). A single template whose whole message is a variable tends to be rejected.
 
@@ -103,11 +104,13 @@ Sent **once**, 15 minutes after a payment didn't complete, and **only if the ite
 | Field | Value |
 |---|---|
 | Header (text) | `Payment not completed` |
-| Body | `Hi {{1}}, the payment for your order {{2}} of ₹{{3}} was not completed. Your order is still open until {{4}}. You can complete the payment using the button below.` |
+| Body | `Hi {{1}}, your payment of ₹{{2}} to Shiva Jewel was not completed, so there is no order yet. You can complete the payment until {{3}} using the button below.` |
 | Footer | `If money was deducted, it will be refunded automatically` |
 | Button | URL · "Complete payment" · `https://{DOMAIN}/pay/{{1}}` |
 
-Samples: `{{1}}` Anjali · `{{2}}` SJ10484 · `{{3}}` 1,299 · `{{4}}` 9:42 pm · button `{{1}}` p3Lr8sQa
+Samples: `{{1}}` Anjali · `{{2}}` 1,299 · `{{3}}` 9:42 pm · button `{{1}}` p3Lr8sQa
+
+There is no order number yet: an order gets its number once it is paid (ADR 0028). The secret part of our own link comes after a `#`, which Meta's button may not allow: decide in Task 10.1.
 
 ---
 
@@ -307,6 +310,22 @@ Sent to the earlier email or number when a customer adds or changes how they log
 | Footer | `Shiva Jewel, Najafgarh, New Delhi` |
 
 Sample: `{{1}}` mobile number
+
+---
+
+## 20 · `sj_payment_returned` (UTILITY)
+
+Sent when money goes back without an order: paid twice, or too late for a piece that is sold (Task 6.6; T30, T32).
+
+| Field | Value |
+|---|---|
+| Header (text) | `We are sending your money back` |
+| Body | `Hi {{1}}, {{2}} You don't need to do anything. It usually takes 5 to 7 working days until the money is in your account. {{3}}` |
+
+Samples: `{{1}}` Anjali · `{{2}}` we received ₹1,299 from you a second time for the same order. We are sending this second payment back in full. Your order isn't affected. · `{{3}}` We are sorry for the trouble.
+
+A text that is mostly variables may be refused. Then split it in two templates, "paid twice" and "too late", in Task 10.1. The apology coupon in `{{3}}` may make Meta call it Marketing: leave it out of
+the WhatsApp message then, the email has it.
 
 ---
 

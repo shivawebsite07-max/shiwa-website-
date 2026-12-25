@@ -233,6 +233,12 @@ function razorpayEvents() {
   medusa(["exec", "./src/scripts/list-payment-events.ts"])
 }
 
+/** Compares the payments at Razorpay with our orders (Task 6.7): `pnpm razorpay:reconcile [hours | pay_…]` */
+function razorpayReconcile() {
+  checkDocker()
+  medusa(["exec", "./src/scripts/reconcile-razorpay.ts", ...process.argv.slice(3)])
+}
+
 // ---- Catalogue (Task 3.3): `pnpm catalogue:import <sheet> <photos> [confirm] [publish]`, `pnpm catalogue:export <file>` ----
 
 /** The backend container sees only the project folder, as /app. */
@@ -396,6 +402,7 @@ const commands = {
   "storage-test": storageTest,
   "razorpay-check": razorpayCheck,
   "razorpay-events": razorpayEvents,
+  "razorpay-reconcile": razorpayReconcile,
   "catalogue-import": catalogueImport,
   "catalogue-export": catalogueExport,
   "pincodes-import": pincodesImport,

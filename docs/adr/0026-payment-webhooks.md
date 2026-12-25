@@ -48,4 +48,4 @@ Razorpay: [set up](https://razorpay.com/docs/webhooks/setup-edit-payments.md) (2
 webhook in test mode, enabled, with secret and all 13 events. The same address took a POST from the internet and answered 400. Its log shows no request of Razorpay.
 Probably such addresses are blocked silently; its documentation says so of "many" tunnels, without naming this one. The cause isn't proven.
 
-**Not verified yet:** a real message from Razorpay, so also that each one carries `x-razorpay-event-id`. Task 6.9, or at the latest on the server with our own domain.
+**Not verified yet:** a real message from Razorpay, so also that each one carries `x-razorpay-event-id`. Task 2B.2, on the server with our own domain (6.9 had no other way in).

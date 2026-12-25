@@ -9,6 +9,7 @@ import { sqlFrom } from "../../src/lib/db"
 import { exportData } from "../../src/privacy/export"
 import { SETTINGS, saveSetting } from "../../src/settings"
 import { runConcurrently } from "../../tests/helpers/concurrency"
+import { setStock } from "../helpers/holds"
 import { IP_HEADER, newIp, newPhone } from "../helpers/login"
 import { buy } from "../helpers/orders"
 import { adminHeaders, saveProduct, sheetProduct, variantIds } from "../helpers/shop"
@@ -20,7 +21,7 @@ const PAN = "ABCPE1234F"
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
-    const { send, startPaying, sql, address, shop, logIn } = shopVisitors(api, getContainer)
+    const { send, startPaying, pay, sql, address, shop, logIn } = shopVisitors(api, getContainer)
 
     /** A size at this price, in rupees */
     async function piece(code: string, rupees: number): Promise<string> {
@@ -57,10 +58,9 @@ medusaIntegrationTestRunner({
     /** The way a customer buys, over the shop's own routes */
     async function order(cart: string, ip = newIp()) {
       await choose(cart)
-      expect((await startPaying(cart)).status).toBe(200)
-      const { data } = await send(`POST /store/carts/${cart}/complete`, { [IP_HEADER]: ip })
-      expect(data.type).toBe("order")
-      return data.order.id as string
+      const { data } = await pay(cart, { [IP_HEADER]: ip })
+      expect(data.payment.state).toBe("confirmed")
+      return data.payment.order.id as string
     }
 
     it("T13: above the COD limit, cash is gone with an explanation; delivery counts, coupons too", async () => {
@@ -258,11 +258,13 @@ medusaIntegrationTestRunner({
       const home = { address_1: "H-12", address_2: "Main Road" }
       const ip = newIp()
       const wear = await piece("SJ-NS-0816", 1_200)
+      await setStock(getContainer(), wear, 20)
       const cart = (place: object) => newCart([[wear, 1]], { place })
       await order(await cart({ phone, ...home }), ip)
       // Trying to order isn't an order
       const tried = await cart({ phone, ...home })
-      await send(`POST /store/carts/${tried}/complete`, { [IP_HEADER]: ip })
+      await choose(tried)
+      expect((await startPaying(tried, { [IP_HEADER]: ip })).status).toBe(200)
       expect(await reasons(await cart({ phone, ...home }), "online", ip)).toEqual([])
       await order(await cart({ phone, address_1: "h 12", address_2: "main road" }), ip)
 

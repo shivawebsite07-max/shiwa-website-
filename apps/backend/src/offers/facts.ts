@@ -14,6 +14,8 @@ export type Line = {
   /** All pieces of the line, GST included, before discounts */
   gross_paise: Paise
   discount_paise: Paise
+  /** Off for products that the owner has marked as never discounted, in Medusa's product page */
+  discountable: boolean
 }
 
 /** The lines of a cart, with the discount in whole paise that add up exactly. */
@@ -25,11 +27,12 @@ export async function cartLines(sql: Sql, cartId: string): Promise<Line[]> {
     quantity: number
     price: string
     discount: string
+    discountable: boolean
   }>(
-    `select i.id, i.product_id, i.variant_id, i.quantity::float8 as quantity, i.unit_price::text as price,
+    `select i.id, i.product_id, i.variant_id, i.quantity::float8 as quantity, i.unit_price::text as price, i.is_discountable as discountable,
             coalesce((select sum(a.amount) from cart_line_item_adjustment a
                       where a.item_id = i.id and a.deleted_at is null), 0)::text as discount
-     from cart_line_item i where i.cart_id = ? and i.deleted_at is null order by i.created_at, i.id`,
+     from cart_line_item i where i.cart_id = ? and i.deleted_at is null and i.quantity > 0 order by i.created_at, i.id`,
     [cartId],
   )
   const discounts = roundTogether(rows.map(({ discount }) => discount))
@@ -69,7 +72,9 @@ export async function linesFor(sql: Sql, coupon: Coupon, lines: Line[]): Promise
     coupon,
     lines.flatMap(({ product_id }) => (product_id ? [product_id] : [])),
   )
-  const fits = lines.filter((l) => !products || products.has(l.product_id ?? ""))
+  const fits = lines.filter(
+    (l) => l.discountable && (!products || products.has(l.product_id ?? "")),
+  )
   return new Set(fits.map(({ id }) => id))
 }
 
@@ -93,11 +98,20 @@ export async function buyerOf(sql: Sql, cartId: string): Promise<Buyer> {
   return { ...buyer, phones: [row.phone, account_phone].flatMap((p) => (p ? [p] : [])) }
 }
 
-/** `h` is a row of cart_coupon. The order may be found through its cart or, once that is deleted, by its own id. */
-const ORDER_OF = `left join order_cart l on l.cart_id = h.cart_id and l.deleted_at is null
-  left join "order" o on o.id = coalesce(h.order_id, l.order_id)`
-/** A cart uses its coupon while it is held for a payment, and for good once it is an order that wasn't cancelled. */
-const IS_USE = `case when o.id is null then coalesce(h.held_until > now(), false) else o.status <> 'canceled' end`
+/**
+ * Who uses a coupon, one row or more per cart: while it is held for a payment, and for good once it is an order that wasn't cancelled (found
+ * through its cart or, once that is deleted, by its own id). And whoever can still pay with it in an open window, also if the coupon was
+ * taken off the cart since (docs/adr/0032).
+ */
+const USES = `(
+  select h.promotion_id, h.cart_id, h.customer_id, h.phone_hash, o.id as order_id from cart_coupon h
+    left join order_cart l on l.cart_id = h.cart_id and l.deleted_at is null
+    left join "order" o on o.id = coalesce(h.order_id, l.order_id)
+    where case when o.id is null then coalesce(h.held_until > now(), false) else o.status <> 'canceled' end
+  union all
+  select a.snapshot->>'coupon_id', k.cart_id, k.customer_id, k.phone_hash, null from checkout_hold k
+    join checkout_attempt a on a.hold_id = k.id
+    where (k.status in ('opening', 'active', 'confirming') or (k.status = 'closed' and k.expires_at > now())) and a.snapshot->>'coupon_id' is not null)`
 
 /** Answers for one coupon. What is the same for all coupons is read once by `cartFacts`. */
 export async function couponFacts(
@@ -109,13 +123,12 @@ export async function couponFacts(
   const [fits, [uses]] = await Promise.all([
     linesFor(sql, coupon, lines),
     sql<{ uses: number; own: number; first: number }>(
-      `select count(*) filter (where h.promotion_id = ?)::int as uses,
-              count(*) filter (where h.promotion_id = ? and mine)::int as own,
-              count(*) filter (where o.id is null and mine and first_order_only)::int as first
-       from (select h.*, (h.customer_id = ? or h.phone_hash = any(?)) as mine, t.first_order_only
-             from cart_coupon h join coupon_terms t on t.promotion_id = h.promotion_id
-             where h.cart_id <> ? and (h.promotion_id = ? or t.first_order_only)) h
-       ${ORDER_OF} where ${IS_USE}`,
+      `select count(distinct cart_id) filter (where promotion_id = ?)::int as uses,
+              count(distinct cart_id) filter (where promotion_id = ? and mine)::int as own,
+              count(distinct cart_id) filter (where order_id is null and mine and first_order_only)::int as first
+       from (select u.*, (u.customer_id = ? or u.phone_hash = any(?)) as mine, t.first_order_only
+             from ${USES} u join coupon_terms t on t.promotion_id = u.promotion_id
+             where u.cart_id <> ? and (u.promotion_id = ? or t.first_order_only)) h`,
       [
         coupon.promotion_id,
         coupon.promotion_id,
@@ -182,8 +195,9 @@ export async function couponUses(
   sql: Sql,
 ): Promise<Map<string, { orders: number; paying: number }>> {
   const rows = await sql<{ promotion_id: string; orders: number; paying: number }>(
-    `select h.promotion_id, count(o.id)::int as orders, count(*) filter (where o.id is null)::int as paying
-     from cart_coupon h ${ORDER_OF} where ${IS_USE} group by h.promotion_id`,
+    `select promotion_id, count(distinct order_id)::int as orders,
+       count(distinct cart_id) filter (where order_id is null)::int as paying
+     from ${USES} u group by promotion_id`,
   )
   return new Map(rows.map(({ promotion_id, ...counts }) => [promotion_id, counts]))
 }

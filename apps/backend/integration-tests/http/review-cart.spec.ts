@@ -29,7 +29,7 @@ const opensCartsFromLinks = () =>
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
-    const { send, address, shop } = shopVisitors(api, getContainer)
+    const { send, pay, address, shop } = shopVisitors(api, getContainer)
 
     it("C1: a cart link made by a stranger can't be used to read what the visitor types at checkout", async () => {
       // The attacker makes a cart and keeps its id
@@ -49,9 +49,9 @@ medusaIntegrationTestRunner({
 
     it("C2: after the purchase the stranger can't take the order pass with the same cart id", async () => {
       const cart = await fullCart(getContainer(), shop(), { email: newEmail(), address: address() })
-      const bought = await send(`POST /store/carts/${cart.cartId}/complete`, {}, {})
-      expect(bought.data.type).toBe("order")
-      const orderId: string = bought.data.order.id
+      const { data } = await pay(cart.cartId)
+      expect(data.payment.state).toBe("confirmed")
+      const orderId: string = data.payment.order.id
       const linkOpensIt = opensCartsFromLinks().length > 0
       const pass = await send(`POST /store/carts/${cart.cartId}/order-access`, {}, {})
       const seen = await send(`GET /store/orders/${orderId}`, {

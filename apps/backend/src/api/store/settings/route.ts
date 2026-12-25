@@ -4,7 +4,7 @@
  */
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 
-import { cachedSettings } from "../../../settings"
+import { cachedSettings, onlinePaymentPossible } from "../../../settings"
 
 export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void> {
   const { cod, payment, returns, shipping, storefront, switches } = await cachedSettings(req.scope)
@@ -27,7 +27,7 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
         same_day_cutoff_ist: shipping.same_day_cutoff_ist,
       },
       online_payment: {
-        enabled: switches.online_payment_enabled,
+        enabled: onlinePaymentPossible(switches),
         hidden_methods: switches.payment_methods_hidden,
         saving: payment.prepaid_saving,
       },

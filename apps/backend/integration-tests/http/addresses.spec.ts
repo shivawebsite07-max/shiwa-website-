@@ -15,7 +15,7 @@ const HEADER = "officename,pincode,officetype,delivery,district,statename"
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
-    const { send, startPaying, sql, logIn, address, shop } = shopVisitors(api, getContainer)
+    const { send, pay, sql, logIn, address, shop } = shopVisitors(api, getContainer)
 
     let folder = ""
     beforeAll(async () => {
@@ -267,12 +267,11 @@ medusaIntegrationTestRunner({
       await send(`POST /store/carts/${cart}/shipping-methods`, me.headers, {
         option_id: shop().optionId,
       })
-      await startPaying(cart, me.headers)
-      const bought = await send(`POST /store/carts/${cart}/complete`, me.headers)
-      expect(bought.data.type).toBe("order")
+      const bought = await pay(cart, me.headers)
+      expect(bought.data.payment.state).toBe("confirmed")
       const orderAddress = async () => {
         const { data: found } = await send(
-          `GET /store/orders/${bought.data.order.id}?fields=*shipping_address,*billing_address`,
+          `GET /store/orders/${bought.data.payment.order.id}?fields=*shipping_address,*billing_address`,
           me.headers,
         )
         return [found.order.shipping_address, found.order.billing_address]
@@ -287,7 +286,7 @@ medusaIntegrationTestRunner({
       })
       const [row] = await sql<{ metadata: object }>(
         `select a.metadata from order_address a join "order" o on o.shipping_address_id = a.id where o.id = ?`,
-        [bought.data.order.id],
+        [bought.data.payment.order.id],
       )
       expect(row?.metadata).toMatchObject({ landmark: "Blue gate", state_gst_code: "07" })
 

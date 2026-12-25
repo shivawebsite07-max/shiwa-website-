@@ -2,12 +2,14 @@ import { Container } from "@modules/common/components/ui"
 
 import ChevronDown from "@modules/common/icons/chevron-down"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
-import { convertToLocale } from "@lib/util/money"
+import type { Order } from "@lib/data/orders"
+import { showPaise } from "@lib/util/money"
+import { showDate } from "@lib/util/order-status"
 import { HttpTypes } from "@medusajs/types"
 
 type OverviewProps = {
   customer: HttpTypes.StoreCustomer | null
-  orders: HttpTypes.StoreOrder[] | null
+  orders: Order[] | null
 }
 
 const Overview = ({ customer, orders }: OverviewProps) => {
@@ -67,7 +69,7 @@ const Overview = ({ customer, orders }: OverviewProps) => {
               </div>
               <ul className="flex flex-col gap-y-4" data-testid="orders-wrapper">
                 {orders && orders.length > 0 ? (
-                  orders.slice(0, 5).map((order) => {
+                  orders.slice(0, 5).map(({ order, summary }) => {
                     return (
                       <li key={order.id} data-testid="order-wrapper" data-value={order.id}>
                         <LocalizedClientLink href={`/account/orders/details/${order.id}`}>
@@ -77,23 +79,20 @@ const Overview = ({ customer, orders }: OverviewProps) => {
                               <span className="font-semibold">Order number</span>
                               <span className="font-semibold">Total amount</span>
                               <span data-testid="order-created-date">
-                                {new Date(order.created_at).toDateString()}
+                                {showDate(summary.placed_at)}
                               </span>
                               <span data-testid="order-id" data-value={order.display_id}>
-                                #{order.display_id}
+                                {summary.number}
                               </span>
                               <span data-testid="order-amount">
-                                {convertToLocale({
-                                  amount: order.total,
-                                  currency_code: order.currency_code,
-                                })}
+                                {showPaise(summary.grand_total_paise)}
                               </span>
                             </div>
                             <button
                               className="flex items-center justify-between"
                               data-testid="open-order-button"
                             >
-                              <span className="sr-only">Go to order #{order.display_id}</span>
+                              <span className="sr-only">Go to order {summary.number}</span>
                               <ChevronDown className="-rotate-90" />
                             </button>
                           </Container>

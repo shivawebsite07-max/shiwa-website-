@@ -102,6 +102,23 @@ export const removeCartId = async () => {
   })
 }
 
+// The cart whose payment is running, for an hour. Apart from the cart's own cookie: when the customer pays in two tabs, the first tab
+// forgets the cart, and the second one must still be able to say what was paid (T07).
+export const setPayingCart = async (cartId: string) => {
+  const cookies = await nextCookies()
+  cookies.set("_shiva_paying", cartId, {
+    maxAge: 60 * 60,
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+  })
+}
+
+export const getPayingCart = async (): Promise<string | null> => {
+  const cookies = await nextCookies()
+  return cookies.get("_shiva_paying")?.value ?? null
+}
+
 // Lets a guest open the order they just made. The pass is "order.end.signature"
 // (the backend's src/auth/order-access.ts), and the cookie ends with it.
 export const setOrderPass = async (token: string) => {

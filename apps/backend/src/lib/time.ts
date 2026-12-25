@@ -23,6 +23,17 @@ export function formatIstDate(date: Date): string {
   return DATE.format(date)
 }
 
+const CLOCK = new Intl.DateTimeFormat("en-US", {
+  timeZone: DISPLAY_TIME_ZONE,
+  hour: "numeric",
+  minute: "2-digit",
+})
+
+/** "9:42 pm", for messages to customers */
+export function formatIstTime(date: Date): string {
+  return CLOCK.format(date).replace(/\s/g, " ").toLowerCase()
+}
+
 /** "23 Dec 2026, 14:05 IST". */
 export function formatIstDateTime(date: Date): string {
   return `${DATE.format(date)}, ${TIME.format(date)} IST`

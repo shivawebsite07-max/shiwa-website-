@@ -1,9 +1,6 @@
 /// <reference types="jest" />
 /** Independent review, Phase 4: each test showed a problem that is fixed now (privacy). */
-import {
-  createOrderFulfillmentWorkflow,
-  markOrderFulfillmentAsDeliveredWorkflow,
-} from "@medusajs/medusa/core-flows"
+import {} from "@medusajs/medusa/core-flows"
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 
 import { accountOf, addContact } from "../../src/auth/account"
@@ -16,14 +13,14 @@ import { privacyOf } from "../../src/privacy/consent"
 import { eraseCustomer } from "../../src/privacy/erase"
 import { CURRENT_NOTICE } from "../../src/privacy/notice"
 import { newEmail, newPhone } from "../helpers/login"
-import { buy, fullCart } from "../helpers/orders"
+import { buy, deliver, fullCart } from "../helpers/orders"
 import { shopVisitors } from "../helpers/visitors"
 
 jest.setTimeout(120 * 1000)
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
-    const { send, startPaying, sql, logIn, address, shop } = shopVisitors(api, getContainer)
+    const { send, pay, sql, logIn, address, shop } = shopVisitors(api, getContainer)
 
     async function logInWith(email: string) {
       const account = await accountOf(getContainer(), { channel: "email", to: email })
@@ -34,24 +31,6 @@ medusaIntegrationTestRunner({
         email,
         headers: { authorization: `Bearer ${token}` },
       }
-    }
-
-    async function deliver(orderId: string) {
-      const items = await sql<{ id: string }>(
-        "select item_id as id from order_item where order_id = ?",
-        [orderId],
-      )
-      const [place] = await sql<{ id: string }>("select id from stock_location limit 1")
-      const { result } = await createOrderFulfillmentWorkflow(getContainer()).run({
-        input: {
-          order_id: orderId,
-          location_id: place?.id as string,
-          items: items.map(({ id }) => ({ id, quantity: 1 })),
-        },
-      })
-      await markOrderFulfillmentAsDeliveredWorkflow(getContainer()).run({
-        input: { orderId, fulfillmentId: result.id },
-      })
     }
 
     async function erase(me: { id: string; email: string }) {
@@ -99,12 +78,10 @@ medusaIntegrationTestRunner({
         email: me.email,
         address: home,
       })
-      // The route the storefront uses (sdk.store.payment.initiatePaymentSession). The helper skips the customer.
-      const paid = await startPaying(cart.cartId, me.headers)
-      expect(paid.status).toBe(200)
-      const done = await send(`POST /store/carts/${cart.cartId}/complete`, me.headers, {})
-      expect(done.data.type).toBe("order")
-      await deliver(done.data.order.id)
+      // The routes the storefront uses
+      const done = await pay(cart.cartId, me.headers)
+      expect(done.data.payment.state).toBe("confirmed")
+      await deliver(getContainer(), done.data.payment.order.id)
       await erase(me)
       // Accepted in ADR 0017: Medusa's log of finished checkouts (3 days)
       const left = await tablesWith([me.email, secret])
@@ -179,7 +156,7 @@ medusaIntegrationTestRunner({
       const before = newEmail()
       const home = { ...address(), first_name: "Kavya-Before" }
       const { orderId } = await buy(getContainer(), shop(), { email: before, address: home })
-      await deliver(orderId)
+      await deliver(getContainer(), orderId)
       const me = await logInWith(before)
       const after = newEmail()
       await addContact(getContainer(), me.id, me.identity, { channel: "email", to: after })
@@ -206,7 +183,7 @@ medusaIntegrationTestRunner({
         email: me.email,
         address: address(phone),
       })
-      await deliver(orderId)
+      await deliver(getContainer(), orderId)
       await erase(me)
       expect(friend.customer_id).not.toBe(me.id)
       const [log] = await sql<{ to: string }>(

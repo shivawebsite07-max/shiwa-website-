@@ -1,20 +1,15 @@
 "use client"
 
 import { answerOffers, type OffersState } from "@lib/data/offers"
-import { useActionState, useSyncExternalStore } from "react"
+import { useLinkToken } from "@lib/hooks/use-link-token"
+import { useActionState } from "react"
 
 const button = "h-12 px-6 rounded-md border border-ui-border-base disabled:opacity-50"
-const readToken = () => window.location.hash.slice(1)
-const onHashChange = (changed: () => void) => {
-  window.addEventListener("hashchange", changed)
-  return () => window.removeEventListener("hashchange", changed)
-}
 const start: OffersState = { saved: null, error: null }
 
 /** Both answers look the same and take one press: no trick towards yes (PRD §16). */
 export default function OffersForm() {
-  // Known in the browser only
-  const token = useSyncExternalStore(onHashChange, readToken, () => null)
+  const token = useLinkToken()
   const [state, answer, pending] = useActionState(answerOffers, start)
 
   if (token === "") {

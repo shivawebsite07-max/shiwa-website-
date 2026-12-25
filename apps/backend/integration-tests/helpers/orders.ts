@@ -2,18 +2,24 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { Modules } from "@medusajs/framework/utils"
 import {
   addShippingMethodToCartWorkflow,
-  completeCartWorkflow,
   createCartWorkflow,
-  createPaymentCollectionForCartWorkflow,
-  createPaymentSessionsWorkflow,
+  createOrderFulfillmentWorkflow,
   createShippingOptionsWorkflow,
   createShippingProfilesWorkflow,
+  markOrderFulfillmentAsDeliveredWorkflow,
   updateRegionsWorkflow,
 } from "@medusajs/medusa/core-flows"
 
-import { sqlFrom } from "../../src/lib/db"
+import { confirmOrderFromPayment } from "../../src/checkout/confirm-payment"
+import { startPayment } from "../../src/checkout/start-payment"
+import { computeCheckoutTotals } from "../../src/checkout/totals"
+import { inTransaction, sqlFrom } from "../../src/lib/db"
+import type { OrderStatus } from "../../src/orders/moves"
+import { OrderOpsService } from "../../src/orders/order-ops"
+import { newIp } from "./login"
+import { razorpayNow } from "./razorpay"
 
-/** What tests need to buy something: Medusa's test payment and one delivery option (rupees). Fake, tests only. */
+/** What tests need to buy something: one delivery option (rupees), and Medusa's test payment. Fake, tests only. */
 export async function openCheckout(container: MedusaContainer, shippingFee = 0) {
   const sql = sqlFrom(container)
   const [region] = await sql<{ id: string }>("select id from region where deleted_at is null")
@@ -67,7 +73,7 @@ export type Checkout = Awaited<ReturnType<typeof openCheckout>> & {
 }
 export type Buyer = { email?: string; customer_id?: string; address: Record<string, string> }
 
-/** A cart with one piece, address, delivery and payment: everything except buying. */
+/** A cart with one piece, address and delivery: everything except paying. */
 export async function fullCart(container: MedusaContainer, shop: Checkout, buyer: Buyer) {
   const { address, ...who } = buyer
   const { result: cart } = await createCartWorkflow(container).run({
@@ -83,40 +89,61 @@ export async function fullCart(container: MedusaContainer, shop: Checkout, buyer
   await addShippingMethodToCartWorkflow(container).run({
     input: { cart_id: cart.id, options: [{ id: shop.optionId }] },
   })
-  await createPaymentCollectionForCartWorkflow(container).run({ input: { cart_id: cart.id } })
-  const [link] = await sqlFrom(container)<{ id: string }>(
-    "select payment_collection_id as id from cart_payment_collection where cart_id = ?",
-    [cart.id],
-  )
-  const collectionId = link?.id as string
-  const { result: session } = await createPaymentSessionsWorkflow(container).run({
-    // With the customer, as the real route does: Medusa then copies their details into its payment tables
-    input: {
-      payment_collection_id: collectionId,
-      provider_id: "pp_system_default",
-      ...(buyer.customer_id ? { customer_id: buyer.customer_id } : {}),
-    },
-  })
   const [row] = await sqlFrom(container)<{ address: string; item: string }>(
     `select c.shipping_address_id as address, i.id as item from cart c
      join cart_line_item i on i.cart_id = c.id where c.id = ?`,
     [cart.id],
   )
-  return {
-    cartId: cart.id,
-    collectionId,
-    sessionId: session.id,
-    addressId: row?.address as string,
-    itemId: row?.item as string,
-  }
+  return { cartId: cart.id, addressId: row?.address as string, itemId: row?.item as string }
+}
+
+/** Taps Pay and pays, as the shop does it, with the fake Razorpay. */
+export async function payFor(container: MedusaContainer, cartId: string, ip = newIp()) {
+  const razorpay = razorpayNow()
+  const totals = await computeCheckoutTotals(container, cartId, { paymentMethod: "online", ip })
+  const seen = totals?.version ?? ""
+  const started = await startPayment(container, cartId, { method: "online", seen, ip })
+  const payment = razorpay.pay(started?.razorpay?.order_id ?? "")
+  const result = await confirmOrderFromPayment(container, payment.id, "webhook")
+  if (result !== "confirmed" || !started) throw new Error(`The payment was ${result}`)
+  return { orderId: started.hold.orderId, paymentId: payment.id }
 }
 
 export async function buy(container: MedusaContainer, shop: Checkout, buyer: Buyer) {
   const { cartId } = await fullCart(container, shop, buyer)
-  const { result } = await completeCartWorkflow(container).run({ input: { id: cartId } })
+  const { orderId } = await payFor(container, cartId)
   const [order] = await sqlFrom(container)<{ display_id: number }>(
     `select display_id from "order" where id = ?`,
-    [result.id],
+    [orderId],
   )
-  return { cartId, orderId: result.id, number: String(order?.display_id) }
+  return { cartId, orderId, number: String(order?.display_id) }
+}
+
+/** Packs, sends and delivers an order as staff and courier do: Medusa's parcel, and our own status. */
+export async function deliver(container: MedusaContainer, orderId: string) {
+  const sql = sqlFrom(container)
+  const items = await sql<{ id: string; quantity: number }>(
+    "select item_id as id, quantity::int from order_item where order_id = ?",
+    [orderId],
+  )
+  const [place] = await sql<{ id: string }>("select id from stock_location limit 1")
+  const { result } = await createOrderFulfillmentWorkflow(container).run({
+    input: { order_id: orderId, location_id: place?.id as string, items },
+  })
+  await markOrderFulfillmentAsDeliveredWorkflow(container).run({
+    input: { orderId, fulfillmentId: result.id },
+  })
+  await moveTo(container, orderId, ["packed", "shipped", "out_for_delivery", "delivered"])
+}
+
+export async function moveTo(
+  container: MedusaContainer,
+  orderId: string,
+  steps: readonly OrderStatus[],
+) {
+  for (const status of steps) {
+    await inTransaction(container, (sql) =>
+      OrderOpsService.transition(sql, orderId, status, { actor: { type: "user", id: "test" } }),
+    )
+  }
 }

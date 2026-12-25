@@ -2,7 +2,7 @@
 import { createHash, randomBytes } from "node:crypto"
 import type { MedusaRequest, MedusaResponse, MedusaStoreRequest } from "@medusajs/framework/http"
 import { MedusaError } from "@medusajs/framework/utils"
-import type { z } from "@medusajs/framework/zod"
+import { z } from "@medusajs/framework/zod"
 
 import { describeIssues } from "../modules/jewellery/validation"
 
@@ -14,6 +14,9 @@ export function parse<T extends z.ZodTypeAny>(schema: T, value: unknown): z.outp
   }
   return result.data
 }
+
+/** For a route without filters: rule 8, unknown fields are refused */
+export const noQuery = (req: MedusaRequest): void => void parse(z.strictObject({}), req.query)
 
 export const notFound = (what: string): MedusaError =>
   new MedusaError(MedusaError.Types.NOT_FOUND, `${what} was not found`)
@@ -59,3 +62,17 @@ export function visitorHash(req: MedusaRequest, now = new Date()): string {
     .digest("hex")
     .slice(0, 16)
 }
+
+/** For lists: how many, and how many to skip */
+export const pageOf = {
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+  offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+}
+
+/** One line that staff write and that is kept for good: it says why, not who the customer is */
+export const note = z
+  .string()
+  .trim()
+  .min(3, "Please say why, in a few words")
+  .max(200)
+  .regex(/^[^\p{Cc}]*$/u, "has characters that can't be used")

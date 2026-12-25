@@ -18,6 +18,9 @@ export const CREATE_TIMEOUT_MS = 8000
 export const READ_TIMEOUT_MS = 3000
 export const READ_BUDGET_MS = 8000
 const READ_TRIES = 3
+/** Its maximum. More answers "The count may not be greater than 100." (tried 24 Dec 2026) */
+const LIST_SIZE = 100
+const LIST_PAGES = 200
 
 /** Minutes, counted from the start of the payment. Later, Razorpay sends the money back by itself (ADR 0024, 3.4). */
 const EXPIRY_MINUTES = 45
@@ -148,6 +151,27 @@ export class RazorpayClient {
     const found = read(razorpayPaymentSchema, answer, call)
     if (found.id !== id) throw new RazorpayError("odd_answer", call, "another payment came back")
     return found
+  }
+
+  /**
+   * All payments that were started in this time, of every status, newest first. Razorpay gives at most 100 at a time. `to` keeps the pages
+   * from moving while new payments come in.
+   */
+  async paymentsBetween(from: Date, to: Date): Promise<RazorpayPayment[]> {
+    const call = "GET payments (list)"
+    const seconds = (date: Date) => Math.floor(date.getTime() / 1000)
+    const found = new Map<string, RazorpayPayment>()
+    for (let page = 0; page < LIST_PAGES; page += 1) {
+      const query = `from=${seconds(from)}&to=${seconds(to)}&count=${LIST_SIZE}&skip=${page * LIST_SIZE}`
+      const { items } = read(
+        paymentList,
+        await this.reading(`/payments?${query}`, call, READ_BUDGET_MS),
+        call,
+      )
+      for (const one of items) found.set(one.id, one)
+      if (items.length < LIST_SIZE) return [...found.values()]
+    }
+    throw new RazorpayError("odd_answer", call, `more than ${LIST_PAGES * LIST_SIZE} payments`)
   }
 
   /** Ids can come from a browser and end up in an address */

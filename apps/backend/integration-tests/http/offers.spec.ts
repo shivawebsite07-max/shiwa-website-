@@ -2,6 +2,9 @@
 /** Coupons on real carts (Task 5.5; OF-01, OF-03, CT-03, CO-13, PD-16, AD-08, T08, T35; docs/adr/0022). */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 
+import { confirmOrderFromPayment } from "../../src/checkout/confirm-payment"
+import { expireHolds } from "../../src/checkout/expire-holds"
+import { razorpayNow } from "../helpers/razorpay"
 import { refreshProducts } from "../../src/catalogue/indexer"
 import { syncPriceHistory } from "../../src/catalogue/price-history"
 import { sqlFrom } from "../../src/lib/db"
@@ -27,7 +30,7 @@ const PERCENT = { kind: "percent", value_bp: 1000 }
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
-    const { send, startPaying, sql, address, shop, logIn } = shopVisitors(api, getContainer)
+    const { send, startPaying, pay, sql, address, shop, logIn } = shopVisitors(api, getContainer)
 
     async function piece(code: string, rupees: number, category = "Necklace Sets") {
       const price = { pricePaise: rupees * 100, mrpPaise: rupees * 100 }
@@ -67,9 +70,7 @@ medusaIntegrationTestRunner({
       send(`POST /store/carts/${cart}/shipping-methods`, {}, { option_id })
     async function order(cart: string) {
       await choose(cart)
-      const paying = await startPaying(cart)
-      if (paying.status !== 200) return paying
-      return send(`POST /store/carts/${cart}/complete`)
+      return pay(cart)
     }
     const setTerms = (code: string, change: string) =>
       sql(
@@ -244,9 +245,12 @@ medusaIntegrationTestRunner({
       expect((await startPaying(winner)).status).toBe(200)
       const next = await newCart([[variant, 1]])
       expect((await use(next, "SINGLE")).data.code).toBe("limit_reached")
+      // Not even by itself: only together with the pieces
       await releaseCoupon(sqlFrom(getContainer()), winner)
+      expect((await use(next, "SINGLE")).data.code).toBe("limit_reached")
+      await expireHolds(getContainer(), { now: new Date(Date.now() + 16 * 60_000) })
       expect((await use(next, "SINGLE")).status).toBe(200)
-      expect((await order(next)).data.type).toBe("order")
+      expect((await order(next)).data.payment.state).toBe("confirmed")
       expect((await startPaying(winner)).data.code).toBe("limit_reached")
     })
 
@@ -261,7 +265,7 @@ medusaIntegrationTestRunner({
       expect((await hold(second))?.code).toBe("limit_reached")
       await sql("update cart_coupon set held_until = now() - interval '1 second'")
       expect(await hold(second)).toBeNull()
-      expect((await order(second)).data.type).toBe("order")
+      expect((await order(second)).data.payment.state).toBe("confirmed")
       await sql("update cart_coupon set held_until = null")
       expect((await hold(first))?.code).toBe("limit_reached")
       // A cancelled order gives it back
@@ -275,10 +279,16 @@ medusaIntegrationTestRunner({
       const cart = await newCart([[variant, 1]])
       await use(cart, "LAST")
       await choose(cart)
-      expect((await startPaying(cart)).status).toBe(200)
+      const started = await startPaying(cart)
+      expect(started.status).toBe(200)
       await setTerms("LAST", "ends_at = now()")
-      const { data } = await send(`POST /store/carts/${cart}/complete`)
-      expect([data.type, roundMedusaAmount(String(data.order.total))]).toEqual(["order", 63_000])
+      const payment = razorpayNow().pay(started.data.payment.razorpay.order_id)
+      expect(await confirmOrderFromPayment(getContainer(), payment.id, "webhook")).toBe("confirmed")
+      // ₹700 less 10%, less ₹50 for paying online
+      const [bought] = await sql<{ total: string }>(
+        `select s.totals->>'current_order_total' as total from order_summary s`,
+      )
+      expect([payment.amount, roundMedusaAmount(String(bought?.total))]).toEqual([58_000, 58_000])
       const late = await newCart([[variant, 1]])
       expect((await use(late, "LAST")).data.code).toBe("expired")
     })
@@ -314,7 +324,7 @@ medusaIntegrationTestRunner({
 
       const bought = await cart({ phone, email: "a@example.com" })
       await use(bought, "MINE")
-      expect((await order(bought)).data.type).toBe("order")
+      expect((await order(bought)).data.payment.state).toBe("confirmed")
       const again = async (wish: Wish, code: string) =>
         (await use(await cart(wish), code)).data.code ?? "fits"
       expect(await again({ phone, email: "c@example.com" }, "MINE")).toBe("already_used")
@@ -433,7 +443,7 @@ medusaIntegrationTestRunner({
       const { variant } = await piece("SJ-NS-1111", 700)
       const cart = await newCart([[variant, 1]])
       await use(cart, "DIWALI")
-      expect((await order(cart)).data.type).toBe("order")
+      expect((await order(cart)).data.payment.state).toBe("confirmed")
       const change = (body: object) =>
         send(`POST /admin/coupons/${added.data.coupons[0].id}`, headers, body)
       expect((await change({ ends_at: null })).status).toBe(400)
@@ -477,7 +487,7 @@ medusaIntegrationTestRunner({
       const me = await logIn()
       const cart = await newCart([[variant, 1]])
       await use(cart, "PRIVATE")
-      expect((await order(cart)).data.type).toBe("order")
+      expect((await order(cart)).data.payment.state).toBe("confirmed")
       await sql("update cart set customer_id = ? where id = ?", [me.id, cart])
       expect(await exportData(getContainer(), me.id)).toMatchObject({
         coupons: [{ code: "PRIVATE", ordered: true }],
