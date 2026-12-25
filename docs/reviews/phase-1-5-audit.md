@@ -54,7 +54,9 @@ None of the older tests changed quantity or coupon at the moment of a total, set
 | 11 | The fourth letter of a PAN must be a kind of holder: A B C E F G H J L P T | `tax-identity.test.ts` |
 | 12 | Weak secrets are also refused when only `APP_ENV` says staging or production | `env.test.ts` |
 
-With these, **Phases 3 and 4 have no open finding.** Phase 5 still waits for findings 1 to 3 (merge of Phase 6), Phase 2A for the owner's steps. Findings 6, 9 and 13 also come with Phase 6; 8 stays planned for 11.1.
+Findings 1, 2, 3, 6, 9 and 13 are corrected by Phase 6, in `main` since 26 Dec 2026. `review-phase1-5.spec.ts` starts its payments on the new route (`/store/carts/:id/pay`) and passes 3 of 3.
+
+**So Phases 3, 4 and 5 have no open finding of this audit.** Phase 2A still waits for the owner's steps; finding 8 stays planned for 11.1, and 14 needs no code.
 
 ## What was tried and held
 

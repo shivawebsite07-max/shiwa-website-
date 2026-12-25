@@ -204,11 +204,6 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Low-stock alert (AD-02); its limit is a setting. Texts of the category pages (PL-06).
 - Reports about coupons (AD-08). The number of uses is there.
 
-### Phases 1 to 5, still open (audit of 25 Dec 2026)
-Findings, evidence and fixes: `docs/reviews/phase-1-5-audit.md`. Items 1 to 3 are corrected on the branch of Phase 6; after its merge `review-phase1-5.spec.ts` must be green (its last test
-starts the payment on the old route: use `/store/carts/:id/pay` there). Findings 4, 5, 7, 10, 11 and 12 are corrected on the audit's branch (`claude/elegant-pasteur-372rz4`).
-**Both branches must be in `main` before Phase 7 starts**, Phase 6 first.
-
 ### Phase 2A, still open
 - The gate waits for the domain: site live on it, Resend domain, fixed tunnel (`infra/cloudflare/README-2A.md`, part 10).
 - Test alert (`pnpm alert:test`), a Sentry test error and `pnpm tunnel:up` once on the owner's computer.

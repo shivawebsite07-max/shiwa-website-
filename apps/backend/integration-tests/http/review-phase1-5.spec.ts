@@ -1,13 +1,13 @@
 /// <reference types="jest" />
 /**
- * Independent review of Phases 1 to 5 on `main` (Prompt Book C.5, docs/reviews/phase-1-5-audit.md). Each test shows a defect and FAILS until
- * it is corrected; its name says what should be true. The same three faults were found and corrected in Phase 6 (ADR 0032, on its branch), so
- * these tests should pass once that work is merged.
+ * Independent review of Phases 1 to 5 on `main` (Prompt Book C.5, docs/reviews/phase-1-5-audit.md). Each test showed a defect; its
+ * name says what should be true. All three were corrected in Phase 6 (ADR 0032), and the tests guard the corrections.
  */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 
 import { TOTAL_VERSION_HEADER } from "../../src/api/_middlewares"
 import { createCoupon, newCouponSchema } from "../../src/offers/coupons"
+import { payableCart } from "../helpers/holds"
 import { newEmail, newPhone } from "../helpers/login"
 import { withSlowDiscounts } from "../helpers/slow-discounts"
 import { shopVisitors } from "../helpers/visitors"
@@ -18,20 +18,11 @@ medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
     const { send, sql, address, shop } = shopVisitors(api, getContainer)
 
-    async function newCart(quantity: number, phone = newPhone()): Promise<string> {
-      const { status, data } = await send(
-        "POST /store/carts",
-        {},
-        {
-          region_id: shop().regionId,
-          items: [{ variant_id: shop().variantId, quantity }],
-          email: newEmail(),
-          shipping_address: address(phone),
-        },
-      )
-      expect([status, data.message]).toEqual([200, undefined])
-      return data.cart.id
-    }
+    /** Everything is chosen, so that only the coupon and the total can stop a payment */
+    const newCart = (quantity: number, phone = newPhone()): Promise<string> =>
+      payableCart(getContainer(), shop(), [[shop().variantId, quantity]], address(phone), {
+        email: newEmail(),
+      })
     const totalsOf = async (cart: string) =>
       (await send(`GET /store/carts/${cart}/totals?payment=online`)).data.totals
     const use = (cart: string, code: string) =>
@@ -48,14 +39,12 @@ medusaIntegrationTestRunner({
         "test",
       )
     /** Starts a payment with the total that the customer has seen */
-    async function startWith(cart: string, version: string) {
-      const { data } = await send("POST /store/payment-collections", {}, { cart_id: cart })
-      return send(
-        `POST /store/payment-collections/${data.payment_collection.id}/payment-sessions`,
+    const startWith = (cart: string, version: string) =>
+      send(
+        `POST /store/carts/${cart}/pay`,
         { [TOTAL_VERSION_HEADER]: version },
-        { provider_id: "pp_system_default" },
+        { method: "online" },
       )
-    }
 
     it("BLOCKER 1a, T33: one piece never gets the discount of ten while the quantity changes", async () => {
       await coupon("TEN", 1000)

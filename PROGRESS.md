@@ -44,7 +44,7 @@
 - **Third gate run:** only the owner's payments in Razorpay's real window are missing (item 12).
 - **Fourth gate run (26 Dec 2026): PASSED.** Scenarios 1 to 10 are right in Razorpay's real window, with test money (`docs/reviews/phase-6-gate.md`). Not proven yet: a real webhook (2B.2), sending refunds (7.2), UPI (14.4).
   Two tests that failed by chance on GitHub are corrected, and one is new; the shop's own code didn't change. The owner's answers (direct settlement off, no cashback offers): `docs/decisions.md` Part 0, item 10.
-- Next: the owner decides whether the branch goes into `main`; then Task 7.1.
+- In `main` since 26 Dec 2026 (pull request 20). Next: Task 7.1, when the owner says so.
 - Found by trying Medusa 2.25.1 on a temporary database: its own order completion can make two orders after a crash and refunds a paid
   customer after a short database error, so we build our own from its parts. A CHECK on the stock table would stop the last piece from being
   shipped; a trigger on the reservations is proposed instead. The trial code isn't in the repository.
@@ -134,13 +134,14 @@ Findings 4, 5, 7, 10, 11 and 12 of `docs/reviews/phase-1-5-audit.md` (table "Cor
 - **A price below ₹1 is refused** on every way in, and the nightly check reports one (CO-08, ADR 0007).
 - **No customer's name, email or street reaches the log or Sentry** when the database refuses something: Medusa now writes through our filter, `src/lib/safe-logger.ts` (rule 10).
 - Only invited people can register as staff · the fourth letter of a PAN is checked (CO-16) · weak secrets are refused on staging too · `docs/secret-keys.md` says what `COOKIE_SECRET` really holds.
-- Findings 1 to 3 are left to Phase 6, so `review-phase1-5.spec.ts` stays red here until that is merged. **Order: merge Phase 6 first, then this branch.**
+- Findings 1 to 3 came into `main` with Phase 6. `review-phase1-5.spec.ts` starts its payments on Phase 6's route now and is green; it guards the corrections.
+- Both together, before the merge: 447 of 448 integration tests (the one was that test on the old route), and the attacks of the audit once more on the running shop: all stopped.
 
 ### Audit of Phases 1 to 5 (25 Dec 2026)
 Gate C.4 for each phase and review C.5, on `main` (`41f6ba7`): `docs/reviews/phase-1-5-audit.md`. No shop code was changed.
 - **Verdicts:** Phase 1 passed. 2A failed as before (domain and owner steps). 3, 4 and 5 failed on new points.
-- **Two blockers and one critical fault** in coupons and totals (T33, T35), found in the Phase 6 review too and corrected on its branch. `review-phase1-5.spec.ts` shows them and **fails on purpose** until
-  that is merged, so GitHub is red on the audit's branch.
+- **Two blockers and one critical fault** in coupons and totals (T33, T35), found in the Phase 6 review too and corrected on its branch. `review-phase1-5.spec.ts` showed them until
+  that was merged (see above).
 - **New, corrected afterwards (see above):** a price of ₹0 or below is accepted in admin; names, emails and streets reach the log when the database refuses something.
 - Never run two test runs at the same time: they share one Redis queue and take each other's messages.
 
