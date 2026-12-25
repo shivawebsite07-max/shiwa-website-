@@ -53,7 +53,7 @@ Razorpay's window must show the same amount, and no "convenience fee" or "fees b
 | Card that works | `4100 2800 0000 1007`, any later date, any CVV. If a test bank page opens, choose Success. If it asks for a code: `754081` (any 4 to 10 digits work) |
 | Card that fails | `4100 2800 0000 0009` (Razorpay: "authentication failed"), and choose Failure on the test bank page. If it asks for a code: 3 digits, such as `123` |
 | Netbanking | Any bank, then **Success** or **Failure** on the test bank page |
-| UPI | Can't be tried with test money any more: see below |
+| UPI | Can't be tried with test money any more: see above |
 
 "Messages from Razorpay (webhooks)" stays at "None" on your computer. That is known: Razorpay sends nothing to our tunnel. The shop must manage without it, and this is what you test.
 
