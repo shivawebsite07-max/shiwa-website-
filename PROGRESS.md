@@ -34,7 +34,8 @@
 - **Closing review of 6.4 to 6.9 (25 Dec 2026).** Two things found and corrected, each with a test: a payment that was partly sent back by hand would still have made an order that counts as fully
   paid; five new routes ignored unknown fields instead of refusing them (rule 8). Three more findings wait in `docs/later.md` (7.1 ledger without double and late payments, 7.2 refund id,
   11.1 who may do what). Scheduled jobs no longer start by themselves in integration tests (ADR 0004).
-- Next: the gate of Phase 6 (C.4), the owner's 10 scenarios (`docs/payment-test-script.md`), then the independent review C.5 in a new chat, then 7.1.
+- **Gate of Phase 6:** first run (25 Dec 2026) not passed: nobody has paid in Razorpay's real window yet (`docs/reviews/phase-6-gate.md`). No failing test and no known fault in the code.
+- Next: the owner's 10 scenarios (`docs/payment-test-script.md`), the independent review C.5 in a new chat, the gate once more, then 7.1.
 - Found by trying Medusa 2.25.1 on a temporary database: its own order completion can make two orders after a crash and refunds a paid
   customer after a short database error, so we build our own from its parts. A CHECK on the stock table would stop the last piece from being
   shipped; a trigger on the reservations is proposed instead. The trial code isn't in the repository.
@@ -687,6 +688,8 @@ They are in **`docs/later.md` part 2**, with the task that needs each one and th
 | Phase 2A set-up on websites: Cloudflare, R2, Turnstile, Pages, Sentry, Telegram bot, UptimeRobot (`infra/cloudflare/README-2A.md`) | Now (Phase 2A) | In progress: Bitwarden + 2FA, Cloudflare + 2FA, R2 done (22 Dec 2026). Backups bucket: lifecycle delete after **36** days, bucket lock **9** days (lock shorter than delete, OK). Dev bucket key saved in Bitwarden. Telegram bot created, token rotated (the first one was shown in a chat), chat id found, both in Bitwarden. Sentry: org `shiva-website`, projects `shiva-backend` (Express) and `shiwa-website` (Next.js storefront), 2FA, data scrubber and no IP storage, both DSNs in Bitwarden. Pages: project `shivajewel`, **https://shivajewel.pages.dev** live as a preview (`SITE_MODE=preview` until Q6/Q7/Q11 are real). Turnstile widget for `shivajewel.pages.dev` + `localhost`, keys in Bitwarden. UptimeRobot terms read: business use allowed (section 3, since 26 May 2026). Gmail app password **on hold** until the owner can pass Google's verification (22 Dec 2026). UptimeRobot: account (Google sign-in), free plan shows 50 monitors, monitor `Coming-soon site` on https://shivajewel.pages.dev/ every 5 min, email alerts: **Up**. Left: Gmail app password (on hold), Pages build watch paths (not confirmed), `pnpm alert:test` and `pnpm tunnel:up` on the owner's computer |
 | Gmail app password for the shop's email (`infra/email/README.md`) | Now (Phase 2A) | Open |
 | CA confirmation of GSTIN, HSN 7117 at 3% (Q13), and the GST rounding rule in ADR 0003 (line level, to the paisa, halves up) | Before Phase 5 (final before Phase 8) | Deferred by owner |
+| Pay with test cards: the 10 scenarios of `docs/payment-test-script.md` (45 minutes), and read the order messages in the test inbox meanwhile | Now: the gate of Phase 6 waits for it | Open |
+| Until Task 7.2: send refunds by hand in Razorpay's dashboard when the shop asks for it (alert with payment and amount) | Whenever an alert comes | Only test payments so far |
 | Domain on Cloudflare (decision 4, only a nameserver change; guide part 10) | Last step before launch | Deferred by owner |
 | Submit WhatsApp templates to Meta | When Meta verifies the business (by Phase 10) | Waiting on Meta; owner works on this in Phase 10 |
 | Partner signature on `docs/decisions.md` (Q14) | Before Phase 15 | Open |

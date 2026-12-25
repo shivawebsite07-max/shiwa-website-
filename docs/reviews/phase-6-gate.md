@@ -1,0 +1,71 @@
+# Phase 6 gate: payments and order integrity
+
+# First run (25 Dec 2026)
+
+**Verdict: GATE FAILED,** on one point: nobody has paid in Razorpay's real window yet (item 12). No test fails, and no fault is known in what is built.
+The code checked is commit `594aece`; after it only documents changed. Nothing was fixed during the audit.
+
+"Walk" = the running shop (development mode) in a real browser, phone and desktop: test cart, cash order, order page, cancel; Pay with a real order at Razorpay's test account and a stand-in for its window.
+Specs are in `apps/backend/integration-tests/http`.
+
+## Milestone
+
+| # | Item | Result | Evidence |
+|---|---|---|---|
+| 1 | Design ADR approved by the owner and read by the independent reviewer | PASS / OPEN: the reviewer | ADR 0024, accepted 24 Dec 2026. The owner chose the review (C.5) after the phase |
+| 2 | Razorpay provider: order for the server's amount, status, webhook mapping, refund call | PASS / NOT TESTABLE YET: refund (7.2) | `razorpay.spec.ts` 11 of 11; `check-razorpay.ts` made and read a ₹1 order in the real test account today |
+| 3 | Stock holds: atomic, expire, every minute, to the order without a gap (T07, T42) | PASS | `stock-race.spec.ts` 8 of 8: 50 people, one gets it, 49 "sold out"; `holds.spec.ts` 20 of 20: "from hold to order: no moment without a reservation" |
+| 4 | Webhook: signature, unique log, fast answer, queue (T29, T39) | PASS / NOT TESTABLE YET: a real message (2B.2) | `webhooks.spec.ts` 25 of 25: three times, and twenty at once: worked on once. Razorpay delivers nothing to the quick tunnel (ADR 0026) |
+| 5 | Confirming in one transaction; amount and currency checked (T09, T33) | PASS | `confirm.spec.ts` 18 of 18: order, status, ledger row and invoice number together or not at all; no gaps |
+| 6 | Status machine with history; unpaid orders close at 60 minutes (T12) | PASS | `order-ops.spec.ts` 7 of 7: every pair of statuses, by the code and by the database; `confirm.spec.ts`: "T12 part 2" |
+| 7 | Retry and change of method: one order, one payment (T10); browser closed (T11); crash (T31) | PASS | `late-payments.spec.ts` 14 of 14; `confirm.spec.ts`: "T31, N7: it stops at any step …" |
+| 8 | Second payment (T30) and late payment (T32) go back by themselves | PASS / NOT TESTABLE YET: sending the money (7.2) | `late-payments.spec.ts`: refund asked for once, alert, message, apology coupon. The owner sends it by hand until 7.2 |
+| 9 | Cash: placed, confirm or cancel, cancelled after 24 h (T14); cancel before dispatch (OP-04) | PASS / NOT TESTABLE YET: WhatsApp buttons (10.2), sending the refund (7.2) | `cod.spec.ts` 15 of 15; walk: cash order placed and cancelled |
+| 10 | Regular checks write exceptions and alert | PASS | `reconciliation.spec.ts` 11 of 11; `reconcile-razorpay.ts 168` read the real test account: 1 payment (a payment link), nothing missing |
+| 11 | Counter sale against an online payment: one wins (T42) | PASS | `counter-sales.spec.ts` 6 of 6, `stock-race.spec.ts`: 20 rounds |
+| 12 | A real Razorpay test payment on the test page, webhook through the tunnel | **FAIL: not done** / NOT TESTABLE YET: the webhook (2B.2) | The page works up to Razorpay's window (walk; `test-page.spec.ts` 3 of 3). This machine can't reach `checkout.razorpay.com`. It needs the owner's computer: `docs/payment-test-script.md` |
+
+## Checks
+Integration 35 files, 397 passed · unit 725 / 186 / 72 · database 3 · `money.ts` 100% · browser 22 of 22 · repo scripts, types, lint (0 errors), format, pins, audit, trace, postponed work: OK.
+Migrations of Phase 6 on a new database: forward, fully back, forward again (13 tables with their triggers).
+In the full run `messages` and `login` failed first: a test run that had been stopped halfway was still going and emptied their queues. Alone, both pass (21 and 47).
+
+GitHub's result for the commit with this report is told to the owner in the chat, and stands next to the commit.
+
+## Requirements of this phase that aren't "done + tested"
+| What | IDs | Waits for |
+|---|---|---|
+| Pages of the shop | CO-06, CO-10, CO-11, T10, T12 (the API is proven) | 13.3 |
+| Screens for staff | AD-03, AD-17, AD-21, T24 | Phase 11 |
+| Sending refunds, credit note | OP-04, T20, T30, T32, T39 | 7.2, Phase 8 |
+| WhatsApp buttons and messages, invoice | OP-05, T09, T14 | Phases 8 and 10 |
+| A real webhook | T11 | 2B.2 |
+| Only the repeat before launch | T29, T31, T33, T42 | Phase 14 |
+
+Done and tested: T07.
+
+## Debt and shortcuts
+Each one is in `docs/later.md` under the task named here.
+
+| Risk | Item | Planned |
+|---|---|---|
+| High | Only its author has checked the money code of Phases 5 and 6 | C.5, before 7.1 |
+| High (before launch) | No real message from Razorpay has ever arrived. Until then the browser's report and the check every 15 minutes carry it | 2B.2 |
+| High (before launch) | Refunds are only asked for; a person sends them | 7.2 |
+| Medium | The ledger lacks double and late payments and refunds sent by hand | 7.1 |
+| Medium | Every staff login may cancel paid orders, mark refunds as sent and close open points. Today only the owner has a login | 11.1 |
+| Medium | No pages for staff yet: call list, orders on hold, open points only as API | 11.3 |
+| Medium | Texts of the order messages are drafts | Owner, before 10.1 |
+| Low | Whoever comes back just before the 15 minutes are over gets a payment window for a few seconds | 13.3 |
+| Low | Guests can't cancel on their page yet | 13.3 |
+| Low | Marking a refund as sent doesn't check that the refund id belongs to the payment (the amount is checked) | 7.2 |
+| Low | A paid order that is cancelled keeps its invoice number | 8.1, with the CA |
+| Low | Seven older routes ignore unknown fields; no limit on reading totals and payment status | 12.1 |
+| Low | The test page is temporary | 13.3 |
+
+`docs/later.md`, "Phase 6, whole phase": still open there are the owner's 10 scenarios and the review C.5. All else there is information.
+
+## To pass
+1. **The owner** goes through the 10 scenarios (45 minutes). Whatever looks different is fixed.
+2. **C.5** in a new chat, on payments, holds, webhooks, confirmation and the regular checks. Blockers and critical findings are fixed.
+3. This gate once more.

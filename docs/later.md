@@ -59,6 +59,7 @@ Ask each one once, when it is due, and not before. Until then use the placeholde
 | Before 7.1 | Razorpay dashboard, Account & Settings: is "direct settlement" (or "Settle to bank directly") on? | Built to work either way (ADR 0024, 3.4) |
 | Before 8.1 | CA: the four points at the end of `docs/pricing.md`, the GSTIN and rates (Q4, Q13), the invoice number (Q5), how long invoices are kept, whether a QR code is needed on the invoice | 3% and HSN 7117 everywhere; 72 months; no QR code |
 | Before 9.1 | Same-day pincodes | Empty list, so same-day isn't offered |
+| Before 10.1 | Are the texts of the order messages right (confirmed, cash order placed, cancelled, payment open, money goes back)? Read them in the test inbox during the 10 scenarios | Drafts (`apps/backend/src/messaging/order-templates.ts`) |
 | Before 10.1 | WhatsApp set-up at Meta and approved templates; a working email account for the shop | Everything lands in the test inbox |
 | 10.2 | May a COD customer be offered a payment link with a discount? The task says: ask before building | Not built |
 | Before 11.1 | Backup person and their role (Q10) | Owner alone |
@@ -247,6 +248,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - The payment step of checkout only says that online payment isn't open yet (`apps/storefront/src/modules/checkout/components/payment/index.tsx`). Build the ways to pay, Razorpay's
   window and the review of the order. The starter's Stripe and Adyen code is gone. `POST /store/carts/:id/pay` gives everything for the window; pass `timeout_seconds` as `timeout`
   and `hidden_methods` as `config.display.hide` (ADR 0027). While a payment runs, the quantity of the same piece can't be raised: send the customer to payment or let them remove it.
+- The 15 minutes count from the first tap on Pay. Somebody who comes back shortly before the end gets a window that closes after a few seconds (`timeout_seconds`). Show the time that is left, and when it is
+  nearly over, let them wait for a new start instead.
 - Login: designed screens for **email and WhatsApp**, "log out of all devices", add or change a phone or email.
 - PAN field: until it exists, orders above ₹2 lakh can't be paid (ADR 0021).
 - Gift-wrap button (never pre-ticked), list of coupons, bar for free delivery, delivery dates, COD fee next to the choice of payment.

@@ -179,7 +179,7 @@ Gate
 - [~] COD: placed → confirm/cancel → auto-cancel at 24 h (T14); cancel before dispatch asks for the refund (OP-04), sent in 7.2
 - [x] Reconciliation jobs write exceptions and alert
 - [x] Counter sale racing an online payment: only one wins (T42)
-- [ ] Real Razorpay **test** payment locally, webhook through the tunnel
+- [ ] Real Razorpay **test** payment locally (the owner's 10 scenarios). The webhook through the tunnel moved to 2B.2: Razorpay delivers nothing there. First gate run: `docs/reviews/phase-6-gate.md`
 
 ## Phase 7 · Refunds, returns and the money ledger
 
