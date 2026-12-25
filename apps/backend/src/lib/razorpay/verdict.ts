@@ -9,7 +9,7 @@ export type Expected = { gatewayOrderId: string; amountPaise: Paise }
  * - `not_yet`: created or authorized. Razorpay captures by itself; ask again later
  * - `failed`: this try failed. Razorpay can still turn it into `authorized` for 3 days
  * - `refunded`: the money went back
- * - `mismatch`: captured, but for another order, amount or currency. A person decides
+ * - `mismatch`: captured, but for another order, amount or currency, or a part has gone back already. A person decides
  */
 export type Verdict = "paid" | "not_yet" | "failed" | "refunded" | "mismatch"
 
@@ -25,7 +25,8 @@ export function judgePayment(payment: RazorpayPayment, expected: Expected): Verd
     case "captured":
       return payment.order_id === expected.gatewayOrderId &&
         payment.amount === expected.amountPaise &&
-        payment.currency === "INR"
+        payment.currency === "INR" &&
+        !payment.amount_refunded
         ? "paid"
         : "mismatch"
   }

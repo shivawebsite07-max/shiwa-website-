@@ -281,6 +281,32 @@ medusaIntegrationTestRunner({
       ).toEqual([{ reference: foreign.id }])
     })
 
+    it("T33: money that was partly sent back by hand makes no order; for an order that is there it changes nothing", async () => {
+      const { cart } = await readyCart()
+      const { order_id } = await tapPay(cart)
+      const partly = razorpayNow().pay(order_id, { amount_refunded: 100 })
+      expect(await confirm(partly.id)).toBe("mismatch")
+      expect(await once()).toMatchObject({ orders: 0, ledger: 0, invoices: 0, emails: 0 })
+      const open = "select type, reference from checkout_exception"
+      expect(await sql(open)).toEqual([{ type: "payment_mismatch", reference: partly.id }])
+
+      const whole = razorpayNow().pay(order_id)
+      expect(await confirm(whole.id)).toBe("confirmed")
+      whole.amount_refunded = 100
+      expect(await confirm(whole.id)).toBe("confirmed")
+      expect(await once()).toEqual(ONE)
+      expect(await sql(open)).toHaveLength(1)
+    })
+
+    it("rule 8: routes that only show something refuse unknown fields too", async () => {
+      const { cart } = await readyCart()
+      expect((await send(`GET /store/carts/${cart}/payment-status`)).status).toBe(200)
+      expect((await send(`GET /store/carts/${cart}/payment-status?amount=1`)).status).toBe(400)
+      const { headers: staff } = await adminHeaders(getContainer())
+      expect((await send("GET /admin/cod-calls", staff)).status).toBe(200)
+      expect((await send("GET /admin/cod-calls?all=1", staff)).status).toBe(400)
+    })
+
     it("T33, T34: the browser's word is only a hint: wrong signature, foreign cart, extra fields, not captured yet", async () => {
       const { cart } = await readyCart()
       const { order_id } = await tapPay(cart)

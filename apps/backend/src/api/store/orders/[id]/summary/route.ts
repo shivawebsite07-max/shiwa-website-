@@ -3,9 +3,10 @@ import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
 
 import { sqlFrom } from "../../../../../lib/db"
 import { orderSummary } from "../../../../../orders/summary"
-import { notFound } from "../../../../_lib"
+import { noQuery, notFound } from "../../../../_lib"
 
 export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void> {
+  noQuery(req)
   res.setHeader("Cache-Control", "no-store")
   const summary = await orderSummary(sqlFrom(req.scope), String(req.params.id))
   if (!summary) throw notFound("Order")

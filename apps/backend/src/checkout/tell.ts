@@ -278,7 +278,7 @@ const ODD = {
       "Nothing was changed. Look it up in Razorpay's dashboard: was it a payment link or a test?",
   },
   mismatch: {
-    title: "A payment doesn't fit its order: other amount or currency",
+    title: "A payment doesn't fit its order: other amount or currency, or partly sent back",
     details: "No order was made and no money was sent back. Please decide in Razorpay's dashboard.",
   },
 }

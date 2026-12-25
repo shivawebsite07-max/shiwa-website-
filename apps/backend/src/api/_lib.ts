@@ -15,6 +15,9 @@ export function parse<T extends z.ZodTypeAny>(schema: T, value: unknown): z.outp
   return result.data
 }
 
+/** For a route without filters: rule 8, unknown fields are refused */
+export const noQuery = (req: MedusaRequest): void => void parse(z.strictObject({}), req.query)
+
 export const notFound = (what: string): MedusaError =>
   new MedusaError(MedusaError.Types.NOT_FOUND, `${what} was not found`)
 

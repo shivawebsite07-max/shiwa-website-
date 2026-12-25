@@ -263,6 +263,7 @@ describe("what a payment means", () => {
     ["another currency", { currency: "USD" }],
     ["another order", { order_id: "order_AAAAAAAAAAAAAA" }],
     ["no order at all", { order_id: null }],
+    ["a part of it already sent back", { amount_refunded: 1 }],
   ])("captured with %s is a mismatch", (_what, change) => {
     expect(judgePayment({ ...captured, ...change }, expected)).toBe("mismatch")
   })

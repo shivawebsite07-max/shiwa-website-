@@ -340,7 +340,7 @@ for right now is refused: "being paid for online until 14:35". The bestseller bu
 |---|---|
 | Status `captured` | `authorized`/`created`: "not yet", try later. `failed`: note it, nothing else: Razorpay can still turn it into `authorized` for 3 days. `refunded`: note it, no order |
 | Razorpay order id belongs to one of our attempts | `unknown`: exception and alert; money isn't touched |
-| Amount and currency equal the attempt | `mismatch`: no order, exception and alert; a person decides |
+| Amount and currency equal the attempt, and no part has been sent back | `mismatch`: no order, exception and alert; a person decides |
 | The order has no accepted payment yet | Same payment: answer "done". Another one: `duplicate`, refund (T30) |
 | The hold didn't become a **cash** order meanwhile (customer changed the method, then the first UPI payment came through after all) | `duplicate`, refund. The cash order stays as it is |
 | Hold is `active` (even if a few seconds over time) | `expired`: reserve again (3.4). `closed`: 3.4 |

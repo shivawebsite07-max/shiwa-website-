@@ -65,8 +65,11 @@ export async function confirmOrderFromPayment(
     gatewayOrderId: attempt.gatewayOrderId,
     amountPaise: attempt.amountPaise,
   })
-  if (verdict === "mismatch") await noteOdd(container, payment, attempt, source)
-  if (verdict !== "paid") return verdict
+  // Decided before. If a part of it has been sent back since, that changes nothing here
+  const known = verdict === "mismatch" ? await paymentById(sql, payment.id) : undefined
+  const decided = known !== undefined && known.outcome !== "mismatch"
+  if (verdict === "mismatch" && !decided) await noteOdd(container, payment, attempt, source)
+  if (verdict !== "paid" && !decided) return verdict
   try {
     return await withCartLock(container, attempt.cartId, () =>
       settle(container, payment, attempt, source),

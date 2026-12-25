@@ -3,7 +3,7 @@
 Every requirement ID in PRD sections 14 and 17 (GL-01 … AD-23, 137 IDs) and every test T01–T42 from PRD section 22.
 The PRD is the source of truth; the text copies are in `docs/prd/`. Update this file at the end of every task.
 
-Last updated: 24 Dec 2026 (Phase 6). Paths without a folder are under `apps/backend/`; `*.spec.ts` files are in its `integration-tests/http/`.
+Last updated: 25 Dec 2026 (Phase 6). Paths without a folder are under `apps/backend/`; `*.spec.ts` files are in its `integration-tests/http/`.
 
 ## How to read this file
 
@@ -150,7 +150,7 @@ Last updated: 24 Dec 2026 (Phase 6). Paths without a folder are under `apps/back
 | AD-15 | Audit log: every admin action, recording who, what, the old and new values, the time and the IP address. (§17) | Must | P1 | 11 | todo | | |
 | AD-16 | Refund approvals: request, then approve, with the two-person rule and the limit from section 11. (§17) | Must | P1 | 7, 11 (screens) | todo | | |
 | AD-17 | Review queue: some orders are held before packing for a manual check. (§17) | Must | P1 | 6 (lean hold), 11 (screens) | in progress (hold, alert, block on packing and release work; screens in Phase 11) | `src/orders/order-ops.ts`, `src/api/admin/order-ops/`, `src/checkout/signals.ts`, ADR 0021, 0028 | `order-ops.spec.ts`, `confirm.spec.ts`, `checkout-rules.spec.ts`: "AD-17: …" |
-| AD-18 | Exceptions dashboard: reconciliation mismatches, failed jobs and webhooks, orders stuck in a status, failed … (§17) | Must | P1 | 11 (screens) | in progress (list of payment webhooks with the failed ones, API only) | `src/api/admin/payment-events/route.ts` | `webhooks.spec.ts`: "staff can read the log …" |
+| AD-18 | Exceptions dashboard: reconciliation mismatches, failed jobs and webhooks, orders stuck in a status, failed … (§17) | Must | P1 | 11 (screens) | in progress (API only: failed payment webhooks, open points, refund requests and the regular checks) | `src/api/admin/payment-events/`, `checkout-exceptions/`, `refund-requests/`, `reconciliation-runs/`, `payment-checks/`, `src/reconciliation/`, ADR 0029 | `webhooks.spec.ts`: "staff can read the log …"; `late-payments.spec.ts`; `reconciliation.spec.ts` |
 | AD-19 | Packing screen: open the order, enter the tag number for each piece, the weight and photos (video above … (§17) | Must | P1 | 7, 11 (screens) | todo | | |
 | AD-20 | Returns QC screen: check the tag number, weight and condition photos, and record the result. (§17) | Must | P1 | 7 (APIs), 11 (screens) | todo | | |
 | AD-21 | "Sold in store" screen: type or scan the product code, enter the quantity, done in 10 seconds on a phone at … (§17) | Must | P1 | 6 (API), 11 (screens) | in progress (API done; screen in 11.3) | `src/checkout/counter-sale.ts`, `POST /admin/counter-sales`, ADR 0030 | `counter-sales.spec.ts` |
@@ -202,7 +202,7 @@ Last updated: 24 Dec 2026 (Phase 6). Paths without a folder are under `apps/back
 | T38 | Admin or staging opened without a Cloudflare Access login → Blocked before reaching the server | Launch gate | P1 | Task 2B.3; again in 14 | todo | | |
 | T39 | Refund and shipping webhooks arrive out of order → Final status correct; no invalid status move | Launch gate | P1 | Task 6.3, 7.2, 9.3; again in 14 | in progress (payment events in any order give the same result; refunds: 7.2, shipping: 9.3) | `src/checkout/process-event.ts` | `webhooks.spec.ts`: "T39: …" |
 | T40 | k6 load test: 100 shoppers at once with 10 orders a minute, then raised to 3–5× → At 100: errors under 1%, checkout p95 under 1.5 s. | Launch gate | P1 | Task 14.2; again in Before every festive sale | todo | | |
-| T41 | Payment-outage drill: switch hides online payment (AD-22) → A clear message; COD within limits still works; switching back restores payment | Launch gate | P1 | Task 5.1, 11.3; again in 14, 16.4 | in progress (rest designed in ADR 0024; the switch stops online payment on the server and comes back; COD during an outage proven in `cod.spec.ts`; page in 13.3) | `refuseWhilePaymentIsOff` in `src/api/_middlewares.ts` | `settings.spec.ts`: "AD-22: the switches …"; `totals.spec.ts`: "delivery, switches and COD rules …" |
+| T41 | Payment-outage drill: switch hides online payment (AD-22) → A clear message; COD within limits still works; switching back restores payment | Launch gate | P1 | Task 5.1, 11.3; again in 14, 16.4 | in progress (rest designed in ADR 0024; the switch stops online payment on the server and comes back; COD during an outage proven in `cod.spec.ts`; page in 13.3) | `refuseWhileSwitchedOff` in `src/checkout/before-payment.ts` | `settings.spec.ts`: "AD-22: the switches …"; `totals.spec.ts`: "delivery, switches and COD rules …" |
 | T42 | Counter sale entered while an online customer pays for the last unit → Only one sale succeeds; the other side sees "sold out" or is refunded … | Launch gate | P1 | Task 6.4, 6.8; again in 14 | in progress (proven, also through the route; again in 14) | `src/checkout/counter-sale.ts`, `stock.ts` | `stock-race.spec.ts`, `counter-sales.spec.ts`: "T42 …" |
 
 ## Phase 0 · Groundwork (PRD milestone M1)

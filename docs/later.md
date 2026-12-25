@@ -90,7 +90,9 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 
 ### Task 7.1
 - The nightly checks "cash from couriers" and "settlements" run but do nothing (`apps/backend/src/reconciliation/later.ts`): fill them in (ADR 0029).
-- The ledger (`money_ledger`, `apps/backend/src/orders/books.ts`) has only "payment captured" yet.
+- The ledger (`money_ledger`, `apps/backend/src/orders/books.ts`) has only "payment captured" yet, and only for payments that became an order. Missing: money that arrived twice, too late, or
+  that fits no order (`gateway_payment`, outcomes `duplicate`, `sold_out`, `mismatch`, `unknown`), and refunds sent by hand (`refund_request`, status `done`). Without them the ledger can't
+  agree with Razorpay's settlements. Its rule `money_ledger_direction` asks for an order id, which `unknown` payments don't have. Also write these rows for what happened before 7.1.
 
 ### Task 7.2
 - Cancelled orders that were paid online ask for a refund too (reason `order_cancelled`, ADR 0030). T20: then ledger and credit note must be right.
@@ -103,6 +105,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
   and marks them with `POST /admin/refund-requests/:id/done`. Files: `apps/backend/src/api/admin/refund-requests/[id]/done/route.ts`, `apps/backend/src/checkout/gateway-payments.ts`,
   `apps/backend/src/checkout/tell.ts`, `apps/backend/src/modules/order-ops/models/open-points.ts`. The key has at least
   10 characters, only letters, digits, `-` and `_`; repeat with the same body; 409 means "still working" (ADR 0024).
+- Marking a refund as sent by hand checks at Razorpay that enough was sent back, not that the refund id belongs to this payment (`markRefundDone()`, `apps/backend/src/orders/open-points.ts`).
+- A payment that was partly sent back by hand **before** its order was made becomes no order: an open point `payment_mismatch` and an alert (`judgePayment()`). After the order it changes nothing.
 - Refund webhooks are saved and `noted` (`apps/backend/src/checkout/process-event.ts`): compare them with our refunds, by asking Razorpay how the refund is now. T39 for refunds.
 
 ### Task 7.3
@@ -167,7 +171,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 
 ### Task 11.1
 - One line gives roles to all our admin routes: `apps/backend/src/api/_guards/owner-only.ts` lets every staff login through today.
-- Only the owner may import, export, and change prices, settings, coupons, COD blocks and login limits.
+- Only the owner may import, export, and change prices, settings, coupons, COD blocks and login limits. Also: mark refunds as sent and close open points (`/admin/refund-requests/:id/done`,
+  `/admin/checkout-exceptions/:id/resolve`), which every login may do today. Releasing an order on hold has `ownerOnly` already. Decide who may cancel an order that was paid.
 - A checked way for customers who lost their only email or phone (ADR 0014).
 - Addresses typed by staff in the admin aren't checked (ADR 0016).
 
@@ -212,7 +217,9 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 
 ### Task 12.1
 - Independent check of the fixes after the Phase 4 gate and of the money code, if C.5 hasn't covered them.
-- Request limits exist for login, tracking, coupons and pincodes. Missing: reading the totals.
+- Request limits exist for login, tracking, coupons, pincodes and paying. Missing: reading the totals and the payment status.
+- Seven older routes that only show something ignore unknown fields in the address instead of refusing them (rule 8): admin `orders/:id/gift-wrap`, `orders/:id/tax-identity`, `shop-settings`; store
+  `auth/methods`, `customers/me/export`, `settings`; `health/ready`. Nothing is read from them, so it does no harm. `noQuery()` in `apps/backend/src/api/_lib.ts` does it.
 - Checking for many orders from one phone or connection exists (`src/checkout/signals.ts`); don't build it twice.
 
 ### Task 12.3

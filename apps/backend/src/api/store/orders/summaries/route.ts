@@ -3,8 +3,10 @@ import type { AuthenticatedMedusaRequest, MedusaResponse } from "@medusajs/frame
 
 import { sqlFrom } from "../../../../lib/db"
 import { summariesOf } from "../../../../orders/summary"
+import { noQuery } from "../../../_lib"
 
 export async function GET(req: AuthenticatedMedusaRequest, res: MedusaResponse): Promise<void> {
+  noQuery(req)
   res.setHeader("Cache-Control", "no-store")
   res.json({ summaries: await summariesOf(sqlFrom(req.scope), req.auth_context.actor_id) })
 }

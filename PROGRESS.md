@@ -31,6 +31,10 @@
   the real shop: a build with it stops. **The owner's part:** `docs/payment-test-script.md`, 10 scenarios with test cards. Not proven before that: a payment in Razorpay's real window. No real webhook yet (2B.2).
   Not built: a test number without a login code, because a guest needs no code. The list of payments of Razorpay's real test account was read with our own client.
 - On 24 Dec 2026 the owner gave Tasks 6.4 to 6.9 in one go, to be built without a stop for approval between them.
+- **Closing review of 6.4 to 6.9 (25 Dec 2026).** Two things found and corrected, each with a test: a payment that was partly sent back by hand would still have made an order that counts as fully
+  paid; five new routes ignored unknown fields instead of refusing them (rule 8). Three more findings wait in `docs/later.md` (7.1 ledger without double and late payments, 7.2 refund id,
+  11.1 who may do what). Scheduled jobs no longer start by themselves in integration tests (ADR 0004).
+- Next: the gate of Phase 6 (C.4), the owner's 10 scenarios (`docs/payment-test-script.md`), then the independent review C.5 in a new chat, then 7.1.
 - Found by trying Medusa 2.25.1 on a temporary database: its own order completion can make two orders after a crash and refunds a paid
   customer after a short database error, so we build our own from its parts. A CHECK on the stock table would stop the last piece from being
   shipped; a trigger on the reservations is proposed instead. The trial code isn't in the repository.
