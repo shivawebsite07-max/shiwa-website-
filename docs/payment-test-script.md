@@ -24,14 +24,32 @@ The same helps against "Some of your cash on delivery orders aren't confirmed ye
 
 **How each scenario starts:** choose a piece → **Make a new test cart** → look at the total → choose Online or Cash on delivery → **Pay**.
 Part 4 of the page shows what the shop has written down. It refreshes by itself every 4 seconds.
+As long as nobody has paid, "Order" shows `pending_payment` and no time under `placed_at`: that isn't an order yet, only its preparation.
+Each message to the customer comes twice into the test inbox: the email, and "WhatsApp test: …", which shows what WhatsApp would send.
+
+**Which piece, and the amount** (dummy products, normal shop settings). Take a new piece for each scenario: a piece that an earlier order has reserved can't be set to 0 in number 8.
+
+| Nr. | Piece | To pay |
+|---|---|---|
+| 1 and 10 | SJ-RG-9018 | ₹478 |
+| 2 | SJ-RG-9020 | ₹428 |
+| 3 | SJ-CH-9010 | ₹628 |
+| 4 | SJ-CH-9011 | ₹578 |
+| 5 | SJ-BG-9009 | ₹728 |
+| 6 | SJ-MS-9014 | ₹728 |
+| 7 | SJ-ER-9015 | ₹928 |
+| 8 | SJ-ER-9017 | ₹949 |
+| 9 | SJ-PD-9012 | ₹1,027 (with the COD fee) |
+
+Razorpay's window must show the same amount, and no "convenience fee" or "fees breakup". If it does, the customer pays Razorpay's fee: that must be off (`docs/owner-setup.md`, step 6).
 
 **To pay in the test window**
 
 | | Use |
 |---|---|
-| Card that works | `4100 2800 0000 1007`, any later date, any CVV. If a test bank page opens, choose Success. If it asks for a code: `754081` |
-| Card that fails | `4100 2800 0000 0009` (Razorpay: "authentication failed"), or choose Failure on the test bank page |
-| UPI that works / fails | `success@razorpay` / `failure@razorpay` |
+| Card that works | `4100 2800 0000 1007`, any later date, any CVV. If a test bank page opens, choose Success. If it asks for a code: `754081` (any 4 to 10 digits work) |
+| Card that fails | `4100 2800 0000 0009` (Razorpay: "authentication failed"), and choose Failure on the test bank page. If it asks for a code: 3 digits, such as `123` |
+| UPI that works / fails | `success@razorpay` / `failure@razorpay`. In test mode Razorpay counts a UPI payment that you cancel as paid, so cancel only with cards |
 
 "Messages from Razorpay (webhooks)" stays at "None" on your computer. That is known: Razorpay sends nothing to our tunnel. The shop must manage without it, and this is what you test.
 
@@ -44,9 +62,9 @@ Part 4 of the page shows what the shop has written down. It refreshes by itself 
 | 3 | **Paying fails, then works.** New cart, online, card that fails. Then pay in the same window with the card that works | First "failed" with the reason, no order, no money in the money book. Then exactly **one** order |
 | 4 | **Closing the window.** New cart, online, close the window. Tap **Pay** again and pay | "window was closed"; Hold stays "active". The second time the same Razorpay order (`order_…`) under "Ways to pay", then one order |
 | 5 | **Two tabs.** New cart, then open the page in a second tab. Tap **Pay** in both, so that both windows are open. Pay in the first, then in the second | **One** order. Either Razorpay refuses the second payment (good), or it takes it: then "Payments" shows a second line "duplicate", and "Money to send back" has one line |
-| 6 | **The browser disappears.** New cart, online, card that works, and close the whole browser tab in the moment the payment goes through | Nothing for a while. Within about 15 minutes the shop finds the payment by itself: the email arrives, and in admin → Orders there is one new order. Don't want to wait? `pnpm razorpay:reconcile` |
+| 6 | **The browser disappears.** New cart, online, card that works, and close the whole browser tab in the moment the payment goes through | Nothing for a while. Within about 20 minutes the shop finds the payment by itself: the email arrives, and in admin → Orders there is one new order. Faster: `pnpm razorpay:reconcile`, but not before 5 minutes have passed, because it leaves younger payments alone |
 | 7 | **Too late, but the piece is still there.** Shop settings → hold **2** minutes. New cart, tick "Leave the window open…", **Pay**, wait 4 minutes until the hold is "expired", then pay | One order all the same: the piece was free, so the shop took it again |
-| 8 | **Too late, and the piece is gone.** As 7, but while you wait set the stock of this piece to 0 in admin → Inventory. Then pay | Status "money_back", no order · "Money to send back": one line `paid_but_sold` · an email with an apology and a coupon. Afterwards put the stock and the 15 minutes back |
+| 8 | **Too late, and the piece is gone.** As 7, with a piece that you haven't used yet. When the hold is "expired": admin → Inventory → the piece → Locations → ⋯ → Edit → "In stock" **0** → Save. Then pay | Status "money_back", no order · "Money to send back": one line `paid_but_sold` · an email with an apology and a coupon. Afterwards put the stock and the 15 minutes back |
 | 9 | **Cash on delivery.** New cart, Cash on delivery, **Pay**. Then **Cancel order** on the page, twice | First "cod_placed" and an email "We have received your order". Then "cancelled", and the piece is back in stock ("reserved" one lower) |
 | 10 | **A paid order is cancelled.** As 1, then **Cancel order** twice | Order: cancelled · "Money to send back": one line `order_cancelled` with the full amount |
 
@@ -68,4 +86,4 @@ Claude has done these on this page with an imitated Razorpay (25 Dec 2026); you 
 Take a picture of the whole page (part 3 and 4 say what happened, without names or phone numbers) and send it to Claude with the number of the scenario.
 Never send a key or a password.
 
-Sources: [Razorpay's test cards](https://razorpay.com/docs/payments/payments/test-card-details). Only the card `…1007` and the code `754081` have been tried with our account so far.
+Sources: [Razorpay's test cards](https://razorpay.com/docs/payments/payments/test-card-details), [test UPI IDs](https://razorpay.com/docs/payments/payments/test-upi-details), read on 25 Dec 2026. Only the card `…1007` and the code `754081` have been tried with our account so far.
