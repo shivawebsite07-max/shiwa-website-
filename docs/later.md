@@ -85,9 +85,12 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
   it there, the proxy adds it: start with `RAZORPAY_KEY_ID=rzp_test_placeholder`, `RAZORPAY_KEY_SECRET=proxy-injected` and `NODE_USE_ENV_PROXY=1`. So the
   callback's signature can only be tried on the owner's computer (same key in its `.env`, then `pnpm razorpay:check`).
 - Razorpay's Indian pages: add `.md` to the address. How its test account really behaves: ADR 0025.
-- The owner goes through `docs/payment-test-script.md` (10 scenarios with test cards). Until then nobody has paid in Razorpay's real window, and neither the callback's signature with the real
+- **Correct the faults of `docs/reviews/phase-6-review.md`** once the owner allows it: 1a, 1b, 2, then 3 to 9, then the minors 10 to 15 and the points under "Only read, not tried". Take `.failing` away from each test that passes
+  (`review-phase6.spec.ts`, `phase6-edges.spec.ts`). Finding 3 changes ADR 0024 §3.4: decision 9 (`docs/decisions.md` Part 0) wins. Then the gate C.4 again.
+- `docs/owner-setup.md` must say that "customer pays the fee" and "Offers" stay off in Razorpay's dashboard (same review).
+- The owner goes through `docs/payment-test-script.md` (scenarios 1 to 10 with test cards are needed for the gate). Until then nobody has paid in Razorpay's real window, and neither the callback's signature with the real
   secret nor UPI in test mode (`success@razorpay`) is proven. Look at the results before the gate C.4.
-- After the phase: Prompt Book C.5 in a new chat. It must also read ADR 0024 (first 3.3 and E9): the owner skipped the review before the code. The money code of Phase 5 has only been checked by its author.
+- C.5 is done (25 Dec 2026). It read the money code of Phase 5 only where payments use it.
 
 ### Task 7.1
 - The nightly checks "cash from couriers" and "settlements" run but do nothing (`apps/backend/src/reconciliation/later.ts`): fill them in (ADR 0029).

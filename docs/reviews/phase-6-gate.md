@@ -1,5 +1,39 @@
 # Phase 6 gate: payments and order integrity
 
+# Second run (25 Dec 2026, code of `594aece`)
+
+**Verdict: GATE FAILED.** The independent review found one blocker (two forms), one critical and five major faults; tests of our own found two more. All are proven
+by tests: `docs/reviews/phase-6-review.md` (numbers below). Audit only: nothing in the shop's code was changed.
+
+| # | Item | Result | Evidence |
+|---|---|---|---|
+| 1 | Design ADR approved and read by the independent reviewer | PASS | Approved 24 Dec 2026; the reviewer read it (finding 3 is about its §3.4) |
+| 2 | Razorpay provider | PASS / NOT TESTABLE YET: refund (7.2) | `razorpay.spec.ts` 11 of 11; a ₹1 order made and read again in the real test account |
+| 3 | Stock holds: atomic, expire, every minute, no gap (T07, T42) | PASS; minor: 10 | `stock-race.spec.ts` 8 of 8, four times; `holds.spec.ts` 20 of 20; random test, 28 runs |
+| 4 | Webhook: signature, unique log, fast answer, queue (T29, T39) | PASS / NOT TESTABLE YET: a real message (2B.2) | `webhooks.spec.ts` 25 of 25; 39 payments confirmed by message, many of them sent two or three times, while the server was killed 12 times |
+| 5 | Confirming in one transaction; the right amount (T09, T33) | **FAIL: 1a, 1b, 2** | One transaction, currency and amount check hold (`confirm.spec.ts` 18 of 18, four times). But the total itself can be far too low when quantity or coupon change in the moment of Pay |
+| 6 | Status machine with history; closing at 60 minutes (T12) | **FAIL: 6** | `order-ops.spec.ts` 7 of 7. But one Medusa route for staff goes past it |
+| 7 | Retry and change of method: one order, one payment (T10); browser closed (T11); crash (T31) | **FAIL: 4**; also 8, 9 | `late-payments.spec.ts` 14 of 14, four times; 11 payments without a message all became orders. But a crash at one place in a late payment can ask for the money twice. And a corrected email is ignored |
+| 8 | Second payment (T30), late payment (T32) go back | PASS / NOT TESTABLE YET: sending (7.2). Open: 3 | `late-payments.spec.ts`, `phase6-edges.spec.ts` |
+| 9 | Cash: placed, confirm, cancel, 24 h (T14); cancel before dispatch (OP-04) | PASS / NOT TESTABLE YET: buttons (10.2), refund (7.2). Open: 5 | `cod.spec.ts` 15 of 15 |
+| 10 | Regular checks write exceptions and alert | PASS | `reconciliation.spec.ts` 11 of 11; in the running shop the 15-minute check made 8 missing orders and sent the alert |
+| 11 | Counter sale against an online payment (T42) | PASS; minor: 14 | `counter-sales.spec.ts` 6 of 6, four times |
+| 12 | A real test payment in Razorpay's window | **FAIL: not done** / NOT TESTABLE YET: the webhook (2B.2) | Needs the owner's computer: `docs/payment-test-script.md` |
+
+**Checks:** integration 38 files, 425 passed, 13 of them "known to fail" (the faults) · unit 725 / 186 / 72 · browser 22 of 22 · `money.ts` 100% · types, lint (0 errors), format, pins, audit, repo
+scripts, trace, postponed work: OK. Migrations and database tests: as in the first run, nothing changed since. The first run's commit was green on GitHub (all three jobs).
+
+**Requirements not "done + tested":** as in the first run. T33 and T35 passed before and are now open again because of 1a, 1b and 2.
+
+**Debt:** the table of the first run still holds, without its first line (C.5 is done). The faults aren't debt: they are corrected before the gate.
+
+## To pass
+1. Correct 1a, 1b, 2 (blocker, critical), and with them the majors 3 to 9. The minors 10 to 15 are small; best in the same go.
+2. The owner does scenarios 1 to 10 of `docs/payment-test-script.md`.
+3. This gate once more.
+
+---
+
 # First run (25 Dec 2026)
 
 **Verdict: GATE FAILED,** on one point: nobody has paid in Razorpay's real window yet (item 12). No test fails, and no fault is known in what is built.

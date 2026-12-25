@@ -1,6 +1,6 @@
-# Trying out payments yourself: 10 scenarios
+# Trying out payments yourself: 16 scenarios
 
-For the owner. About 45 minutes. No real money moves: everything runs in Razorpay's **test mode**, on your own computer.
+For the owner. About 75 minutes: 45 for 1 to 10, which the gate of Phase 6 waits for, and 30 for 11 to 16. No real money moves: everything runs in Razorpay's **test mode**, on your own computer.
 The page for it is a bare tool, not the design of the shop. It doesn't exist in the real shop (`docs/adr/0031-payment-test-page.md`).
 
 ## Before you start (once)
@@ -18,6 +18,8 @@ pnpm razorpay:check
 4. Open http://localhost:8000/dev/checkout-harness and, in a second tab, the test inbox for emails: http://localhost:8025.
 
 You don't need to log in or enter a code: the page buys as a guest.
+All test carts have the same buyer. After three payments that you started and didn't finish, the shop says "You have already started other payments": wait 15 minutes, or open "Test
+address and phone" and change **both** the email (for example `second.buyer@example.com`) and the mobile number (9000000002).
 
 **How each scenario starts:** choose a piece → **Make a new test cart** → look at the total → choose Online or Cash on delivery → **Pay**.
 Part 4 of the page shows what the shop has written down. It refreshes by itself every 4 seconds.
@@ -46,6 +48,18 @@ Part 4 of the page shows what the shop has written down. It refreshes by itself 
 | 8 | **Too late, and the piece is gone.** As 7, but while you wait set the stock of this piece to 0 in admin → Inventory. Then pay | Status "money_back", no order · "Money to send back": one line `paid_but_sold` · an email with an apology and a coupon. Afterwards put the stock and the 15 minutes back |
 | 9 | **Cash on delivery.** New cart, Cash on delivery, **Pay**. Then **Cancel order** on the page, twice | First "cod_placed" and an email "We have received your order". Then "cancelled", and the piece is back in stock ("reserved" one lower) |
 | 10 | **A paid order is cancelled.** As 1, then **Cancel order** twice | Order: cancelled · "Money to send back": one line `order_cancelled` with the full amount |
+
+### Six more: what the shop must refuse
+Claude has done these on this page with an imitated Razorpay (25 Dec 2026); you do them with the real window.
+
+| Nr. | Do this | You should see |
+|---|---|---|
+| 11 | **The last piece.** Admin → Inventory: set a piece to 1 more than "Reserved". Open the page in a normal window and in a private window (Ctrl+Shift+N). Make a cart with this piece in both. Tap **Pay** in the first, then in the second | The first gets the window. The second: "Refused (sold_out): … has just sold out … Nothing was charged." |
+| 12 | **The price changes.** Make a cart and leave the page open. In admin, change the price of this piece. Go back and tap **Pay** without reloading | "Refused (total_changed)", then the new total and "The price of … changed from … to …". No window opens |
+| 13 | **The three switches.** Make a cart. Shop settings → switch **Online payment** off, tap **Pay**. Then the same with **Cash on delivery** and with **Checkout is open** | Each time "Refused" with the reason, although the page was open before. Switch everything on again |
+| 14 | **Too much for cash.** A cart worth more than ₹5,000 (choose a quantity of 10), Cash on delivery | "Cash on delivery is available up to ₹5,000. Please pay online." and Pay is refused |
+| 15 | **Too many open payments.** Four new carts, one after the other: Online, **Pay**, close the window | The fourth: "Refused (too_many_open)". After 15 minutes it works again |
+| 16 | **An order to check.** Shop settings → Order checks → "orders this often": **2**. Pay one more order | Order: "on_hold" instead of "paid", because you have ordered today already. Set it back to 100 |
 
 **About the money to send back:** until Task 7.2 the shop only writes down that money must go back, and warns you. You send it yourself in Razorpay's dashboard (runbook 4, step 3).
 
