@@ -106,8 +106,8 @@
 - Version pins: `pnpm pins:check` (CI and Docker images, `.nvmrc` and the ADR 0002 majors must agree; run in CI)
 - Dependency audit: `pnpm audit:check` (fails on high/critical not in audit-allowlist.json, or past its reviewBy);
   tests of repo scripts: `pnpm test:scripts`
-- CI: .github/workflows/ci.yml (actions pinned by SHA; E2E on main or PRs labelled "e2e"). Owner settings:
-  docs/github-setup.md
+- CI: .github/workflows/ci.yml (actions pinned by SHA; E2E on main or PRs labelled "e2e"). The big tests run in 7 parts at the same time, and one job
+  stands for them all; another number of parts means the list and `--shard` together (a test checks). Owner settings: docs/github-setup.md
 - Build both apps: `pnpm build` (the storefront build needs the backend running)
 - Phase 2A tools (need `pnpm dev:up`): `pnpm email:test you@example.com` (Mailpit, or Gmail per infra/email/README.md),
   `pnpm alert:test` (Telegram owner alert), `pnpm storage:test` (photo storage: local, or R2 with FILE_STORAGE=s3 in .env), `pnpm tunnel:up` / `tunnel:down` / `tunnel:check` (quick tunnel behind

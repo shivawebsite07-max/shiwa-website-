@@ -101,7 +101,6 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - On the owner's computer a Postgres 16 service of Windows answers at port 5432, so `pnpm test:integration` is refused there ("password authentication failed"). Start a Postgres of your own from the same image on another port and set
   `DB_PORT`, `DB_PASSWORD`, `DATABASE_URL`, `TEST_DATABASE_URL` and `REDIS_URL` for the run (26 Dec 2026), or ask the owner whether that service may be stopped.
   With all 750 unit tests at once, two slow ones (`telegram.test.ts`, `gst.test.ts`) can pass their limit of 5 seconds there; alone, or with `--testTimeout 60000`, they pass.
-- GitHub's big test run took 38 minutes on 26 Dec 2026 (21 to 25 the day before) and is stopped after 45 (`.github/workflows/ci.yml`). Before it gets many more tests, split it into two jobs, after asking the owner.
 
 ### Task 7.2
 - Cancelled orders that were paid online ask for a refund too (reason `order_cancelled`, ADR 0030). T20: then ledger and credit note must be right.

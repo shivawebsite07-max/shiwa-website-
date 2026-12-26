@@ -139,6 +139,8 @@ The owner said: "Yes, fix them". All findings of `docs/reviews/phase-1-5-second-
 - Admin: gift wrap and PAN say when they can't be loaded, all redirects with a search, plain words on the page Coupons.
 - GitHub runs the browser tests of the payment test page too. The one that opens Razorpay's window needs test keys and is left out there, with a note.
 - Two new migrations: run `pnpm db:migrate` (or `pnpm dev:up`).
+- **GitHub's big tests in 7 parts** (26 Dec 2026, asked for by the owner): 45 groups over 6 machines, the builds and browser tests on a seventh. The job "Integration tests, builds, E2E" that `main` requires is
+  green only if all seven are. Every group still runs, each in exactly one part (`scripts/ci-parts.test.mjs`). Before: 36 minutes.
 
 ### Second audit of Phases 1 to 5 (26 Dec 2026)
 Gate C.4 for each phase and review C.5 once more, on `main` (`7f7c64b`, Phase 6 included): `docs/reviews/phase-1-5-second-audit.md`. No shop code was changed; the owner wants the corrections afterwards.
