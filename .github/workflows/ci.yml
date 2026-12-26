@@ -159,6 +159,8 @@ jobs:
         working-directory: apps/backend
         env:
           ADMIN_DISABLED: "true"
+          # The test page for payments (ADR 0031), for its E2E tests. Only here: test-page.spec.ts sets it by itself
+          DEV_HARNESS: "true"
         run: |
           pnpm exec medusa db:migrate
           pnpm exec medusa exec ./src/scripts/seed-base.ts
@@ -176,9 +178,19 @@ jobs:
             echo "NEXT_PUBLIC_DEFAULT_REGION=in"
             echo "NEXT_PUBLIC_BASE_URL=http://localhost:8000"
             echo "NEXT_PUBLIC_TURNSTILE_SITE_KEY=1x00000000000000000000AA"
+            # Without the first line a build counts as the real shop, and the second line stops it (ADR 0031)
+            echo "NEXT_PUBLIC_APP_ENV=development"
+            echo "DEV_HARNESS=true"
           } > apps/storefront/.env.local
       - name: Build the storefront
         run: pnpm --filter @shiva/storefront build
+      - name: Dummy products for the E2E tests
+        if: env.RUN_E2E == 'true'
+        working-directory: apps/backend
+        run: |
+          SAMPLE="$GITHUB_WORKSPACE/catalogue/sample"
+          pnpm exec medusa exec ./src/scripts/seed-catalogue.ts
+          pnpm exec medusa exec ./src/scripts/import-catalogue.ts "$SAMPLE/products-dummy.csv" "$SAMPLE/images" confirm publish
       - name: Install the E2E browser
         if: env.RUN_E2E == 'true'
         run: pnpm --filter @shiva/storefront exec playwright install --with-deps chromium
