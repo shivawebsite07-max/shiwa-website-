@@ -42,6 +42,32 @@ test files whose names begin with `audit-`. They are in a separate copy (`~/shiv
 | 21 | Minor (tests) | On the owner's computer one test of the messages always fails: a closed connection answers only after 8 seconds there (Windows' "mirrored" network), the test waits 2.5 | `integration-tests/http/messages.spec.ts:178` | Proven: 20 of 21 twice there, 21 of 21 in a container and on GitHub | Wait longer |
 | 22 | Minor, before the load test (14.2) | **Many buyers of one and the same piece in the same second wait in one queue, for 4 seconds at most.** On the owner's computer 13 to 15 of 20 cash orders got through; the others read "Many people are buying right now. Nothing was charged. Please try again." Nothing is sold twice. It matters when one piece becomes very popular, and the future server may be no faster | `checkout/stock.ts:24` (`STOCK_WAIT_S`), `checkout/start-payment.ts:124`; test `review-phase6.spec.ts:411` | Proven: that test failed 3 of 3 times there, also alone; green on GitHub | Measure it on the real server in 14.2; do less inside the lock, or let the page try again by itself |
 
+## Corrections
+
+The owner said on 26 Dec 2026: "Yes, fix them". Corrected the same day, on the branch `claude/second-audit-fixes`; ADR 0033.
+
+| # | What was done | Guarded by |
+|---|---|---|
+| 1 | Not as proposed: the coupon stays free after 15 minutes, but a payment that comes later must claim it again. Used up: the money goes back (`coupon_used`). So nobody loses a coupon to a window that was left open | `audit-coupon-once.spec.ts` (7) |
+| 2 | Every window keeps the end it had when it was replaced (`checkout_attempt.held_until`) | `audit-old-price.spec.ts` (5) |
+| 3 | Login asks for a running hold | `audit-login-cart.spec.ts` |
+| 4 | The last pieces: 45 minutes, then a pause of 15 for the same person | `holds.spec.ts` (4 new) |
+| 5 | Neutral text with links; the final text in Task 13.2 | – |
+| 6, 7 | The answer of the shop is shown, on the product page, in the cart and with addresses and delivery | – |
+| 8 | The import writes the difference, inside the lock | `import.spec.ts` (1 new) |
+| 9 | Both boxes say that they couldn't be loaded | – |
+| 10 | 50 on a page, with a search | `admin-catalogue.spec.ts` |
+| 11 | Base metal, closure, care notes and the disclosure line are checked, in the sheet and in admin | `catalogue.test.ts`, `test_validate_catalogue.py` |
+| 12, 13 | Named or removed | `check_later.py` |
+| 14 | Corrected. The domain: all later records say it isn't bought; the owner confirms it when it is due | `check_trace.py` |
+| 15 | One check before all routes | `audit-odd-input.spec.ts`, `odd-input.test.ts` |
+| 16, 17 | `en-IN`; link to `/contact` | – |
+| 18 | The table and the total share the width; every number once | – |
+| 19 | The form checks the same limits as the server and explains them | `coupon-form.test.ts` |
+| 20 | The page is on in that job, with the dummy products. Only the two tests that need Razorpay's keys are left out, with a note | the tests themselves |
+| 21 | Waits up to 20 seconds | `messages.spec.ts` |
+| 22 | **Open:** measure it on the real server, `docs/later.md`, Task 14.2 | – |
+
 ## What was tried and held
 
 - **An order without paying, or with another amount:** refused in every way that was read or tried; the order is made only after our server has asked Razorpay itself.

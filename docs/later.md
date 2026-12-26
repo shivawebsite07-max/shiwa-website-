@@ -69,6 +69,7 @@ Ask each one once, when it is due, and not before. Until then use the placeholde
 | Before 13.2 | Real data and photos of the first products; are "New" for 30 days, "Bestselling" over 90 days and popular searches from 3 visitors right? | Dummy products; these numbers |
 | Before 13.3 | Price of gift wrap with a card, one price per order | Not offered |
 | Before 13.3 | May the privacy policy say "registered email or phone number"? May a deletion start at once, without days to change one's mind? | Text unchanged; starts at once |
+| Before the domain is connected (Phase 2A gate) | Is the domain bought, and which name is it? The records contradicted each other (second audit, finding 14) | Not bought; `*.pages.dev` |
 | Before 14.1 | India Post's full pincode file, loaded with `pnpm pincodes:import` (`docs/pincode-list.md`) | 10 sample pincodes, all others are refused |
 | Before 15.1 | Value of the soft-launch thank-you coupon | None |
 | Before launch | CA: Form 97 and how long PANs are kept (Q16). Lawyer: prior-price wording and the `LAWYER:` notes in `content/policies/`. Partner's signature (Q14) | Orders without a PAN wait for staff; drafts |
@@ -94,7 +95,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ### Task 7.1
 - The nightly checks "cash from couriers" and "settlements" run but do nothing (`apps/backend/src/reconciliation/later.ts`): fill them in (ADR 0029).
 - The ledger (`money_ledger`, `apps/backend/src/orders/books.ts`) has only "payment captured" yet, and only for payments that became an order. Missing: money that arrived twice, too late, or
-  that fits no order (`gateway_payment`, outcomes `duplicate`, `sold_out`, `too_late`, `mismatch`, `unknown`), and refunds sent by hand (`refund_request`, status `done`). Without them the ledger can't
+  that fits no order (`gateway_payment`, outcomes `duplicate`, `sold_out`, `too_late`, `coupon_used`, `mismatch`, `unknown`), and refunds sent by hand (`refund_request`, status `done`). Without them the ledger can't
   agree with Razorpay's settlements. Its rule `money_ledger_direction` asks for an order id, which `unknown` payments don't have. Also write these rows for what happened before 7.1.
 
 - On the owner's computer a Postgres 16 service of Windows answers at port 5432, so `pnpm test:integration` is refused there ("password authentication failed"). Start a Postgres of your own from the same image on another port and set
@@ -204,13 +205,6 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Low-stock alert (AD-02); its limit is a setting. Texts of the category pages (PL-06).
 - Reports about coupons (AD-08). The number of uses is there.
 
-### Phases 1 to 5, still open: corrections of the second audit (26 Dec 2026)
-Nothing is corrected yet: the owner wanted the whole audit first. All findings, places and proposals: `docs/reviews/phase-1-5-second-audit.md`. Before Task 7.1:
-- **Finding 1 (critical, T35):** a once-only coupon can be used again after 15 minutes (`apps/backend/src/offers/facts.ts`). `audit-coupon-once.spec.ts` fails until then.
-- **Finding 2 (major, T33):** an old, lower total stays payable (`checkout/confirm-payment.ts`, `start-payment.ts`). `audit-old-price.spec.ts` fails until then.
-- Findings 3 (login during a payment, `audit-login-cart.spec.ts`), 4 (holding the last pieces), 15 (odd input, `audit-odd-input.spec.ts`), and 8 to 14, 19 to 21.
-- Before launch at the latest (the pages are built again in Phase 13): findings 5, 6, 7, 16, 17, 18.
-
 ### Phase 2A, still open
 - The gate waits for the domain: site live on it, Resend domain, fixed tunnel (`infra/cloudflare/README-2A.md`, part 10).
 - Test alert (`pnpm alert:test`), a Sentry test error and `pnpm tunnel:up` once on the owner's computer.
@@ -241,7 +235,7 @@ Nothing is corrected yet: the owner wanted the whole audit first. All findings, 
 - Monitor of the checkout page: address in `infra/cloudflare/README-2A.md`, from Phase 13.
 
 ### Task 12.1
-- Independent check of the fixes after the Phase 4 gate, of the corrections after the review of Phase 6 (ADR 0032: only their author has looked at them) and of the money code that C.5 didn't read.
+- Independent check of the fixes after the Phase 4 gate, of the corrections after the review of Phase 6 and after the second audit (ADRs 0032 and 0033: only their author has looked at them) and of the money code that C.5 didn't read.
 - Request limits exist for login, tracking, coupons, pincodes and paying. Missing: reading the totals and the payment status.
 - Seven older routes that only show something ignore unknown fields in the address instead of refusing them (rule 8): admin `orders/:id/gift-wrap`, `orders/:id/tax-identity`, `shop-settings`; store
   `auth/methods`, `customers/me/export`, `settings`; `health/ready`. Nothing is read from them, so it does no harm. `noQuery()` in `apps/backend/src/api/_lib.ts` does it.
@@ -264,6 +258,7 @@ Nothing is corrected yet: the owner wanted the whole audit first. All findings, 
 ### Task 13.2
 - Real products replace the 20 dummy ones.
 - A subscriber for `catalogue.revalidate`, so changes show at once (`apps/backend/src/catalogue/events.ts`, ADR 0008).
+- The tab "Delivery and returns" on the product page only links to `/shipping` and `/returns`. Write its real text from the settings and decision 12 (second audit, finding 5).
 - Category banner (PL-06). Product page: pincode box, delivery date, offers, countdown only when the end is real (PD-09, PD-16, OF-03).
 - The line about the source of the pincode list on the terms page (`docs/pincode-list.md`).
 

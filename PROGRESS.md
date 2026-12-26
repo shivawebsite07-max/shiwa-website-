@@ -129,11 +129,22 @@ AD-13, AC-01, TR-01, T32 (coupon part). ADRs 0014, 0015, 0018, 0022.
   follow the settings. **For Phase 10:** Meta's WhatsApp template names 5 minutes as fixed text; admin says so.
 - One new column (`coupon_terms.given_for`), migration tried forward, back and forward. No new packages.
 
+### Corrections after the second audit (26 Dec 2026)
+The owner said: "Yes, fix them". All findings of `docs/reviews/phase-1-5-second-audit.md` except 22, which can only be measured on the real server (Task 14.2). ADR 0033; table "Corrections" in the report.
+- **A coupon for one use gives its discount once,** also when several payment windows are paid late (T35). A late payment whose coupon was used up goes back, with a message to the customer.
+- **An old total ends with its own window** (T33, decision 9). Tapping Pay again no longer keeps it alive.
+- **The last pieces:** after 45 minutes without paying, the same person waits 15 minutes, so that others get a chance.
+- Login during a payment, stock while importing, odd requests (400 instead of 500), metal words in all texts of a product (rule 19).
+- Shop: refusals are shown when adding and changing pieces, prices as ₹1,24,999, honest text about delivery and returns, the cart fits on a phone, leftovers of the starter removed.
+- Admin: gift wrap and PAN say when they can't be loaded, all redirects with a search, plain words on the page Coupons.
+- GitHub runs the browser tests of the payment test page too. The one that opens Razorpay's window needs test keys and is left out there, with a note.
+- Two new migrations: run `pnpm db:migrate` (or `pnpm dev:up`).
+
 ### Second audit of Phases 1 to 5 (26 Dec 2026)
 Gate C.4 for each phase and review C.5 once more, on `main` (`7f7c64b`, Phase 6 included): `docs/reviews/phase-1-5-second-audit.md`. No shop code was changed; the owner wants the corrections afterwards.
 - **Verdicts:** 1, 3 and 4 passed. 2A failed as before (domain and owner steps). 5 failed on T35.
 - **One critical fault** (a once-only coupon can be used again after 15 minutes) and **one major** (an old, lower total stays payable for as long as somebody goes on tapping Pay). 20 minor ones.
-- New tests that fail on purpose until the corrections: `audit-coupon-once`, `audit-old-price`, `audit-login-cart`, `audit-odd-input` (two each).
+- New tests that failed on purpose until the corrections: `audit-coupon-once`, `audit-old-price`, `audit-login-cart`, `audit-odd-input` (two each).
 
 ### Corrections after the audit (25 Dec 2026)
 Findings 4, 5, 7, 10, 11 and 12 of `docs/reviews/phase-1-5-audit.md` (table "Corrections"). The owner said: "Fix the new faults". ADRs 0006, 0007 and 0021 extended.
