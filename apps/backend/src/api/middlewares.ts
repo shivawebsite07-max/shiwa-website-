@@ -12,6 +12,7 @@ import { guardCustomerSession, staffLoginOnly } from "../auth/session"
 import { Refusal } from "../checkout/refusal"
 import { reportRequestError } from "../lib/sentry"
 import { invitedStaffOnly } from "../auth/staff-invite"
+import { refuseOddInput } from "./_guards/odd-input"
 import { guardOwnership } from "./_guards/ownership"
 import { ownerOnly } from "./_guards/owner-only"
 import {
@@ -20,6 +21,7 @@ import {
   checkReopenedPriceList,
   checkSavedAddress,
   closedRoute,
+  knownDelivery,
   limitPerMinute,
   noteWhoChangedPrices,
   refusePromoCodes,
@@ -62,6 +64,11 @@ const reportingErrorHandler: MedusaErrorHandlerFunction = (error, req, res, next
 export default defineMiddlewares({
   errorHandler: reportingErrorHandler,
   routes: [
+    // Before everything that asks the database, also before the logins
+    ...["/store/{*splat}", "/admin/{*splat}", "/auth/{*splat}"].map((matcher) => ({
+      matcher,
+      middlewares: [refuseOddInput],
+    })),
     // Logins and ownership (Tasks 4.2 and 4.3, ADRs 0014 and 0015). The first two run before everything else on these paths.
     {
       matcher: "/store/{*splat}",
@@ -100,6 +107,11 @@ export default defineMiddlewares({
     ...["/store/carts", "/store/carts/:id/line-items", "/store/carts/:id/line-items/:line_id"].map(
       (matcher) => ({ method: ["POST" as const], matcher, middlewares: [wholePieces] }),
     ),
+    {
+      method: ["POST"],
+      matcher: "/store/shipping-options/:id/calculate",
+      middlewares: [knownDelivery],
+    },
     // Coupons (Task 5.5, ADR 0022): only our own routes and our own admin page, and nobody can guess codes for long
     ...["/store/carts", "/store/carts/:id"].map((matcher) => ({
       method: ["POST" as const],

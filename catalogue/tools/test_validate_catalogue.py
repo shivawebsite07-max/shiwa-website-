@@ -126,6 +126,20 @@ class Rules(unittest.TestCase):
         ]:
             with self.subTest(phrase=phrase):
                 self.assertError({**self.necklace, "description": phrase}, "PD-07")
+        for column, text in [
+            ("base_metal", "925 silver"),
+            ("base_metal", "Silver"),
+            ("closure", "Sterling hook"),
+            ("care_notes", "Hallmarked. Keep dry."),
+        ]:
+            with self.subTest(column=column, text=text):
+                self.assertError({**self.necklace, column: text}, "PD-07")
+
+    def test_names_of_metals_that_are_no_claim(self):
+        for metal in ["German silver", "Silver plated copper", "Brass alloy"]:
+            with self.subTest(metal=metal):
+                errs, _ = check({**self.necklace, "base_metal": metal})
+                self.assertEqual([e for e in errs if "PD-07" in e], [])
 
     def test_bare_gold_is_a_warning(self):
         _, warns = check({**self.necklace, "description": "Looks like gold."})

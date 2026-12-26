@@ -296,6 +296,16 @@ medusaIntegrationTestRunner({
       expect((await add("/b/", "https://evil.example/")).status).toBe(400)
       const listed = await api.get("/admin/redirects", admin)
       expect(listed.data.count).toBe(2)
+      // The page shows them in parts, with a search (audit of Phases 1 to 5, finding 10)
+      const found = async (query: string) => {
+        const { data } = await api.get(`/admin/redirects?${query}`, admin)
+        return [data.count, data.redirects.map((row: { from_path: string }) => row.from_path)]
+      }
+      expect(await found("limit=1&offset=1")).toEqual([2, ["/old-page/"]])
+      expect(await found("q=OLDER")).toEqual([1, ["/older-page/"]])
+      expect(await found("q=rings")).toEqual([2, ["/older-page/", "/old-page/"]])
+      expect(await found("q=%25")).toEqual([0, []])
+      expect(await found("q=old_page")).toEqual([0, []])
       for (const row of listed.data.redirects) {
         expect((await api.delete(`/admin/redirects/${row.id}`, admin)).status).toBe(200)
       }

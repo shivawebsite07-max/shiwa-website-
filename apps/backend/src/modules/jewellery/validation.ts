@@ -9,8 +9,10 @@ import {
   SIZES,
   STONES,
   STYLES,
+  disclosureProblem,
   findBannedClaim,
   findCountry,
+  findMetalClaim,
   readProductCode,
   youtubeVideoId,
 } from "../../lib/catalogue"
@@ -44,14 +46,14 @@ export const productDetailsSchema = z
     finish_plating: z
       .string()
       .refine((v) => (FINISHES as readonly string[]).includes(v), "is not in the list"),
-    base_metal: text(120),
+    base_metal: text(120).refine((v) => !findMetalClaim(v), HONEST),
     stones: fromList(STONES, 1),
     colours: fromList(COLOURS, 1),
     set_contents: text(300).refine(honest, HONEST),
     net_quantity_text: text(120),
     weight_dg: z.number().int().positive().max(999_999),
     dimensions_text: optionalText(300),
-    closure: optionalText(120),
+    closure: optionalText(120).refine(honest, HONEST),
     anti_tarnish: z.boolean(),
     country_of_origin_code: z
       .string()
@@ -59,11 +61,14 @@ export const productDetailsSchema = z
     maker_importer_name_address: text(500),
     hsn: z.string().regex(/^\d{4}(\d{2}){0,2}$/),
     gst_rate_bp: z.number().int().min(0).max(10_000),
-    disclosure_line: text(200),
+    disclosure_line: text(200).superRefine((line, ctx) => {
+      const message = disclosureProblem(line)
+      if (message) ctx.addIssue({ code: "custom", message })
+    }),
     returnable: z.boolean(),
     made_to_order_days: z.number().int().min(1).max(60).nullable(),
     video_url: optionalText(300).refine((v) => !v || youtubeVideoId(v), "must be a YouTube link"),
-    care_notes: text(2000),
+    care_notes: text(2000).refine(honest, HONEST),
     seo_title: optionalText(60).refine(honest, HONEST),
     seo_description: optionalText(160).refine(honest, HONEST),
     is_real_metal: z
