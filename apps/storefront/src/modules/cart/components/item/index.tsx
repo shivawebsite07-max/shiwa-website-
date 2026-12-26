@@ -2,6 +2,7 @@
 
 import { Table, Text, clx } from "@modules/common/components/ui"
 import { updateLineItem } from "@lib/data/cart"
+import { NOT_REACHED, notifyCartUpdated } from "@lib/util/cart-events"
 import { HttpTypes } from "@medusajs/types"
 import CartItemSelect from "@modules/cart/components/cart-item-select"
 import ErrorMessage from "@modules/checkout/components/error-message"
@@ -20,6 +21,9 @@ type ItemProps = {
   currencyCode: string
 }
 
+/** The list goes up to this. Whether there are so many pieces is for the server to say. */
+const MAX_QUANTITY = 10
+
 const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
   const [updating, setUpdating] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -28,25 +32,22 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
     setError(null)
     setUpdating(true)
 
-    await updateLineItem({
-      lineId: item.id,
-      quantity,
-    })
-      .catch((err) => {
-        setError(err.message)
-      })
-      .finally(() => {
-        setUpdating(false)
-      })
+    const answer = await updateLineItem({ lineId: item.id, quantity }).catch(() => NOT_REACHED)
+    setError(answer.error)
+    if (!answer.error) notifyCartUpdated()
+    setUpdating(false)
   }
 
-  // TODO: Update this to grab the actual max inventory
-  const maxQtyFromInventory = 10
-  const maxQuantity = item.variant?.manage_inventory ? 10 : maxQtyFromInventory
+  // A cart from before may have more
+  const quantities = Array.from({ length: Math.max(MAX_QUANTITY, item.quantity) }, (_, i) => i + 1)
 
   return (
     <Table.Row className="w-full" data-testid="product-row">
-      <Table.Cell className="!pl-0 p-4 w-24">
+      <Table.Cell
+        className={clx("!pl-0 py-4 w-24", {
+          "!w-14 !pr-2 small:!w-28 small:!pr-4": type === "full",
+        })}
+      >
         <LocalizedClientLink
           href={`/products/${item.product_handle}`}
           className={clx("flex", {
@@ -62,7 +63,7 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
         </LocalizedClientLink>
       </Table.Cell>
 
-      <Table.Cell className="text-left">
+      <Table.Cell className={clx("text-left", { "!px-0 small:!px-4": type === "full" })}>
         <Text className="txt-medium-plus text-ui-fg-base" data-testid="product-title">
           {item.product_title}
         </Text>
@@ -70,8 +71,8 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
       </Table.Cell>
 
       {type === "full" && (
-        <Table.Cell>
-          <div className="flex gap-2 items-center w-28">
+        <Table.Cell className="!px-2 small:!px-4">
+          <div className="flex gap-2 items-center w-20 small:w-28">
             <DeleteButton id={item.id} data-testid="product-delete-button" />
             <CartItemSelect
               value={item.quantity}
@@ -79,21 +80,11 @@ const Item = ({ item, type = "full", currencyCode }: ItemProps) => {
               className="w-14 h-10 p-4"
               data-testid="product-select-button"
             >
-              {/* TODO: Update this with the v2 way of managing inventory */}
-              {Array.from(
-                {
-                  length: Math.min(maxQuantity, 10),
-                },
-                (_, i) => (
-                  <option value={i + 1} key={i}>
-                    {i + 1}
-                  </option>
-                ),
-              )}
-
-              <option value={1} key={1}>
-                1
-              </option>
+              {quantities.map((quantity) => (
+                <option value={quantity} key={quantity}>
+                  {quantity}
+                </option>
+              ))}
             </CartItemSelect>
             {updating && <Spinner />}
           </div>

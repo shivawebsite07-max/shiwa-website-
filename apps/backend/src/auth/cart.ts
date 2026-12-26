@@ -6,13 +6,14 @@ import { addToCartWorkflow, transferCartCustomerWorkflow } from "@medusajs/medus
 import { sqlFrom } from "../lib/db"
 import { errorNote } from "../lib/error-note"
 
-type OpenCart = { id: string; has_payment: boolean }
+type OpenCart = { id: string; being_paid: boolean }
 
 /** The customer's newest cart that can still be bought, other than the one in this browser */
 async function earlierCart(container: MedusaContainer, customerId: string, except: string | null) {
   const [cart] = await sqlFrom(container)<OpenCart>(
-    `select c.id, exists (select 1 from cart_payment_collection p
-        where p.cart_id = c.id and p.deleted_at is null) as has_payment
+    // Payments aren't linked to Medusa's cart (ADR 0024). The hold on the pieces says it
+    `select c.id, exists (select 1 from checkout_hold h
+        where h.cart_id = c.id and h.status in ('opening', 'active', 'confirming')) as being_paid
      from cart c where c.customer_id = ? and c.completed_at is null and c.deleted_at is null
        and c.id <> ? and c.metadata->>'merged_into' is null
        and exists (select 1 from cart_line_item i where i.cart_id = c.id and i.deleted_at is null)
@@ -38,7 +39,7 @@ export async function bringCart(
     const earlier = await earlierCart(container, customerId, mine)
     if (!mine) return earlier?.id ?? null
     // A cart that is being paid for on another device stays as it is
-    if (earlier && !earlier.has_payment) await copyItems(container, earlier.id, mine)
+    if (earlier && !earlier.being_paid) await copyItems(container, earlier.id, mine)
     return mine
   } catch (error) {
     logger.error(`The cart could not be brought along at login: ${errorNote(error)}`)

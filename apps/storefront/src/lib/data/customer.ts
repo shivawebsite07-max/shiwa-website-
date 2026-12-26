@@ -2,6 +2,7 @@
 
 import { sdk } from "@lib/config"
 import { addressFromForm } from "@lib/util/address-form"
+import { messageOf } from "@lib/util/backend-call"
 import medusaError from "@lib/util/medusa-error"
 import { HttpTypes } from "@medusajs/types"
 import { revalidateTag } from "next/cache"
@@ -120,16 +121,18 @@ export const addCustomerAddress = async (
       return { success: true, error: null }
     })
     .catch((err) => {
-      return { success: false, error: err.message }
+      return { success: false, error: messageOf(err) }
     })
 }
 
-export const deleteCustomerAddress = async (addressId: string): Promise<void> => {
+export const deleteCustomerAddress = async (
+  addressId: string,
+): Promise<{ success: boolean; error: string | null }> => {
   const headers = {
     ...(await getAuthHeaders()),
   }
 
-  await sdk.store.customer
+  return sdk.store.customer
     .deleteAddress(addressId, headers)
     .then(async () => {
       const customerCacheTag = await getCacheTag("customers")
@@ -137,7 +140,7 @@ export const deleteCustomerAddress = async (addressId: string): Promise<void> =>
       return { success: true, error: null }
     })
     .catch((err) => {
-      return { success: false, error: err.message }
+      return { success: false, error: messageOf(err) }
     })
 }
 
@@ -169,6 +172,6 @@ export const updateCustomerAddress = async (
       return { success: true, error: null }
     })
     .catch((err) => {
-      return { success: false, error: err.message }
+      return { success: false, error: messageOf(err) }
     })
 }

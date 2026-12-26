@@ -309,10 +309,18 @@ def check_row(n, row, image_dir, seen_codes, seen_handles):
         row[c]
         for c in ["name", "description", "seo_title", "seo_description", "set_contents"]
     )
-    if BANNED_CLAIMS.search(text):
-        E(
-            f"claims real metal/hallmark: '{BANNED_CLAIMS.search(text).group(0)}' (PD-07)"
-        )
+    claim = BANNED_CLAIMS.search(
+        " . ".join([text, row["base_metal"], row["closure"], row["care_notes"]])
+    )
+    if claim:
+        E(f"claims real metal/hallmark: '{claim.group(0)}' (PD-07)")
+    # Here a bare "silver" is a claim too. "German silver" has no silver in it
+    metal = re.sub(r"\bgerman silver\b", "", row["base_metal"], flags=re.IGNORECASE)
+    if any(
+        not METAL_OK_CONTEXT.search(metal[max(0, m.start() - 6) : m.end() + 10])
+        for m in METAL_WORD.finditer(metal)
+    ):
+        E(f"base_metal '{row['base_metal']}' claims real metal (PD-07)")
     for mm in METAL_WORD.finditer(text):
         window = text[max(0, mm.start() - 6) : mm.end() + 10]
         if not METAL_OK_CONTEXT.search(window):

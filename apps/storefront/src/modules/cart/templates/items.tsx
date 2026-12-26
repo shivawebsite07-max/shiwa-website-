@@ -19,9 +19,10 @@ const ItemsTemplate = ({ cart }: ItemsTemplateProps) => {
       <Table>
         <Table.Header className="border-t-0">
           <Table.Row className="text-ui-fg-subtle txt-medium-plus">
-            <Table.HeaderCell className="!pl-0">Item</Table.HeaderCell>
-            <Table.HeaderCell></Table.HeaderCell>
-            <Table.HeaderCell>Quantity</Table.HeaderCell>
+            <Table.HeaderCell className="!pl-0" colSpan={2}>
+              Item
+            </Table.HeaderCell>
+            <Table.HeaderCell className="!px-2 small:!px-4">Quantity</Table.HeaderCell>
             <Table.HeaderCell className="hidden small:table-cell">Price</Table.HeaderCell>
             <Table.HeaderCell className="!pr-0 text-right">Total</Table.HeaderCell>
           </Table.Row>

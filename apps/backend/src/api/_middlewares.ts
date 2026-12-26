@@ -336,6 +336,21 @@ export function wholePieces(
   next()
 }
 
+/** Medusa works out the price of any id, and fails when there is no such way of delivery, or when it has a fixed price */
+export async function knownDelivery(
+  req: MedusaRequest,
+  res: MedusaResponse,
+  next: MedusaNextFunction,
+): Promise<void> {
+  const [option] = await sqlFrom(req.scope)<{ price_type: string }>(
+    "select price_type from shipping_option where id = ? and deleted_at is null",
+    [String(req.params.id)],
+  )
+  if (!option) return closedRoute(req, res)
+  if (option.price_type !== "calculated") throw refuse("This way of delivery has a fixed price.")
+  next()
+}
+
 /** For Medusa's routes that would go around our own (ADR 0024). They answer as if they weren't there. */
 export function closedRoute(_req: MedusaRequest, res: MedusaResponse): void {
   res.status(404).json({ type: "not_found", message: "Not found" })

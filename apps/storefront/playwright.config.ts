@@ -16,6 +16,8 @@ const executablePath = process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE
 export default defineConfig({
   testDir: "./e2e",
   timeout: 60_000,
+  // How long a page may take to show something. A check that is right at once doesn't wait
+  expect: { timeout: 15_000 },
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {

@@ -106,8 +106,8 @@
 - Version pins: `pnpm pins:check` (CI and Docker images, `.nvmrc` and the ADR 0002 majors must agree; run in CI)
 - Dependency audit: `pnpm audit:check` (fails on high/critical not in audit-allowlist.json, or past its reviewBy);
   tests of repo scripts: `pnpm test:scripts`
-- CI: .github/workflows/ci.yml (actions pinned by SHA; E2E on main or PRs labelled "e2e"). Owner settings:
-  docs/github-setup.md
+- CI: .github/workflows/ci.yml (actions pinned by SHA; E2E on main or PRs labelled "e2e"). The big tests run in 7 parts at the same time, and one job
+  stands for them all; another number of parts means the list and `--shard` together (a test checks). Owner settings: docs/github-setup.md
 - Build both apps: `pnpm build` (the storefront build needs the backend running)
 - Phase 2A tools (need `pnpm dev:up`): `pnpm email:test you@example.com` (Mailpit, or Gmail per infra/email/README.md),
   `pnpm alert:test` (Telegram owner alert), `pnpm storage:test` (photo storage: local, or R2 with FILE_STORAGE=s3 in .env), `pnpm tunnel:up` / `tunnel:down` / `tunnel:check` (quick tunnel behind
@@ -133,6 +133,7 @@
 - Coupons (ADR 0022): `src/offers`; admin page Promotions → Coupons. Medusa only works out the discount; whether a coupon fits comes
   from `couponProblem()`. A payment that starts must call `holdCoupon()`. Amounts per line only from `cartLines()`. We check every discount ourselves:
   a new kind of coupon needs its line in `discountIsRight()` (ADR 0032), and `discount-check.spec.ts` compares it with Medusa on random carts.
+  A payment that comes after its 15 minutes must claim its coupon again (`claimCoupon()`, ADR 0033).
 - Totals (ADR 0023, `docs/pricing.md`): what a cart costs comes only from `computeCheckoutTotals()` in `src/checkout/totals.ts`, never
   from Medusa's cart. A payment starts only with the `version` of the total that the customer has seen (`x-total-version`).
   Storefront: coupon, totals, payment and order calls send `callerHeaders()` (login + visitor's address).
@@ -143,7 +144,8 @@
 - Errors in logs: `errorNote(error)` (`src/lib/error-note.ts`), never `String(error)`: the database's text has names and addresses in it.
 - Regular checks (ADR 0029): `src/reconciliation`; a new one goes through `recordRun()`. `pnpm razorpay:reconcile [hours | pay_…]` makes missing orders now. Runbooks: `docs/runbooks`.
 - Stock holds (ADR 0027): a payment starts only through `startPayment()`; pieces are reserved, freed and counted only through `src/checkout/stock.ts` and `holds.ts`. Order of locks: cart
-  (`withCartLock`), pieces (`withStockLocks`), database. Never a Medusa workflow inside a lock on pieces.
+  (`withCartLock`), pieces (`withStockLocks`), database. Never a Medusa workflow inside a lock on pieces. Whoever writes a stock number writes
+  the difference (`changeStockStep`, ADR 0033).
 - Orders (ADR 0028): a paid order is made only by `confirmOrderFromPayment()`; our own status is in `order_ops` and changes only through `OrderOpsService.transition()` (`src/orders`). The list of moves is in
   `moves.ts` **and** in a trigger of the module `order-ops`. Amounts of an order come from its snapshot (`src/orders/summary.ts`), never from Medusa. Money goes back only through `requestRefund()`.
 - Cash orders, cancelling, counter sales (ADR 0030): confirm and cancel only through `confirmCashOrder()` and `cancelOrder()` (`src/orders/cancel.ts`), a sale in the shop only through `sellAtCounter()`. Times: `src/orders/cod-calls.ts`.
@@ -151,7 +153,7 @@
 - Checkout, stock hold, payment and order status (Phase 6): ADR 0024. Read it before any code there; where a task text differs,
   the ADR wins. Medusa's `completeCartWorkflow` isn't used.
 - New `/store` route (ADR 0015): add it to `src/api/_guards/access.ts`, or it answers 404 and `ownership.spec.ts` fails.
-  New kind of personal data: add its check to `ownership.ts` in the same folder.
+  New kind of personal data: add its check to `ownership.ts` in the same folder. `odd-input.ts` there refuses broken characters before every route.
 - Personal data (ADR 0017): `src/privacy`. A new table with personal data must be handled in `erase.ts` (T25 searches every table) and
   `export.ts`; data that expires gets a rule in `retention.ts`. When the privacy notice changes, add its date to `notice.ts`.
   Marketing messages: only after `preferencesOf()` says "allowed". Messages about an order: pass `orderId` to `queueMessage()`.

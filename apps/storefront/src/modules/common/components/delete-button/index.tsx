@@ -1,6 +1,7 @@
 import { deleteLineItem } from "@lib/data/cart"
-import { notifyCartUpdated } from "@lib/util/cart-events"
+import { NOT_REACHED, notifyCartUpdated } from "@lib/util/cart-events"
 import { Spinner, Trash } from "@medusajs/icons"
+import ErrorMessage from "@modules/checkout/components/error-message"
 import { clx } from "@modules/common/components/ui"
 import { useState } from "react"
 
@@ -14,14 +15,14 @@ const DeleteButton = ({
   className?: string
 }) => {
   const [isDeleting, setIsDeleting] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
 
   const handleDelete = async (id: string) => {
     setIsDeleting(true)
-    await deleteLineItem(id)
-      .then(notifyCartUpdated)
-      .catch((_err) => {
-        setIsDeleting(false)
-      })
+    const { error } = await deleteLineItem(id).catch(() => NOT_REACHED)
+    setProblem(error)
+    if (error) setIsDeleting(false)
+    else notifyCartUpdated()
   }
 
   return (
@@ -33,6 +34,7 @@ const DeleteButton = ({
         {isDeleting ? <Spinner className="animate-spin" /> : <Trash />}
         <span>{children}</span>
       </button>
+      <ErrorMessage error={problem} data-testid="delete-line-error" />
     </div>
   )
 }

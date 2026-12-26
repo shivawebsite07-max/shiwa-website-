@@ -315,7 +315,7 @@ Sample: `{{1}}` mobile number
 
 ## 20 · `sj_payment_returned` (UTILITY)
 
-Sent when money goes back without an order: paid twice, or too late for a piece that is sold (Task 6.6; T30, T32).
+Sent when money goes back without an order: paid twice, or too late for a piece that is sold (Task 6.6; T30, T32), for a coupon that is used up (ADR 0033), or after the order had closed.
 
 | Field | Value |
 |---|---|

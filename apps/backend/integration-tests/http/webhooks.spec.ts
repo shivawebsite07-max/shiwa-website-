@@ -134,6 +134,7 @@ medusaIntegrationTestRunner({
           version: "v1",
           snapshot: NO_SNAPSHOT,
           buyer: NO_BUYER,
+          replacedUntil: null,
         }),
       )
       await saveGatewayOrder(sqlFrom(getContainer()), attempt.id, ORDER)

@@ -3,6 +3,7 @@ import type { AdminOrder, DetailWidgetProps } from "@medusajs/framework/types"
 import { Container, Heading, Text } from "@medusajs/ui"
 
 import { showTime, useLoad } from "../lib/api"
+import { NotLoaded } from "../lib/fields"
 
 type Answer = {
   tax_identity: { kind: "pan" | "form97"; masked: string | null; given_at: string } | null
@@ -10,8 +11,9 @@ type Answer = {
 
 /** Only shows for orders above ₹2 lakh, where the law asks for the buyer's PAN (Task 5.4, CO-16). */
 const OrderTaxIdentity = ({ data: order }: DetailWidgetProps<AdminOrder>) => {
-  const { data } = useLoad<Answer>(`/orders/${order.id}/tax-identity`)
+  const { data, error } = useLoad<Answer>(`/orders/${order.id}/tax-identity`)
   const given = data?.tax_identity
+  if (error) return <NotLoaded title="Buyer's PAN" error={error} />
   if (!given) return null
   return (
     <Container className="flex flex-col gap-y-2 px-6 py-4">

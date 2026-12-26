@@ -3,12 +3,14 @@
  * and the 15-minute check only bring a payment id; what counts is what Razorpay answers now. Calling it twice changes nothing the second
  * time.
  *
- * Whoever has paid gets the order: switches, ended coupons and changed prices aren't looked at here.
+ * Whoever has paid gets the order: switches, ended coupons and changed prices aren't looked at here. Only the limit of a coupon is, once the 15
+ * minutes are over: then the coupon is like the pieces, first come, first served (ADR 0033).
  */
 import type { MedusaContainer } from "@medusajs/framework/types"
 
 import { inTransaction, sqlFrom, type Sql } from "../lib/db"
 import { judgePayment, razorpayFrom, type RazorpayPayment, type Verdict } from "../lib/razorpay"
+import { couponUsedUp } from "../offers/cart-coupon"
 import { SYSTEM } from "../orders/moves"
 import { noteOrderToPay } from "../orders/order-ops"
 import { getSetting } from "../settings"
@@ -20,6 +22,7 @@ import {
   requestRefund,
   savePayment,
   type GatewayPayment,
+  type Returned,
   type Source,
 } from "./gateway-payments"
 import {
@@ -34,6 +37,7 @@ import {
   type Hold,
 } from "./holds"
 import { LockBusy, withCartLock, withStockLocks } from "./stock"
+import type { AttemptBuyer } from "./snapshot"
 import { announceRefund, warnAboutPayment } from "./tell"
 import { TryLater } from "./try-later"
 
@@ -44,10 +48,10 @@ export { TryLater } from "./try-later"
  * - `duplicate`: this cart has its order already. The money goes back
  * - `sold_out`: it came too late and the pieces are gone. The money goes back
  * - `too_late`: it was started after the order had closed. The money goes back, also if the pieces are still there (decision 9)
+ * - `coupon_used`: it arrived after its 15 minutes, and its coupon was used up elsewhere by then. The money goes back
  * - `unknown`: money for an order that isn't ours
  */
-export type ConfirmResult =
-  Exclude<Verdict, "paid"> | "unknown" | "confirmed" | "duplicate" | "sold_out" | "too_late"
+export type ConfirmResult = Exclude<Verdict, "paid"> | "unknown" | "confirmed" | Returned
 
 export async function confirmOrderFromPayment(
   container: MedusaContainer,
@@ -121,6 +125,7 @@ async function settle(
     case "duplicate":
     case "sold_out":
     case "too_late":
+    case "coupon_used":
       await announceRefund(container, payment.id)
   }
   return saved.outcome
@@ -137,65 +142,27 @@ async function decide(
   const hold = await holdById(sql, attempt.holdId)
   if (!hold) throw new Error(`Attempt ${attempt.id} has no hold`)
   const taken = await orderBefore(sql, attempt)
-  if (!taken && (await startedTooLate(container, hold, payment))) {
-    await sendBack(container, hold, payment, attempt, source)
-  } else if (hold.status === "closed" && !taken) {
-    await reviveHold(container, hold, payment, attempt, source)
+  if (!taken && (await startedTooLate(container, hold, attempt, payment))) {
+    await sendBack(container, hold, payment, attempt, source, "too_late")
   } else {
-    await inTransaction(container, async (tx) => {
-      // The minute job doesn't take the lock of the cart: from here on it waits for us
-      await tx("select id from checkout_hold where id = ? for update", [hold.id])
-      const other = await orderBefore(tx, attempt)
-      const about = { attemptId: attempt.id, holdId: hold.id, orderId: other ?? hold.orderId }
-      if (other) {
-        await savePayment(tx, payment, { ...about, outcome: "duplicate", source })
-        const paid = { orderId: other, amountPaise: payment.amount }
-        await noteException(tx, {
-          type: "duplicate_payment",
-          reference: payment.id,
-          cartId: attempt.cartId,
-          ...paid,
-        })
-        await requestRefund(tx, { reason: "duplicate_payment", paymentId: payment.id, ...paid })
-        return
+    try {
+      if (hold.status === "closed" && !taken) {
+        await reviveHold(container, hold, payment, attempt, source)
+      } else {
+        await acceptOrRefuse(container, hold, payment, attempt, source)
       }
-      // It was closed in between: the next try finds that out
-      const now = await holdById(tx, hold.id)
-      if (now?.status === "closed") throw new TryLater("The order was just closed")
-      await savePayment(tx, payment, { ...about, outcome: "accepted", source })
-      await acceptAttempt(tx, attempt, hold.id)
-      await noteOrderToPay(tx, {
-        ...hold,
-        holdId: hold.id,
-        attemptId: attempt.id,
-        method: "online",
-      })
-    })
+    } catch (error) {
+      if (!(error instanceof CouponUsedUp)) throw error
+      await sendBack(container, hold, payment, attempt, source, "coupon_used")
+    }
   }
   const saved = await paymentById(sql, payment.id)
   if (!saved) throw new Error(`Payment ${payment.id} wasn't saved`)
   return saved
 }
 
-/**
- * The owner's decision 9: an unpaid order closes 60 minutes after Pay (a setting), and a payment that is started after that makes no order. The
- * customer may have kept Razorpay's window open for days, and the price may be another one by now. What counts is when the payment was
- * started, as Razorpay says: one that was on time and that we only hear of later still makes the order. We go by the clock and not by the
- * status, because the job that closes orders may be late, and a changed cart closes them early.
- */
-async function startedTooLate(
-  container: MedusaContainer,
-  hold: Hold,
-  payment: RazorpayPayment,
-): Promise<boolean> {
-  const { reservation_minutes, unpaid_order_close_minutes } = await getSetting(container, "payment")
-  const closes =
-    hold.expiresAt.getTime() + (unpaid_order_close_minutes - reservation_minutes) * 60_000
-  return payment.created_at * 1000 > closes
-}
-
-/** Started too late: no order. The refund is asked for in the same step, so it can't be forgotten. */
-async function sendBack(
+/** The usual case: this payment makes the order, or it is a second one for the same order. */
+async function acceptOrRefuse(
   container: MedusaContainer,
   hold: Hold,
   payment: RazorpayPayment,
@@ -203,18 +170,116 @@ async function sendBack(
   source: Source,
 ): Promise<void> {
   await inTransaction(container, async (tx) => {
+    // The minute job doesn't take the lock of the cart: from here on it waits for us
+    await tx("select id from checkout_hold where id = ? for update", [hold.id])
+    const other = await orderBefore(tx, attempt)
+    const about = { attemptId: attempt.id, holdId: hold.id, orderId: other ?? hold.orderId }
+    if (other) {
+      await savePayment(tx, payment, { ...about, outcome: "duplicate", source })
+      const paid = { orderId: other, amountPaise: payment.amount }
+      await noteException(tx, {
+        type: "duplicate_payment",
+        reference: payment.id,
+        cartId: attempt.cartId,
+        ...paid,
+      })
+      await requestRefund(tx, { reason: "duplicate_payment", paymentId: payment.id, ...paid })
+      return
+    }
+    // It was closed in between: the next try finds that out
+    const now = await holdById(tx, hold.id)
+    if (now?.status === "closed") throw new TryLater("The order was just closed")
+    await claimCoupon(tx, now ?? hold, attempt)
+    await savePayment(tx, payment, { ...about, outcome: "accepted", source })
+    await acceptAttempt(tx, attempt, hold.id)
+    await noteOrderToPay(tx, {
+      ...hold,
+      holdId: hold.id,
+      attemptId: attempt.id,
+      method: "online",
+    })
+  })
+}
+
+class CouponUsedUp extends Error {
+  override name = "CouponUsedUp"
+}
+
+/**
+ * T35. While the 15 minutes run, nobody else can take the coupon. After that others can, and the same customer in another cart. A payment that
+ * arrives then only counts if there is still a use left (ADR 0033). Otherwise one window after the other could be opened with a coupon for one
+ * use, and all of them be paid.
+ */
+async function claimCoupon(sql: Sql, hold: Hold, attempt: Attempt): Promise<void> {
+  if (attempt.status === "open" && ["opening", "active"].includes(hold.status)) return
+  const [paidFor] = await sql<{ coupon: string | null; buyer: AttemptBuyer | null }>(
+    "select snapshot->>'coupon_id' as coupon, buyer from checkout_attempt where id = ?",
+    [attempt.id],
+  )
+  if (!paidFor?.coupon) return
+  const { buyer } = paidFor
+  const who = {
+    customer_id: buyer?.customer_id ?? null,
+    email: buyer?.email ?? null,
+    phone: buyer?.shipping_address?.phone ?? null,
+  }
+  if (await couponUsedUp(sql, attempt.cartId, paidFor.coupon, who)) throw new CouponUsedUp()
+}
+
+/**
+ * The owner's decision 9: an unpaid order closes 60 minutes after Pay (a setting), and a payment that is started after that makes no order. The
+ * customer may have kept Razorpay's window open for days, and the price may be another one by now. What counts is when the payment was
+ * started, as Razorpay says: one that was on time and that we only hear of later still makes the order. We go by the clock and not by the
+ * status, because the job that closes orders may be late, and a changed cart closes them early.
+ *
+ * Tapping Pay again gives the order a new hour, but only for the total that the customer sees then. The window from before keeps its own end,
+ * or an old price could be kept alive for ever (ADR 0033).
+ */
+async function startedTooLate(
+  container: MedusaContainer,
+  hold: Hold,
+  { heldUntil }: Attempt,
+  payment: RazorpayPayment,
+): Promise<boolean> {
+  const { reservation_minutes, unpaid_order_close_minutes } = await getSetting(container, "payment")
+  const end = Math.min(hold.expiresAt.getTime(), heldUntil?.getTime() ?? Infinity)
+  const closes = end + (unpaid_order_close_minutes - reservation_minutes) * 60_000
+  return payment.created_at * 1000 > closes
+}
+
+const SENT_BACK = {
+  too_late: { reason: "paid_too_late", why: "The payment was started too late" },
+  coupon_used: { reason: "paid_coupon_used", why: "The coupon was used up in the meantime" },
+} as const
+
+/** No order for this payment. The refund is asked for in the same step, so it can't be forgotten. */
+async function sendBack(
+  container: MedusaContainer,
+  hold: Hold,
+  payment: RazorpayPayment,
+  attempt: Attempt,
+  source: Source,
+  outcome: keyof typeof SENT_BACK,
+): Promise<void> {
+  const { reason, why } = SENT_BACK[outcome]
+  await inTransaction(container, async (tx) => {
+    await tx("select id from checkout_hold where id = ? for update", [hold.id])
     const about = { attemptId: attempt.id, holdId: hold.id, orderId: hold.orderId }
-    await savePayment(tx, payment, { ...about, outcome: "too_late", source })
+    await savePayment(tx, payment, { ...about, outcome, source })
     const paid = { orderId: hold.orderId, amountPaise: payment.amount }
     await noteException(tx, {
-      type: "paid_too_late",
+      type: reason,
       reference: payment.id,
       cartId: attempt.cartId,
       ...paid,
     })
-    await requestRefund(tx, { reason: "paid_too_late", paymentId: payment.id, ...paid })
+    await requestRefund(tx, { reason, paymentId: payment.id, ...paid })
+    // The customer has tapped Pay again since, and is paying in the newer window: that one goes on
+    const now = await holdById(tx, hold.id)
+    const running = ["opening", "active"].includes(now?.status ?? "")
+    if (running && (now as Hold).expiresAt > new Date()) return
     // Usually it is closed already
-    await closeHold(tx, hold.id, { actor: SYSTEM, reason: "The payment was started too late" })
+    await closeHold(tx, hold.id, { actor: SYSTEM, reason: why })
   })
   await giveBack(container, hold.id)
 }
@@ -281,14 +346,10 @@ async function reviveHold(
           [old.id],
         )
         if (!person) throw new Error(`Hold ${old.id} doesn't exist`)
-        const { hold, lines: own } = await newHold(
-          tx,
-          old.cartId,
-          person,
-          new Date(),
-          lines,
-          old.id,
-        )
+        await claimCoupon(tx, old, attempt)
+        const { hold, lines: own } = await newHold(tx, old.cartId, person, new Date(), lines, {
+          revives: old.id,
+        })
         const about = { attemptId: attempt.id, holdId: hold.id, orderId: hold.orderId }
         await noteOrderToPay(tx, { ...about, cartId: old.cartId, method: "online" })
         await savePayment(tx, payment, { ...about, outcome: "accepted", source })

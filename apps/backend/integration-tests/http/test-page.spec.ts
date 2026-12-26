@@ -34,7 +34,10 @@ medusaIntegrationTestRunner({
     it("shows hold, attempt, payment, order and ledger of one cart, and nobody's name, phone or email", async () => {
       const [phone, email] = [newPhone(), newEmail()]
       const cart = await readyCart(phone, email)
-      expect((await records(cart)).data.records).toMatchObject({ holds: [], order: [] })
+      expect((await records(cart)).data).toMatchObject({
+        records: { holds: [], order: [] },
+        razorpay_keys: true,
+      })
       const { order_id, amount_paise } = (await startPaying(cart)).data.payment.razorpay
       const payment = razorpayNow().pay(order_id)
       expect(await confirmOrderFromPayment(getContainer(), payment.id, "webhook")).toBe("confirmed")

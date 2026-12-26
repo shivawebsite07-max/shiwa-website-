@@ -112,11 +112,9 @@ const source = {
  * products it touches. Only `product.deleted` removes documents: a deleted
  * variant, option, tag or category means the product has to be re-read.
  *
- * TODO: price lists emit no events (create, update, delete, batch prices).
- * TODO: price lists crossing their start or end date change prices silently.
- * TODO: linkProductsToSalesChannelWorkflow emits nothing.
- * TODO: batchLinkProductsToCategoryWorkflow emits nothing.
- * TODO: upsertVariantPricesWorkflow emits nothing when called directly.
+ * Medusa sends no event for these, so this index doesn't notice them: changes of price lists (also their start and end), and
+ * linkProductsToSalesChannelWorkflow, batchLinkProductsToCategoryWorkflow and upsertVariantPricesWorkflow when called directly.
+ * The shop's listing and search don't use this index (ADRs 0008 and 0011; docs/later.md, "No task yet").
  */
 const PRODUCT_EVENTS = [
   "product.created",

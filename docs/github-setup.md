@@ -13,7 +13,7 @@ workflow **CI** has run at least once (a push to any branch starts it) and shows
 |---|---|---|
 | Check, unit tests, audit | Types, lint, formatting, unit tests, trace check, dependency audit | 3–4 |
 | Secret scan (gitleaks) | Looks for keys or passwords in the new commits | under 1 |
-| Integration tests, builds, E2E | Real database tests, builds both apps; browser tests on `main` or labelled PRs | 6–9 |
+| Integration tests, builds, E2E | Green only if all seven jobs "Part … of the big tests" are: real database tests (parts 1 to 6), both builds and the browser tests on `main` or labelled PRs (part `builds`) | 8–10 |
 
 ## 2. Protect `main` (agreed: pull request + green CI, no approval needed)
 1. **Settings** → **Rules** → **Rulesets** → **New ruleset** → **New branch ruleset**.
@@ -24,7 +24,7 @@ workflow **CI** has run at least once (a push to any branch starts it) and shows
    - **Require a pull request before merging**, with **Required approvals: 0**.
      (You can't approve your own pull requests on GitHub, so 1 approval would block you. Decision of 21 Dec 2026.)
    - **Require status checks to pass**, tick **Require branches to be up to date before merging**, then
-     **Add checks** and add the three job names from the table above.
+     **Add checks** and add the three job names from the table above. The seven parts aren't added: the third job stands for them.
    - **Block force pushes**
 5. **Create**.
 

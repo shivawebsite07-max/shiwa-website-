@@ -17,11 +17,28 @@ import {
   runImportBatch,
   workOnImport,
 } from "../../src/catalogue/import/job"
+import { shopContext } from "../../src/catalogue/import/current"
 import { exportSheet } from "../../src/catalogue/import/report"
 import { writeSheet } from "../../src/catalogue/import/sheet"
+import { findByCode, sellAtCounter } from "../../src/checkout/counter-sale"
+import { withStockLocks } from "../../src/checkout/stock"
 import { toSheetRow, type ProductInput } from "../../src/lib/catalogue"
 import { sqlFrom, type Sql } from "../../src/lib/db"
-import { adminHeaders, eventually, refusal, seedShop, sheetProduct } from "../helpers/shop"
+import {
+  prepareSave,
+  saveCatalogueProductWorkflow,
+} from "../../src/workflows/catalogue/save-catalogue-product"
+import { stockOf } from "../helpers/holds"
+import {
+  adminHeaders,
+  eventually,
+  refusal,
+  saveProduct,
+  seedShop,
+  sheetProduct,
+  TEST_ADMIN,
+  variantIds,
+} from "../helpers/shop"
 import { makeZip } from "../helpers/zip"
 
 const SAMPLE = path.join(__dirname, "../../../../catalogue/sample")
@@ -314,6 +331,44 @@ medusaIntegrationTestRunner({
       expect(report.map((r) => r.result)).toEqual(["updated", "failed", "failed"])
       expect(report[1]?.errors.join()).toContain("5 when the sheet was checked and is 4 now")
       expect(report[2]?.errors.join()).toContain("changed in the shop since the check")
+    })
+
+    it("a sale in the same second as the import isn't written over (ADR 0033)", async () => {
+      const wanted = sheetProduct("SJ-RG-7001", { sizes: [{ size: "Free size", stock: 5 }] })
+      const id = await saveProduct(container, wanted)
+      const [variant = ""] = await variantIds(container, id)
+      const save = async (stock: number, meanwhile: () => Promise<unknown>) => {
+        const sheet = { ...wanted, sizes: [{ size: "Free size" as const, stock }] }
+        const prepared = await prepareSave(container, await shopContext(container), sheet)
+        await meanwhile()
+        const input = { wanted: sheet, staged: [], publish: true, by: TEST_ADMIN }
+        await saveCatalogueProductWorkflow(container).run({
+          input: { ...input, shop: prepared.shop, current: prepared.current ?? null },
+        })
+        return (await stockOf(container, variant)).stocked
+      }
+      const [piece] = await findByCode(sql, "SJ-RG-7001")
+      const sell = (quantity: number, key: string) => async () => {
+        const sale = await sellAtCounter(container, {
+          piece: piece as NonNullable<typeof piece>,
+          quantity,
+          key,
+          by: "user_test",
+        })
+        expect(sale.sold).toBe(true)
+      }
+      // The sheet has 5 more
+      expect(await save(10, sell(2, "counter-key-1"))).toBe(8)
+      // The sheet has 6 less, but only 1 is left by now
+      expect(await save(2, sell(7, "counter-key-2"))).toBe(0)
+      // While somebody else has the lock on the piece, it waits
+      let release = () => {}
+      const busy = withStockLocks(container, [piece?.itemId ?? ""], () => {
+        return new Promise<void>((done) => (release = done))
+      })
+      setTimeout(() => release(), 6000)
+      expect(await save(3, async () => undefined)).toBe(3)
+      await busy
     })
 
     it("explains a broken file, can be cancelled, and gives up after three technical failures", async () => {

@@ -25,7 +25,6 @@ import {
   createProductsWorkflow,
   createProductVariantsWorkflow,
   emitEventStep,
-  updateInventoryLevelsWorkflow,
   updateProductsWorkflow,
   updateProductVariantsWorkflow,
 } from "@medusajs/medusa/core-flows"
@@ -53,6 +52,7 @@ import type JewelleryModuleService from "../../modules/jewellery/service"
 import type { ChangedBy } from "../../modules/jewellery/service"
 import type { SaveDetailsInput } from "../../modules/jewellery/validation"
 import { SKIP_MRP_CHECK } from "../hooks/catalogue-rules"
+import { changeStockStep } from "./change-stock"
 import { assertWithinMrpStep, saveJewelleryDetailsStep } from "./steps"
 
 export type SaveProductInput = {
@@ -211,7 +211,7 @@ export const saveCatalogueProductWorkflow = createWorkflow(
       createInventoryLevelsWorkflow.runAsStep({ input: { inventory_levels: stock.create } })
     })
     when("change-stock-levels", { stock }, ({ stock }) => stock.update.length > 0).then(() => {
-      updateInventoryLevelsWorkflow.runAsStep({ input: { updates: stock.update } })
+      changeStockStep(stock.update)
     })
 
     const details = transform({ input, now, productId }, planDetails)
@@ -323,14 +323,18 @@ function planStock({ input, now }: { input: SaveProductInput; now: ReadBack }) {
       ? [{ size, stock, item: variant.item, exists: variant.levels.includes(locationId) }]
       : []
   })
-  const level = (row: (typeof rows)[number]) => ({
-    inventory_item_id: row.item,
-    location_id: locationId,
-    stocked_quantity: row.stock,
-  })
   return {
-    create: rows.filter((row) => !row.exists).map(level),
-    update: rows.filter((row) => row.exists && before.get(row.size) !== row.stock).map(level),
+    create: rows
+      .filter((row) => !row.exists)
+      .map((row) => ({
+        inventory_item_id: row.item,
+        location_id: locationId,
+        stocked_quantity: row.stock,
+      })),
+    update: rows.flatMap((row) => {
+      const change = row.stock - (before.get(row.size) ?? 0)
+      return row.exists && change !== 0 ? [{ itemId: row.item, locationId, change }] : []
+    }),
   }
 }
 

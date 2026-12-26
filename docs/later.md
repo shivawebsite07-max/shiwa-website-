@@ -69,6 +69,7 @@ Ask each one once, when it is due, and not before. Until then use the placeholde
 | Before 13.2 | Real data and photos of the first products; are "New" for 30 days, "Bestselling" over 90 days and popular searches from 3 visitors right? | Dummy products; these numbers |
 | Before 13.3 | Price of gift wrap with a card, one price per order | Not offered |
 | Before 13.3 | May the privacy policy say "registered email or phone number"? May a deletion start at once, without days to change one's mind? | Text unchanged; starts at once |
+| Before the domain is connected (Phase 2A gate) | Is the domain bought, and which name is it? The records contradicted each other (second audit, finding 14) | Not bought; `*.pages.dev` |
 | Before 14.1 | India Post's full pincode file, loaded with `pnpm pincodes:import` (`docs/pincode-list.md`) | 10 sample pincodes, all others are refused |
 | Before 15.1 | Value of the soft-launch thank-you coupon | None |
 | Before launch | CA: Form 97 and how long PANs are kept (Q16). Lawyer: prior-price wording and the `LAWYER:` notes in `content/policies/`. Partner's signature (Q14) | Orders without a PAN wait for staff; drafts |
@@ -94,13 +95,12 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ### Task 7.1
 - The nightly checks "cash from couriers" and "settlements" run but do nothing (`apps/backend/src/reconciliation/later.ts`): fill them in (ADR 0029).
 - The ledger (`money_ledger`, `apps/backend/src/orders/books.ts`) has only "payment captured" yet, and only for payments that became an order. Missing: money that arrived twice, too late, or
-  that fits no order (`gateway_payment`, outcomes `duplicate`, `sold_out`, `too_late`, `mismatch`, `unknown`), and refunds sent by hand (`refund_request`, status `done`). Without them the ledger can't
+  that fits no order (`gateway_payment`, outcomes `duplicate`, `sold_out`, `too_late`, `coupon_used`, `mismatch`, `unknown`), and refunds sent by hand (`refund_request`, status `done`). Without them the ledger can't
   agree with Razorpay's settlements. Its rule `money_ledger_direction` asks for an order id, which `unknown` payments don't have. Also write these rows for what happened before 7.1.
 
 - On the owner's computer a Postgres 16 service of Windows answers at port 5432, so `pnpm test:integration` is refused there ("password authentication failed"). Start a Postgres of your own from the same image on another port and set
   `DB_PORT`, `DB_PASSWORD`, `DATABASE_URL`, `TEST_DATABASE_URL` and `REDIS_URL` for the run (26 Dec 2026), or ask the owner whether that service may be stopped.
   With all 750 unit tests at once, two slow ones (`telegram.test.ts`, `gst.test.ts`) can pass their limit of 5 seconds there; alone, or with `--testTimeout 60000`, they pass.
-- GitHub's big test run took 38 minutes on 26 Dec 2026 (21 to 25 the day before) and is stopped after 45 (`.github/workflows/ci.yml`). Before it gets many more tests, split it into two jobs, after asking the owner.
 
 ### Task 7.2
 - Cancelled orders that were paid online ask for a refund too (reason `order_cancelled`, ADR 0030). T20: then ledger and credit note must be right.
@@ -224,6 +224,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
   Turnstile keys. Also set `CATALOGUE_IMPORT_DIR`.
 - `DATA_ENCRYPTION_KEY` must never change or get lost (`docs/secret-keys.md`).
 - R2 keys for the buckets media, private and backups.
+- `MEDUSA_BACKEND_URL` must be set when the admin is **built**; otherwise it asks http://localhost:9000 (second audit, 26 Dec 2026).
+- Migrate from the same build that is started. The list of finished scripts keeps the file's ending (`.ts` or `.js`); otherwise `/health/ready` answers 503, "migrations".
 
 ### Task 2B.3
 - Cloudflare clears pages by the tags of `catalogue.revalidate` (ADR 0008).
@@ -232,7 +234,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Monitor of the checkout page: address in `infra/cloudflare/README-2A.md`, from Phase 13.
 
 ### Task 12.1
-- Independent check of the fixes after the Phase 4 gate, of the corrections after the review of Phase 6 (ADR 0032: only their author has looked at them) and of the money code that C.5 didn't read.
+- Independent check of the fixes after the Phase 4 gate, of the corrections after the review of Phase 6 and after the second audit (ADRs 0032 and 0033: only their author has looked at them) and of the money code that C.5 didn't read.
 - Request limits exist for login, tracking, coupons, pincodes and paying. Missing: reading the totals and the payment status.
 - Seven older routes that only show something ignore unknown fields in the address instead of refusing them (rule 8): admin `orders/:id/gift-wrap`, `orders/:id/tax-identity`, `shop-settings`; store
   `auth/methods`, `customers/me/export`, `settings`; `health/ready`. Nothing is read from them, so it does no harm. `noQuery()` in `apps/backend/src/api/_lib.ts` does it.
@@ -255,6 +257,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ### Task 13.2
 - Real products replace the 20 dummy ones.
 - A subscriber for `catalogue.revalidate`, so changes show at once (`apps/backend/src/catalogue/events.ts`, ADR 0008).
+- The tab "Delivery and returns" on the product page only links to `/shipping` and `/returns`. Write its real text from the settings and decision 12 (second audit, finding 5).
 - Category banner (PL-06). Product page: pincode box, delivery date, offers, countdown only when the end is real (PD-09, PD-16, OF-03).
 - The line about the source of the pincode list on the terms page (`docs/pincode-list.md`).
 
@@ -284,6 +287,10 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 
 ### Task 14.1
 - WhatsApp login must be proven on a real phone.
+
+### Task 14.2
+- Many buyers of the same piece in the same second wait in one queue, 4 seconds at most; the rest is told to try again. On the owner's computer 13 to 15 of 20 got through. Measure it on the
+  real server (finding 22 of `docs/reviews/phase-1-5-second-audit.md`).
 
 ### Task 14.4
 - UPI has never been tried: since 28 Feb 2026 nobody can type in a UPI ID (NPCI), and Razorpay's QR code and UPI apps only work in live mode. Among the real ₹1 orders of this gate: UPI by QR code on a computer **and** with a UPI

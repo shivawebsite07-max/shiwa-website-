@@ -2,8 +2,10 @@
 
 import { deleteCustomerAddress, updateCustomerAddress } from "@lib/data/customer"
 import useToggleState from "@lib/hooks/use-toggle-state"
+import { NOT_REACHED } from "@lib/util/cart-events"
 import { PencilSquare as Edit, Trash } from "@medusajs/icons"
 import { HttpTypes } from "@medusajs/types"
+import ErrorMessage from "@modules/checkout/components/error-message"
 import { SubmitButton } from "@modules/checkout/components/submit-button"
 import AddressFields from "@modules/common/components/address-fields"
 import Modal from "@modules/common/components/modal"
@@ -18,6 +20,7 @@ type EditAddressProps = {
 
 const EditAddress: React.FC<EditAddressProps> = ({ address, isActive = false }) => {
   const [removing, setRemoving] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
   const [successState, setSuccessState] = useState(false)
   const { state, open, close: closeModal } = useToggleState(false)
 
@@ -46,7 +49,8 @@ const EditAddress: React.FC<EditAddressProps> = ({ address, isActive = false }) 
 
   const removeAddress = async () => {
     setRemoving(true)
-    await deleteCustomerAddress(address.id)
+    const { error } = await deleteCustomerAddress(address.id).catch(() => NOT_REACHED)
+    setProblem(error)
     setRemoving(false)
   }
 
@@ -102,6 +106,7 @@ const EditAddress: React.FC<EditAddressProps> = ({ address, isActive = false }) 
             Remove
           </button>
         </div>
+        <ErrorMessage error={problem} data-testid="address-delete-error" />
       </div>
 
       <Modal isOpen={state} close={close} data-testid="edit-address-modal">

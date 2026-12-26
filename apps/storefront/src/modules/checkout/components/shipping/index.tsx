@@ -2,6 +2,7 @@
 import { Radio, RadioGroup } from "@headlessui/react"
 import { setShippingMethod } from "@lib/data/cart"
 import { calculatePriceForShippingOption } from "@lib/data/fulfillment"
+import { NOT_REACHED } from "@lib/util/cart-events"
 import { convertToLocale } from "@lib/util/money"
 import { CheckCircleSolid, Loader } from "@medusajs/icons"
 import { HttpTypes } from "@medusajs/types"
@@ -134,22 +135,18 @@ const Shipping: React.FC<ShippingProps> = ({ cart, availableShippingMethods }) =
       setShowPickupOptions(PICKUP_OPTION_OFF)
     }
 
-    let currentId: string | null = null
+    const before = shippingMethodId
     setIsLoading(true)
-    setShippingMethodId((prev) => {
-      currentId = prev
-      return id
-    })
+    setShippingMethodId(id)
 
-    await setShippingMethod({ cartId: cart.id, shippingMethodId: id })
-      .catch((err) => {
-        setShippingMethodId(currentId)
-
-        setError(err.message)
-      })
-      .finally(() => {
-        setIsLoading(false)
-      })
+    const answer = await setShippingMethod({ cartId: cart.id, shippingMethodId: id }).catch(
+      () => NOT_REACHED,
+    )
+    if (answer.error) {
+      setShippingMethodId(before)
+      setError(answer.error)
+    }
+    setIsLoading(false)
   }
 
   useEffect(() => {
@@ -187,7 +184,7 @@ const Shipping: React.FC<ShippingProps> = ({ cart, availableShippingMethods }) =
             <div className="flex flex-col">
               <span className="font-medium txt-medium text-ui-fg-base">Shipping method</span>
               <span className="mb-4 text-ui-fg-muted txt-medium">
-                How would you like you order delivered
+                How would you like your order delivered?
               </span>
             </div>
             <div data-testid="delivery-options-container">

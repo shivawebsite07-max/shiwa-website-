@@ -1,4 +1,5 @@
 import { Dialog, Transition } from "@headlessui/react"
+import ErrorMessage from "@modules/checkout/components/error-message"
 import { Button, clx } from "@modules/common/components/ui"
 import React, { Fragment, useMemo } from "react"
 
@@ -19,6 +20,7 @@ type MobileActionsProps = {
   inStock?: boolean
   handleAddToCart: () => void
   isAdding?: boolean
+  problem: string | null
   show: boolean
   optionsDisabled: boolean
 }
@@ -31,6 +33,7 @@ const MobileActions: React.FC<MobileActionsProps> = ({
   inStock,
   handleAddToCart,
   isAdding,
+  problem,
   show,
   optionsDisabled,
 }) => {
@@ -127,6 +130,7 @@ const MobileActions: React.FC<MobileActionsProps> = ({
                 {!variant ? "Select variant" : !inStock ? "Out of stock" : "Add to cart"}
               </Button>
             </div>
+            <ErrorMessage error={problem} data-testid="mobile-add-to-cart-error" />
           </div>
         </Transition>
       </div>

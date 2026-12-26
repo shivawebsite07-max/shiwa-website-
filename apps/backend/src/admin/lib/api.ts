@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 
 /** Calls our admin API with the login of the person using admin (the page and the API share one address). */
 export async function api<T>(
@@ -27,12 +27,17 @@ export const messageOf = (error: unknown): string =>
 export function useLoad<T>(path: string) {
   const [data, setData] = useState<T>()
   const [error, setError] = useState("")
+  const newest = useRef(0)
   const reload = useCallback(async () => {
+    // While somebody types a search, an older answer may arrive last: it doesn't count
+    const mine = ++newest.current
     try {
-      setData(await api<T>(path))
+      const answer = await api<T>(path)
+      if (mine !== newest.current) return
+      setData(answer)
       setError("")
     } catch (problem) {
-      setError(messageOf(problem))
+      if (mine === newest.current) setError(messageOf(problem))
     }
   }, [path])
   useEffect(() => {

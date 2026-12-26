@@ -1,6 +1,7 @@
 /** How far the payment of a cart is, for the page that waits for it (Task 6.5; ADR 0024, 2.7). Nothing personal, no amounts. */
 import type { Sql } from "../lib/db"
 import { orderNumber } from "../orders/find-for-tracking"
+import { RETURNED } from "./gateway-payments"
 
 /**
  * - `none`: nobody has tapped Pay, or the cart was changed
@@ -31,7 +32,7 @@ export async function paymentStatus(sql: Sql, cartId: string): Promise<PaymentSt
     `select h.status, h.expires_at as held_until, h.order_id, h.next_cart_id,
        (select o.display_id from "order" o where o.id = h.order_id) as display_id,
        exists (select 1 from gateway_payment p where p.hold_id = h.id and p.outcome = 'accepted') as paid,
-       exists (select 1 from gateway_payment p where p.hold_id = h.id and p.outcome in ('sold_out', 'too_late')) as late
+       exists (select 1 from gateway_payment p where p.hold_id = h.id and p.outcome in ${RETURNED}) as late
      from checkout_hold h where h.cart_id = ?
      -- The order first, then what isn't closed, then the newest
      order by h.status = 'converted' desc, h.status = 'closed', h.created_at desc limit 1`,

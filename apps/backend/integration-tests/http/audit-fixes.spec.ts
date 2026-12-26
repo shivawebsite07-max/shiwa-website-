@@ -148,46 +148,52 @@ medusaIntegrationTestRunner({
       const cart = await api.post("/store/carts", { region_id: region?.id }, shopper)
       expect(cart.status).toBe(200)
 
-      // What really leaves for the log, behind our filter
-      const levels = ["error", "warn", "info", "http", "debug", "log"] as const
-      const spies = levels.map((level) => jest.spyOn(medusaLogger, level))
+      // Two rules only for this test: the database refuses the row, and its error has the customer in it
       const email = newEmail()
-      const { status, data } = await api.post(
-        `/store/carts/${cart.data.cart.id}`,
-        {
-          email,
-          shipping_address: {
-            first_name: "Zubeida",
-            last_name: "Testperson",
-            address_1: "Flat 77, Imaginary Lane",
-            address_2: "Test Colony",
-            postal_code: "110043",
-            city: "New Delhi",
-            country_code: "in",
-            phone: "9812345670",
+      const rules = { cart_address: "first_name <> 'Zubeida'", cart: `email <> '${email}'` }
+      for (const [table, rule] of Object.entries(rules)) {
+        await sql(`alter table ${table} add constraint only_for_this_test check (${rule})`)
+        // What really leaves for the log, behind our filter
+        const levels = ["error", "warn", "info", "http", "debug", "log"] as const
+        const spies = levels.map((level) => jest.spyOn(medusaLogger, level))
+        const { status, data } = await api.post(
+          `/store/carts/${cart.data.cart.id}`,
+          {
+            email,
+            shipping_address: {
+              first_name: "Zubeida",
+              last_name: "Testperson",
+              address_1: "Flat 77, Imaginary Lane",
+              address_2: "Test Colony",
+              postal_code: "110043",
+              city: "New Delhi",
+              country_code: "in",
+              phone: "9812345670",
+            },
           },
-          metadata: { note: "x\u0000y" },
-        },
-        shopper,
-      )
-      const printed = spies
-        .flatMap((spy) => spy.mock.calls as unknown[][])
-        .flat()
-        .map((x) => {
-          const { message, stack } = (x ?? {}) as { message?: string; stack?: string }
-          return message ? `${message}\n${stack}` : String(x)
-        })
-        .join("\n")
-      const errors = spies[0]?.mock.calls.length
-      spies.forEach((spy) => spy.mockRestore())
-      expect([status, data]).toEqual([
-        500,
-        { code: "unknown_error", type: "unknown_error", message: "An unknown error occurred." },
-      ])
-      expect(errors).toBeGreaterThan(0)
-      expect(printed).toContain("of the database (")
-      expect(printed).not.toContain(email)
-      expect(printed).not.toMatch(/Zubeida|Testperson|Imaginary|Test Colony|9812345670/)
+          shopper,
+        )
+        const printed = spies
+          .flatMap((spy) => spy.mock.calls as unknown[][])
+          .flat()
+          .map((x) => {
+            const { message, stack } = (x ?? {}) as { message?: string; stack?: string }
+            return message ? `${message}\n${stack}` : String(x)
+          })
+          .join("\n")
+        const errors = spies[0]?.mock.calls.length
+        spies.forEach((spy) => spy.mockRestore())
+        await sql(`alter table ${table} drop constraint only_for_this_test`)
+        expect([table, status, data]).toEqual([
+          table,
+          500,
+          { code: "unknown_error", type: "unknown_error", message: "An unknown error occurred." },
+        ])
+        expect(errors).toBeGreaterThan(0)
+        expect(printed).toContain("of the database (")
+        expect(printed).not.toContain(email)
+        expect(printed).not.toMatch(/Zubeida|Testperson|Imaginary|Test Colony|9812345670/)
+      }
     })
 
     describe("finding 7: registering as staff", () => {

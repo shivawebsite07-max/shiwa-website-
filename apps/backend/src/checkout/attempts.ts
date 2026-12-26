@@ -21,11 +21,13 @@ export type Attempt = {
   gatewayOrderId: string | null
   /** Medusa's payment session */
   sessionId: string | null
+  /** Only for a replaced one: the end of its own 15 minutes. For the others the hold has it */
+  heldUntil: Date | null
 }
 
 type Row = Omit<Attempt, "amountPaise"> & { amount: string }
 const COLUMNS = `id, hold_id as "holdId", cart_id as "cartId", method, provider, amount_paise::text as amount, version,
-  status, gateway_order_id as "gatewayOrderId", session_id as "sessionId"`
+  status, gateway_order_id as "gatewayOrderId", session_id as "sessionId", held_until as "heldUntil"`
 const attemptFrom = ({ amount, ...row }: Row): Attempt => ({
   ...row,
   amountPaise: assertPaise(Number(amount)),
@@ -46,12 +48,14 @@ export class AttemptError extends Error {
  * replaces it. The same amount with another `version` is a new attempt too: something else is being bought. So is another email address, or
  * a login in between: the order would go to the wrong address or miss in the account.
  * What the customer has seen is kept with it (snapshot.ts). Call it inside a transaction: `startPayment` does.
+ * `replacedUntil`: the end of the 15 minutes as it was before this tap. It stays the end of the attempt that is replaced (ADR 0033).
  */
 export async function openAttempt(
   sql: Sql,
   wanted: Pick<Attempt, "holdId" | "cartId" | "method" | "amountPaise" | "version"> & {
     snapshot: Snapshot
     buyer: AttemptBuyer
+    replacedUntil: Date | null
   },
 ): Promise<Attempt> {
   const amount = assertPaise(wanted.amountPaise)
@@ -84,8 +88,8 @@ export async function openAttempt(
   }
   if (open) {
     await sql(
-      "update checkout_attempt set status = 'superseded', superseded_at = now(), updated_at = now() where id = ?",
-      [open.id],
+      "update checkout_attempt set status = 'superseded', superseded_at = now(), held_until = ?, updated_at = now() where id = ?",
+      [wanted.replacedUntil, open.id],
     )
   }
   const [made] = await sql<Row>(

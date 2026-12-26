@@ -1,4 +1,4 @@
-import { Checkbox, Input, Label, Textarea } from "@medusajs/ui"
+import { Checkbox, Container, Heading, Input, Label, Textarea } from "@medusajs/ui"
 import type { ReactNode } from "react"
 
 export function Field({
@@ -121,4 +121,14 @@ export function Problem({ text }: { text: string }) {
       {text}
     </p>
   ) : null
+}
+
+/** For a box that is empty for most orders: without this, "couldn't be loaded" would look like "nothing to do" */
+export function NotLoaded({ title, error }: { title: string; error: string }) {
+  return (
+    <Container className="flex flex-col gap-y-2 px-6 py-4">
+      <Heading level="h2">{title}</Heading>
+      <Problem text={`This couldn't be loaded, so check it before you pack the order: ${error}`} />
+    </Container>
+  )
 }

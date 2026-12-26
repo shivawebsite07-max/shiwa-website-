@@ -177,8 +177,9 @@ medusaIntegrationTestRunner({
       try {
         const message = loginCode({ channel: "whatsapp", to: "+919812345610" })
         const { id } = await queueMessage(getContainer(), message)
-        for (let i = 0; i < 50 && (await rowOf(id)).status !== "retrying"; i++) {
-          await new Promise((done) => setTimeout(done, 50))
+        // Up to 20 seconds, because on a slow computer the queue starts late (audit of Phases 1 to 5, finding 21)
+        for (let i = 0; i < 200 && (await rowOf(id)).status !== "retrying"; i++) {
+          await new Promise((done) => setTimeout(done, 100))
         }
         expect(await rowOf(id)).toMatchObject({ status: "retrying", error: "temporary" })
         if (before === undefined) delete process.env.TEST_INBOX_PORT

@@ -67,12 +67,14 @@ test("CO-06: Pay hands Razorpay's window our amount and our time, and a closed w
   )
   await open(page)
   await newCart(page)
-  await page.getByRole("button", { name: "Pay" }).click()
-  await expect(log(page)).toContainText(/window was closed|Refused/)
+  await expect(page.getByTestId("records-holds")).toBeVisible()
+  // The keys are secret, so GitHub hasn't got any. With keys, a refusal is a fault and never skipped.
   test.skip(
-    ((await log(page).textContent()) ?? "").includes("Refused (online_payment_off)"),
-    "This shop has no Razorpay test keys",
+    await page.getByTestId("no-razorpay-keys").isVisible(),
+    "This shop has no Razorpay test keys (RAZORPAY_KEY_ID)",
   )
+  await page.getByRole("button", { name: "Pay" }).click()
+  await expect(log(page)).toContainText("window was closed")
   const options = await page.evaluate(
     () =>
       JSON.parse(JSON.stringify((window as unknown as { opened: object }).opened)) as Record<

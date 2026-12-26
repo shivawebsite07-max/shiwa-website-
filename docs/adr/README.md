@@ -38,6 +38,7 @@ number, keep it to one page. Never rewrite an accepted ADR: write a new one that
 | [0030](0030-cash-cancel-counter.md) | Cash orders, cancelling before packing, sales across the counter | accepted (Task 6.8) |
 | [0031](0031-payment-test-page.md) | A test page to pay with test cards, never in the real shop | accepted, temporary (Task 6.9) |
 | [0032](0032-corrections-after-phase-6-review.md) | What the review of Phase 6 changed: discounts checked twice, late payments, limits for cash orders | accepted (after Phase 6) |
+| [0033](0033-corrections-after-second-audit.md) | What the second audit of Phases 1 to 5 changed: coupons and old totals in late payments, the last pieces, odd requests | accepted (26 Dec 2026) |
 
 Note: the Prompt Book names these "ADR-001 stack" and "ADR-002 money". Because 0001 was already used in Phase 0,
 the stack ADR is 0002 and the money ADR (Task 1.4) will be 0003 and the test-runner ADR 0004.

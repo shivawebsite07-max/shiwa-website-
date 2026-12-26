@@ -10,6 +10,8 @@ const querySchema = z
   .object({
     limit: z.coerce.number().int().min(1).max(200).default(50),
     offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+    /** A part of the old or the new address */
+    q: z.string().trim().max(200).default(""),
   })
   .strict()
 const bodySchema = z
@@ -17,10 +19,15 @@ const bodySchema = z
   .strict()
 
 export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void> {
-  const { limit, offset } = parse(querySchema, req.query)
+  const { limit, offset, q } = parse(querySchema, req.query)
+  const part = { $ilike: `%${q.replace(/[\\%_]/g, "\\$&")}%` }
   const [redirects, count] = await req.scope
     .resolve<RedirectsModuleService>(REDIRECTS_MODULE)
-    .listAndCountRedirects({}, { take: limit, skip: offset, order: { created_at: "DESC" } })
+    .listAndCountRedirects(q ? { $or: [{ from_path: part }, { to_path: part }] } : {}, {
+      take: limit,
+      skip: offset,
+      order: { created_at: "DESC" },
+    })
   res.json({ redirects, count, limit, offset })
 }
 

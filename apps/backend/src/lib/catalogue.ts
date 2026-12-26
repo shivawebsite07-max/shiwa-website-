@@ -375,6 +375,23 @@ export function findBannedClaim(text: string): string | null {
   return BANNED_CLAIMS.exec(text)?.[0] ?? null
 }
 
+/**
+ * The claim in a base metal, or null. Here a bare "silver" is a claim too (rule 19). "German silver" has no silver in it; that is what the alloy
+ * is called in India.
+ */
+export function findMetalClaim(baseMetal: string): string | null {
+  const claim = findBannedClaim(baseMetal)
+  if (claim) return claim
+  return hasBareMetalWord(baseMetal.replace(/\bgerman silver\b/gi, "")) ? baseMetal : null
+}
+
+/** What is wrong with a disclosure line, or null. It must say "imitation", and "real gold" only after "not". */
+export function disclosureProblem(line: string): string | null {
+  if (!/\bimitation\b/i.test(line)) return 'must say that the piece is "imitation" (PD-07)'
+  const claim = findBannedClaim(line.replace(/\bnot (?:real|pure|solid) (?:gold|silver)\b/gi, ""))
+  return claim ? `claims real metal or a hallmark: "${claim}" (PD-07)` : null
+}
+
 /** True if "gold" or "silver" stands without "plated" / "tone" next to it (a warning, not an error). */
 export function hasBareMetalWord(text: string): boolean {
   for (const match of text.matchAll(METAL_WORD)) {
@@ -666,8 +683,12 @@ export const sheetRowSchema = rawRow.transform((row, ctx): ProductInput => {
     "seo_title",
     "seo_description",
     "set_contents",
+    "base_metal",
+    "closure",
+    "care_notes",
   ] as const) {
-    const claim = findBannedClaim(row[column])
+    const find = column === "base_metal" ? findMetalClaim : findBannedClaim
+    const claim = find(row[column])
     if (claim) fail(column, `claims real metal or a hallmark: "${claim}" (PD-07)`)
   }
 

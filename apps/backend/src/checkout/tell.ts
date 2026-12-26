@@ -17,7 +17,7 @@ import type { TemplateName, TemplateParams } from "../messaging/templates"
 import { giveApologyCoupon } from "../offers/apology"
 import { orderNumber } from "../orders/find-for-tracking"
 import { showDay } from "../shipping/dates"
-import { paymentById } from "./gateway-payments"
+import { paymentById, RETURNED, type Returned } from "./gateway-payments"
 import { showOrder } from "./make-order"
 import type { Snapshot } from "./snapshot"
 
@@ -217,13 +217,13 @@ export async function announceRefund(container: MedusaContainer, paymentId: stri
   const sql = sqlFrom(container)
   const [due] = await sql<{ id: string; orderId: string; attemptId: string }>(
     `select id, order_id as "orderId", attempt_id as "attemptId" from gateway_payment
-     where payment_id = ? and outcome in ('duplicate', 'sold_out', 'too_late') and announced_at is null`,
+     where payment_id = ? and outcome in ${RETURNED} and announced_at is null`,
     [paymentId],
   )
   if (!due) return
   const payment = await paymentById(sql, paymentId)
   if (!payment) throw new Error(`Payment ${paymentId} doesn't exist`)
-  const why = payment.outcome as "duplicate" | "sold_out" | "too_late"
+  const why = payment.outcome as Returned
   const contact = await contactOfRefund(sql, due)
   if (contact) {
     const coupon = why === "sold_out" ? await giveApologyCoupon(container, paymentId) : null
@@ -250,10 +250,11 @@ export async function announceRefund(container: MedusaContainer, paymentId: stri
   ])
 }
 
-const SEND_BACK = {
+const SEND_BACK: Record<Returned, string> = {
   duplicate: "A customer has paid twice: please send one payment back",
   sold_out: "A payment came too late and the piece is sold: please send the money back",
   too_late: "A payment was started after its order had closed: please send the money back",
+  coupon_used: "A payment came late and its coupon was used up by then: please send the money back",
 }
 
 /** TODO(Task 7.2): the shop sends the money back itself */

@@ -156,6 +156,37 @@ describe("honest wording (PD-07)", () => {
   it("finds banned claims and bare metal words", () => {
     expect(c.findBannedClaim("Made of Pure Gold")).toBe("Pure Gold")
     expect(c.findBannedClaim("gold-plated brass")).toBeNull()
+  })
+
+  it("rule 19: a base metal isn't gold or silver, and the disclosure line says what the piece is", () => {
+    for (const metal of [
+      "Brass alloy",
+      "Gold-plated brass",
+      "German silver",
+      "Silver plated copper",
+    ]) {
+      expect(c.findMetalClaim(metal), metal).toBeNull()
+    }
+    for (const metal of ["Silver", "925 silver", "Gold and brass", "German silver and silver"]) {
+      expect(c.findMetalClaim(metal), metal).not.toBeNull()
+    }
+    for (const finish of c.FINISHES) {
+      expect(c.disclosureProblem(c.disclosureLineFor(finish)), finish).toBeNull()
+    }
+    expect(c.disclosureProblem("Imitation jewellery, not pure silver.")).toBeNull()
+    expect(c.disclosureProblem("Real gold jewellery")).toContain("imitation")
+    expect(c.disclosureProblem("Not imitation: pure gold")).toContain("pure gold")
+    expect(c.disclosureProblem("Imitation of 22k jewellery")).toContain("22k")
+  })
+
+  it("the sheet: no claim in base metal, closure or care notes either", () => {
+    for (const [column, text] of [
+      ["base_metal", "Silver"],
+      ["closure", "Sterling silver hook"],
+      ["care_notes", "Hallmarked. Keep dry."],
+    ] as const) {
+      expect(problems({ [column]: text })).toEqual([column])
+    }
     expect(c.hasBareMetalWord("gold-plated, silver tone, rose gold, 1-gram gold")).toBe(false)
     expect(c.hasBareMetalWord("a gold necklace")).toBe(true)
   })
