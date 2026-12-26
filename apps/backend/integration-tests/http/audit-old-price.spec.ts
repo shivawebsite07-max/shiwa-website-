@@ -1,9 +1,8 @@
 /// <reference types="jest" />
 /**
  * Second audit of Phases 1 to 5 (26 Dec 2026), C.5. Decision 9: an unpaid order closes 60 minutes after Pay, and a payment that is started
- * later makes no order at the old price. The clock is read from the hold (`startedTooLate()` in src/checkout/confirm-payment.ts), and every
- * new tap on Pay makes the hold longer. So the first window stays payable at its old price for as long as somebody goes on tapping. These
- * tests FAIL until each attempt has its own end.
+ * later makes no order at the old price. The clock was read from the hold, and every new tap on Pay makes the hold longer. So the first window
+ * could be paid at its old price for as long as somebody went on tapping. Now each attempt has its own end (docs/adr/0033).
  */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 
@@ -48,6 +47,10 @@ medusaIntegrationTestRunner({
         `update checkout_attempt set created_at = now() - interval '${days} days', updated_at = now() - interval '${days} days' where gateway_order_id = ?`,
         [gatewayOrder],
       )
+      await sql(
+        `update checkout_attempt set held_until = held_until - interval '${days} days' where gateway_order_id = ?`,
+        [gatewayOrder],
+      )
       await sql("alter table checkout_attempt enable trigger checkout_attempt_rules")
     }
     const paidOrders = () =>
@@ -77,6 +80,66 @@ medusaIntegrationTestRunner({
       // Razorpay's order has no end: whoever has kept the id of the first window opens it again and pays the old price
       expect(await confirm(razorpayNow().pay(first.order_id).id)).toBe("too_late")
       expect((await paidOrders()).filter(({ amount }) => amount < last.amount_paise)).toEqual([])
+    })
+
+    /** A sale has ended while the first window was open; the customer has a second window with the new price */
+    async function twoWindows() {
+      const container = getContainer()
+      const sale = await createSale(container, [{ variant_id: shop().variantId, amount: 500 }], {
+        starts_at: new Date(Date.now() - 60_000),
+      })
+      const cart = await newCart()
+      const first = await tapPay(cart)
+      await fiftyMinutesLater()
+      await endSale(container, sale, new Date(Date.now() - 1000))
+      const second = await tapPay(cart)
+      expect(second.amount_paise).toBeGreaterThan(first.amount_paise)
+      return { cart, first, second }
+    }
+
+    it("the old window is paid too late while the new one is open: that money goes back, and the new one goes on", async () => {
+      const container = getContainer()
+      const { cart, first, second } = await twoWindows()
+      await sql("alter table checkout_attempt disable trigger checkout_attempt_rules")
+      await sql("update checkout_attempt set held_until = held_until - interval '11 minutes'")
+      await sql("alter table checkout_attempt enable trigger checkout_attempt_rules")
+      expect(await confirm(razorpayNow().pay(first.order_id).id)).toBe("too_late")
+      expect(await holdOfCart(sqlFrom(container), cart)).toMatchObject({ status: "active" })
+      const { state } = (await send(`GET /store/carts/${cart}/payment-status`)).data.payment
+      expect(state).toBe("open")
+      // The refused payment doesn't keep the hold alive for ever either
+      await sql(
+        "update checkout_hold set check_at = null, expires_at = now() - interval '1 minute'",
+      )
+      await expireHolds(container)
+      expect(await holdOfCart(sqlFrom(container), cart)).toMatchObject({ status: "expired" })
+      expect(await confirm(razorpayNow().pay(second.order_id).id)).toBe("confirmed")
+      expect((await paidOrders()).map(({ amount }) => amount)).toEqual([second.amount_paise])
+      expect(await sql("select reason from refund_request")).toEqual([{ reason: "paid_too_late" }])
+    })
+
+    it("the old window is paid within its own hour: the customer gets the order at the price they saw", async () => {
+      const { first } = await twoWindows()
+      expect(await confirm(razorpayNow().pay(first.order_id).id)).toBe("confirmed")
+      expect((await paidOrders()).map(({ amount }) => amount)).toEqual([first.amount_paise])
+    })
+
+    it("the end of a replaced window can't be moved any more, not even in the database", async () => {
+      const { first, second } = await twoWindows()
+      const move = (order: string) =>
+        sql(
+          "update checkout_attempt set held_until = now() + interval '1 day' where gateway_order_id = ?",
+          [order],
+        )
+      await expect(move(first.order_id)).rejects.toThrow("can not be changed")
+      const ends = await sql<{ status: string; set: boolean }>(
+        "select status, held_until is not null as set from checkout_attempt where gateway_order_id in (?, ?) order by created_at",
+        [first.order_id, second.order_id],
+      )
+      expect(ends).toEqual([
+        { status: "superseded", set: true },
+        { status: "open", set: false },
+      ])
     })
 
     it("a discount code that ended two days ago can't be kept alive in the same way", async () => {

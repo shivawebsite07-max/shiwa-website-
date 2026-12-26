@@ -10,7 +10,9 @@ import {
   forgetOldHolds,
   holdOfCart,
   keepHoldForPayment,
+  LAST_PIECES_MINUTES,
   MAX_OPEN_PER_PERSON,
+  PAUSE_MINUTES,
 } from "../../src/checkout/holds"
 import { startPayment } from "../../src/checkout/start-payment"
 import { sqlFrom } from "../../src/lib/db"
@@ -19,7 +21,7 @@ import { createCoupon, newCouponSchema } from "../../src/offers/coupons"
 import { exportData } from "../../src/privacy/export"
 import { SETTINGS, saveSetting, type Setting, type SettingName } from "../../src/settings"
 import { keepForCounter, payableCart, setStock, stockOf } from "../helpers/holds"
-import { IP_HEADER, newIp } from "../helpers/login"
+import { IP_HEADER, newEmail, newIp, newPhone } from "../helpers/login"
 import { fakeRazorpay } from "../helpers/razorpay"
 import { saveProduct, sheetProduct, variantIds } from "../helpers/shop"
 import { MARKER, shopVisitors } from "../helpers/visitors"
@@ -29,7 +31,7 @@ const MINUTE = 60_000
 
 medusaIntegrationTestRunner({
   testSuite: ({ api, getContainer }) => {
-    const { send, sql, address, shop, logIn } = shopVisitors(api, getContainer)
+    const { send, startPaying, sql, address, shop, logIn } = shopVisitors(api, getContainer)
     let razorpay: ReturnType<typeof fakeRazorpay>
     beforeEach(() => {
       razorpay = fakeRazorpay()
@@ -282,6 +284,97 @@ medusaIntegrationTestRunner({
       expect(answers.map(({ status }) => status)).toEqual([200, 200, 200, 429])
       expect(answers[3]?.data.type).toBe("too_many_open")
       expect((await stock(ring)).promised).toBe(3)
+    })
+
+    describe("one person can't keep the last pieces from everybody (ADR 0033)", () => {
+      /** So many minutes go by for every hold, and the job of every minute has run */
+      async function wait(minutes: number) {
+        await sql(
+          `update checkout_hold set expires_at = expires_at - make_interval(mins => ?), released_at = released_at - make_interval(mins => ?),
+             held_since = held_since - make_interval(mins => ?), check_at = null`,
+          [minutes, minutes, minutes] as unknown as string[],
+        )
+        await expireHolds(getContainer())
+      }
+      const kinds = [
+        ["the same cart", 16, false],
+        ["the same cart, changed before the 15 minutes are over", 14, true],
+      ] as const
+      for (const [who, gap, change] of kinds) {
+        it(`${who}: after ${LAST_PIECES_MINUTES} minutes it is somebody else's turn, and later theirs again`, async () => {
+          const [ring, other] = [await piece("SJ-RG-6461", 1), await piece("SJ-RG-6462", 50)]
+          const cart = await cartOf([[ring, 1]])
+          const next = await cartOf([[ring, 1]])
+          for (let minutes = 0; minutes < LAST_PIECES_MINUTES; minutes += gap) {
+            const { status, data } = await pay(cart)
+            expect([minutes, status, data.message]).toEqual([minutes, 200, undefined])
+            if (change) {
+              const line = { variant_id: other, quantity: 1 }
+              expect((await send(`POST /store/carts/${cart}/line-items`, {}, line)).status).toBe(
+                200,
+              )
+            }
+            await wait(gap)
+          }
+          const refused = await pay(cart)
+          expect([refused.status, refused.data.type]).toEqual([429, "held_too_long"])
+          expect(refused.data.message).toMatch(
+            /^These are the last pieces, and we have kept them for you for 45 minutes\. Now others get a chance too\. Please try again at \d{1,2}:\d\d [ap]m\.$/,
+          )
+          await wait(2)
+          expect((await stock(ring)).promised).toBe(0)
+          expect((await pay(next)).status).toBe(200)
+          await wait(PAUSE_MINUTES + 1)
+          expect((await pay(cart)).status).toBe(200)
+        })
+      }
+
+      it("the same account in another cart, and the same guest on the same network: also refused; others aren't", async () => {
+        const ring = await piece("SJ-RG-6463", 1)
+        const me = await logIn()
+        const mine = { customer_id: me.id, email: me.email }
+        const ip = { [IP_HEADER]: newIp() }
+        const place = address(newPhone())
+        const people = [
+          { headers: me.headers, cart: () => cartOf([[ring, 1]], mine) },
+          { headers: ip, cart: () => cartOf([[ring, 1]], undefined, place) },
+        ]
+        for (const { headers, cart } of people) {
+          for (let turn = 0; turn < 3; turn++) {
+            expect((await pay(await cart(), headers)).status).toBe(200)
+            await wait(16)
+          }
+          expect((await pay(await cart(), headers)).data.type).toBe("held_too_long")
+        }
+        // Somebody else on the same network, and the same phone number and email typed in elsewhere
+        const stranger = { email: newEmail() }
+        expect((await pay(await cartOf([[ring, 1]], stranger), ip)).status).toBe(200)
+        await wait(16)
+        expect((await pay(await cartOf([[ring, 1]], undefined, place))).status).toBe(200)
+      })
+
+      it("nobody is refused while there are pieces for others, for made-to-order pieces, or for a cash order", async () => {
+        const [many, made] = [
+          await piece("SJ-RG-6464", 2),
+          await piece("SJ-RG-6465", 0, { madeToOrderDays: 5, returnable: false }),
+        ]
+        const last = await piece("SJ-RG-6466", 1)
+        const [a, b, c] = [
+          await cartOf([[many, 1]]),
+          await cartOf([[made, 1]]),
+          await cartOf([[last, 1]]),
+        ]
+        for (let turn = 0; turn < 5; turn++) {
+          for (const cart of turn < 3 ? [a, b, c] : [a, b])
+            expect((await pay(cart)).status).toBe(200)
+          await wait(16)
+          if (turn === 2) {
+            expect((await pay(c)).data.type).toBe("held_too_long")
+            const cash = await startPaying(c, {}, "cod")
+            expect([cash.status, cash.data.message]).toEqual([200, undefined])
+          }
+        }
+      })
     })
 
     it("T12 part 1, CO-10: an unpaid hold ends after 15 minutes; running the job twice changes nothing", async () => {

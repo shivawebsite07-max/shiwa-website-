@@ -11,9 +11,12 @@ import { RAZORPAY } from "./attempts"
 export type Source = "webhook" | "client_callback" | "reconciliation" | "timer"
 /**
  * `too_late`: started after the time at which the unpaid order closes (decision 9). `sold_out`: on time or a little late, but the pieces are
- * gone. The money of these two and of a `duplicate` goes back.
+ * gone. `coupon_used`: likewise, but its coupon was used up elsewhere since (ADR 0033). The money of these and of a `duplicate` goes back.
  */
-export type Outcome = "accepted" | "duplicate" | "sold_out" | "too_late" | "mismatch" | "unknown"
+export type Returned = "duplicate" | "sold_out" | "too_late" | "coupon_used"
+export type Outcome = "accepted" | Returned | "mismatch" | "unknown"
+/** For "outcome in …" */
+export const RETURNED = "('duplicate', 'sold_out', 'too_late', 'coupon_used')"
 export type GatewayPayment = {
   paymentId: string
   attemptId: string | null
@@ -80,6 +83,7 @@ export type ExceptionType =
   | "duplicate_payment"
   | "paid_but_sold"
   | "paid_too_late"
+  | "paid_coupon_used"
   | "payment_mismatch"
   | "unknown_payment"
   | "order_total_differs"
@@ -110,11 +114,12 @@ export async function noteException(
 }
 
 export type RefundReason =
-  "duplicate_payment" | "paid_but_sold" | "paid_too_late" | "order_cancelled"
+  "duplicate_payment" | "paid_but_sold" | "paid_too_late" | "paid_coupon_used" | "order_cancelled"
 const KEY: Record<RefundReason, string> = {
   duplicate_payment: "double",
   paid_but_sold: "late",
   paid_too_late: "late",
+  paid_coupon_used: "late",
   order_cancelled: "cancel",
 }
 

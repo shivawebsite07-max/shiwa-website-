@@ -7,6 +7,7 @@ import { generateEntityId } from "@medusajs/framework/utils"
 
 import { inTransaction, sqlFrom, type Sql } from "../lib/db"
 import { letterId } from "../lib/letter-id"
+import { formatIstTime } from "../lib/time"
 import { releaseCoupon } from "../offers/cart-coupon"
 import { orderOpsOf, OrderOpsService, type Change } from "../orders/order-ops"
 import { Refusal } from "./refusal"
@@ -18,6 +19,13 @@ export const MAX_OPEN_PER_NETWORK = 10
 /** So many cash orders may wait for their confirmation (ADR 0032). More per connection, because they wait for hours and not for minutes. */
 export const MAX_CASH_PER_PHONE = 3
 export const MAX_CASH_PER_NETWORK = 20
+
+/**
+ * For so long the same person can have the last pieces without paying, however often they tap Pay. After that nobody holds them for a while,
+ * so that others get a chance (ADR 0033).
+ */
+export const LAST_PIECES_MINUTES = 45
+export const PAUSE_MINUTES = 15
 
 export type HoldStatus = "opening" | "active" | "confirming" | "converted" | "expired" | "closed"
 export type Hold = {
@@ -98,15 +106,23 @@ async function oneByOne(sql: Sql, { customerId, phoneHash, networkHash }: Person
  * Anybody can type somebody else's phone number or email address, and must not be able to keep that person from paying. So a guest is only
  * the same person as before on the same internet connection. An account is one person everywhere: only its owner can pay with its cart.
  */
+const SAME_PERSON = `((customer_id = ? and exists (select 1 from customer u where u.id = customer_id and u.has_account))
+         or ((customer_id = ? or phone_hash = ?) and network_hash = ?))`
+const samePerson = ({ customerId, phoneHash, networkHash }: Person) => [
+  customerId,
+  customerId,
+  phoneHash,
+  networkHash,
+]
+
 export async function checkOpenHolds(sql: Sql, cartId: string, person: Person): Promise<void> {
-  const { customerId, phoneHash, networkHash } = person
+  const { networkHash } = person
   await oneByOne(sql, person)
   const [open] = await sql<{ person: number; network: number }>(
-    `select count(*) filter (where (customer_id = ? and exists (select 1 from customer u where u.id = customer_id and u.has_account))
-         or ((customer_id = ? or phone_hash = ?) and network_hash = ?))::int as person,
+    `select count(*) filter (where ${SAME_PERSON})::int as person,
        count(*) filter (where network_hash = ?)::int as network
      from checkout_hold where status in ('opening', 'active') and cart_id <> ?`,
-    [customerId, customerId, phoneHash, networkHash, networkHash, cartId],
+    [...samePerson(person), networkHash, cartId],
   )
   if ((open?.person ?? 0) >= MAX_OPEN_PER_PERSON || (open?.network ?? 0) >= MAX_OPEN_PER_NETWORK) {
     throw new Refusal(429, {
@@ -115,6 +131,39 @@ export async function checkOpenHolds(sql: Sql, cartId: string, person: Person): 
         "You have already started other payments. Please finish one of them, or wait 15 minutes.",
     })
   }
+}
+
+/**
+ * Since when this person has had some of these pieces without paying, in this cart or another, with no longer pause than `PAUSE_MINUTES`.
+ * `last`: nothing would be left for others. Only then it is refused, and only online: a cash order has its own limits.
+ */
+export async function heldSince(
+  sql: Sql,
+  cartId: string,
+  person: Person,
+  { variantIds, last, now }: { variantIds: string[]; last: boolean; now: Date },
+): Promise<Date> {
+  // A changed cart gives its pieces back before the 15 minutes are over
+  const [before] = await sql<{ since: Date | null; until: Date | null }>(
+    `select min(coalesce(held_since, created_at)) as since, max(least(expires_at, released_at)) as until
+     from checkout_hold where status in ('opening', 'active', 'expired', 'closed') and (cart_id = ? or ${SAME_PERSON})
+       and least(expires_at, released_at) > ?::timestamptz - make_interval(mins => ?)
+       and exists (select 1 from checkout_hold_line l where l.hold_id = checkout_hold.id and l.variant_id = any(?))`,
+    [cartId, ...samePerson(person), now, PAUSE_MINUTES, variantIds],
+  )
+  const since = before?.since ?? now
+  const minutes = (now.getTime() - since.getTime()) / 60_000
+  if (last && minutes >= LAST_PIECES_MINUTES) {
+    // The end of the last one; it may still be running, with other pieces beside these
+    const until = before?.until?.getTime() ?? now.getTime()
+    // Rounded up: at the minute that we name, it works
+    const again = formatIstTime(new Date(Math.ceil(until / 60_000 + PAUSE_MINUTES) * 60_000))
+    throw new Refusal(429, {
+      type: "held_too_long",
+      message: `These are the last pieces, and we have kept them for you for ${LAST_PIECES_MINUTES} minutes. Now others get a chance too. Please try again at ${again}.`,
+    })
+  }
+  return since
 }
 
 /**
@@ -145,11 +194,11 @@ export async function newHold(
   person: Person,
   expiresAt: Date,
   pieces: readonly Omit<HoldLine, "orderLineId">[],
-  revives: string | null = null,
+  { revives = null, since = new Date() }: { revives?: string | null; since?: Date } = {},
 ): Promise<{ hold: Hold; lines: HoldLine[] }> {
   const [hold] = await sql<Hold>(
-    `insert into checkout_hold (id, cart_id, order_id, customer_id, phone_hash, network_hash, expires_at, revives_hold_id)
-     values (?, ?, ?, ?, ?, ?, ?, ?) returning ${HOLD}`,
+    `insert into checkout_hold (id, cart_id, order_id, customer_id, phone_hash, network_hash, expires_at, revives_hold_id, held_since)
+     values (?, ?, ?, ?, ?, ?, ?, ?, ?) returning ${HOLD}`,
     [
       letterId("hold"),
       cartId,
@@ -159,6 +208,7 @@ export async function newHold(
       person.networkHash,
       expiresAt,
       revives,
+      since,
     ],
   )
   const lines = pieces.map((piece) => ({

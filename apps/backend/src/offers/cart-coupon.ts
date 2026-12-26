@@ -12,7 +12,17 @@ import { letterId } from "../lib/letter-id"
 import type { Paise } from "../lib/money"
 import { getSetting, onlinePaymentPossible, readSetting } from "../settings"
 import { readCoupons } from "./coupons"
-import { buyerOf, cartFacts, cartLines, couponFacts, linesFor, type CartFacts } from "./facts"
+import {
+  buyerOf,
+  cartFacts,
+  cartLines,
+  couponFacts,
+  linesFor,
+  orderedBefore,
+  usesOf,
+  type Buyer,
+  type CartFacts,
+} from "./facts"
 import {
   NO_EFFECT,
   PHONE_NEEDED,
@@ -140,6 +150,17 @@ export async function removeCoupon(container: MedusaContainer, cartId: string): 
   await refreshCart(container, cartId)
 }
 
+/** First-order coupons with different codes: the same person can't pay with two at once */
+async function lockPerson(
+  sql: Sql,
+  { customer_id, phones }: Pick<Buyer, "customer_id" | "phones">,
+): Promise<void> {
+  const keys = [...phones.map(phoneHash), ...(customer_id ? [customer_id] : [])]
+  for (const key of [...new Set(keys)].sort()) {
+    await sql("select pg_advisory_xact_lock(hashtextextended(?, 0))", [key])
+  }
+}
+
 /**
  * Called when a payment starts (T35). Everybody who wants the last use of a coupon waits here for one row of the
  * database, so only one gets it. It stays theirs as long as their pieces do; an unpaid hold ends by itself.
@@ -157,12 +178,8 @@ export async function holdCoupon(
       [cartId],
     )
     if (!locked) return null
-    // First-order coupons with different codes: the same person can't pay with two at once
     const buyer = await buyerOf(sql, cartId)
-    const keys = [...buyer.phones.map(phoneHash), ...(buyer.customer_id ? [buyer.customer_id] : [])]
-    for (const key of [...new Set(keys)].sort()) {
-      await sql("select pg_advisory_xact_lock(hashtextextended(?, 0))", [key])
-    }
+    await lockPerson(sql, buyer)
     const hash = buyer.phone ? phoneHash(buyer.phone) : null
     const chosen = await chosenCoupon(sql, cartId, payment)
     if (!chosen) return null
@@ -178,6 +195,37 @@ export async function holdCoupon(
     )
     return problem
   })
+}
+
+/**
+ * A payment has arrived after the coupon was free for others again (T35, ADR 0033). True: its limit was reached in other carts since. Only the
+ * limits count here: a coupon that has ended or was switched off still belongs to whoever saw its discount. Call it in the transaction that
+ * accepts the payment: it waits for the same row as `holdCoupon`, so two of them never both get the last use.
+ */
+export async function couponUsedUp(
+  sql: Sql,
+  cartId: string,
+  promotionId: string,
+  who: Pick<Buyer, "customer_id" | "email" | "phone">,
+): Promise<boolean> {
+  await sql("select id from coupon_terms where promotion_id = ? for update", [promotionId])
+  const accounts = await sql<{ phone: string }>(
+    "select phone from customer where id = ? and has_account and phone is not null",
+    [who.customer_id],
+  )
+  const phones = [who.phone, ...accounts.map(({ phone }) => phone)].flatMap((one) => one ?? [])
+  const buyer = { ...who, phones }
+  await lockPerson(sql, buyer)
+  const [coupon] = await readCoupons(sql, { promotion_id: promotionId })
+  // Deleted: nobody else can use it any more
+  if (!coupon) return false
+  const { uses, own, first } = await usesOf(sql, cartId, promotionId, buyer)
+  const { total_limit, per_customer_limit, first_order_only } = coupon
+  return (
+    (total_limit !== null && uses >= total_limit) ||
+    (per_customer_limit !== null && own >= per_customer_limit) ||
+    (first_order_only && (first > 0 || (await orderedBefore(sql, buyer))))
+  )
 }
 
 /**

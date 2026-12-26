@@ -73,6 +73,8 @@ export type StockLook = {
   places: Map<string, Place>
   /** Variants that can't be sold in this quantity, with how many are left */
   short: Map<string, number>
+  /** After this cart nobody else could buy one of them */
+  last: boolean
 }
 
 /**
@@ -109,18 +111,20 @@ export async function lookAtStock(
   )
   const places = new Map<string, Place>()
   const short = new Map<string, number>()
+  let last = false
   for (const [variantId, quantity] of wanted) {
     const row = rows.find(({ variant_id }) => variant_id === variantId)
     if (row && !row.counted) {
       places.set(variantId, { itemId: null, locationId: null, backorder: false })
     } else if (row?.item && row.location && (row.can_sell >= quantity || row.made_to_order)) {
       const backorder = row.can_sell < quantity
+      last ||= row.can_sell === quantity && !row.made_to_order
       places.set(variantId, { itemId: row.item, locationId: row.location, backorder })
     } else {
       short.set(variantId, row?.location ? Math.max(row.can_sell, 0) : 0)
     }
   }
-  return { places, short }
+  return { places, short, last }
 }
 
 const saysNotEnough = (error: unknown): boolean =>

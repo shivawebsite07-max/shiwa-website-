@@ -37,6 +37,7 @@
             "duplicate_payment",
             "paid_but_sold",
             "paid_too_late",
+            "paid_coupon_used",
             "payment_mismatch",
             "unknown_payment",
             "order_total_differs"
@@ -1892,7 +1893,13 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": ["duplicate_payment", "paid_but_sold", "paid_too_late", "order_cancelled"],
+          "enumItems": [
+            "duplicate_payment",
+            "paid_but_sold",
+            "paid_too_late",
+            "paid_coupon_used",
+            "order_cancelled"
+          ],
           "mappedType": "enum"
         },
         "provider": {

@@ -19,6 +19,8 @@ export const CheckoutHold = model.define(
     phone_hash: model.text().nullable(),
     network_hash: model.text().nullable(),
     expires_at: model.dateTime(),
+    /** Since when the same person has had these pieces without paying, also in holds before this one (ADR 0033) */
+    held_since: model.dateTime().nullable(),
     /** When the pieces of an ended hold were given back. Empty on an ended hold: still to be done */
     released_at: model.dateTime().nullable(),
     /** The clean-up job leaves the hold alone until then */

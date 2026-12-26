@@ -34,6 +34,7 @@ import {
   checkOpenHolds,
   closeHold,
   giveBackLocked,
+  heldSince,
   HOLD,
   holdOfCart,
   linesOfHold,
@@ -246,11 +247,15 @@ async function setAside(
           const person = personOf(totals, ip)
           if (!goesOn) await checkOpenHolds(tx, cartId, person)
           if (method === "cod") await checkCashOrders(tx, cartId, person)
+          const last = method === "online" && look?.last === true
+          const since = goesOn
+            ? now
+            : await heldSince(tx, cartId, person, { variantIds: [...wanted.keys()], last, now })
           let current: { hold: Hold; lines: HoldLine[] }
           if (old && reuse) {
             current = { hold: old, lines: heldBefore }
             if (goesOn) await notePerson(tx, old.id, person)
-            else current.hold = await reopen(tx, old, person, until)
+            else current.hold = await reopen(tx, old, person, until, since)
           } else {
             if (old && !(await closeHold(tx, old.id, CART_CHANGED))) throw tryAgain()
             const places = pieces.map((piece) => {
@@ -258,7 +263,7 @@ async function setAside(
               if (!place) throw new Error(`No place for variant ${piece.variantId}`)
               return { ...piece, ...place }
             })
-            current = await newHold(tx, cartId, person, until, places)
+            current = await newHold(tx, cartId, person, until, places, { since })
           }
           const attempt = await openAttempt(tx, {
             holdId: current.hold.id,
@@ -267,6 +272,7 @@ async function setAside(
             amountPaise: totals.grand_total_paise,
             version: totals.version,
             ...takeSnapshot(totals, current.lines, details),
+            replacedUntil: old?.expiresAt ?? null,
           })
           await noteOrderToPay(tx, {
             orderId: current.hold.orderId,
@@ -317,13 +323,19 @@ const notePerson = (sql: Sql, holdId: string, person: Person) =>
   )
 
 /** The same hold for a new try after its end (ADR 0024, 2.1) */
-async function reopen(sql: Sql, old: Hold, person: Person, until: Date): Promise<Hold> {
+async function reopen(
+  sql: Sql,
+  old: Hold,
+  person: Person,
+  until: Date,
+  since: Date,
+): Promise<Hold> {
   const [hold] = await sql<Hold>(
     `update checkout_hold set status = case when status = 'expired' then 'opening' else status end, expires_at = ?, released_at = null,
-       check_at = null, customer_id = ?, phone_hash = ?, network_hash = ?, updated_at = now()
+       check_at = null, customer_id = ?, phone_hash = ?, network_hash = ?, held_since = ?, updated_at = now()
      where id = ? and status in ('opening', 'active', 'expired')
      returning ${HOLD}`,
-    [until, person.customerId, person.phoneHash, person.networkHash, old.id],
+    [until, person.customerId, person.phoneHash, person.networkHash, since, old.id],
   )
   if (!hold) throw tryAgain()
   return hold

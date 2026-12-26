@@ -35,7 +35,13 @@ medusaIntegrationTestRunner({
       const { holdId, cartId } = { ...wanted, ...change }
       await plainHold(getContainer(), holdId, cartId)
       return inTransaction(getContainer(), (tx) =>
-        openAttempt(tx, { ...wanted, ...change, snapshot: NO_SNAPSHOT, buyer: NO_BUYER }),
+        openAttempt(tx, {
+          ...wanted,
+          ...change,
+          snapshot: NO_SNAPSHOT,
+          buyer: NO_BUYER,
+          replacedUntil: null,
+        }),
       )
     }
     const payments = () => getContainer().resolve(Modules.PAYMENT)

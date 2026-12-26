@@ -20,7 +20,15 @@ export const GatewayPayment = model.define(
     currency: model.text(),
     /** upi, card, … as Razorpay calls it */
     method: model.text().nullable(),
-    outcome: model.enum(["accepted", "duplicate", "sold_out", "too_late", "mismatch", "unknown"]),
+    outcome: model.enum([
+      "accepted",
+      "duplicate",
+      "sold_out",
+      "too_late",
+      "coupon_used",
+      "mismatch",
+      "unknown",
+    ]),
     /** When customer and owner were told that this money goes back */
     announced_at: model.dateTime().nullable(),
     /** Who told us first */

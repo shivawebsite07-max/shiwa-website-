@@ -1,8 +1,7 @@
 /// <reference types="jest" />
 /**
  * Second audit of Phases 1 to 5 (26 Dec 2026). The login promises: "A cart that is being paid for on another device stays as it is"
- * (src/auth/cart.ts). Since Phase 6 a payment is no longer linked to the cart, so the login can't see it any more. These tests FAIL until
- * `earlierCart()` asks `checkout_hold` instead of `cart_payment_collection`.
+ * (src/auth/cart.ts). Since Phase 6 a payment is no longer linked to Medusa's cart, so the login has to ask `checkout_hold`.
  */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 

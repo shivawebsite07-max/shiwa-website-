@@ -29,5 +29,7 @@ export const CheckoutAttempt = model.define(
     /** Email, addresses and the text of the gift card, until the retention rules or "Delete my data" empty it */
     buyer: model.json().nullable(),
     superseded_at: model.dateTime().nullable(),
+    /** Only for a replaced one: the end of its own 15 minutes. The hold may get a new end for the attempt that came after it (ADR 0033) */
+    held_until: model.dateTime().nullable(),
   },
 )

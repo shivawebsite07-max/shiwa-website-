@@ -13,6 +13,7 @@ import { assertPaise } from "../lib/money"
 import { SYSTEM } from "../orders/moves"
 import { getSetting } from "../settings"
 import { confirmOrderFromPayment, TryLater } from "./confirm-payment"
+import { RETURNED } from "./gateway-payments"
 import { closeHold, giveBack, holdById, HOLD, type Hold } from "./holds"
 import { LockBusy } from "./stock"
 
@@ -54,6 +55,11 @@ async function moneyFor(sql: Sql, holdId: string): Promise<Money> {
     [holdId],
   )
   if (!client) return { state: "none" }
+  // Decided before: that money goes back, while the customer may be paying in a newer window
+  const returned = await sql<{ id: string }>(
+    `select payment_id as id from gateway_payment where gateway_order_id = any(?) and outcome in ${RETURNED}`,
+    [attempts.map(({ order }) => order)],
+  )
   let coming = false
   for (let at = 0; at < attempts.length; at += ASK_AT_ONCE) {
     let answers = 0
@@ -63,7 +69,10 @@ async function moneyFor(sql: Sql, holdId: string): Promise<Money> {
           const expected = { gatewayOrderId: order, amountPaise: assertPaise(Number(amount)) }
           const payments = await client.paymentsOf(order, ASK_MS)
           answers += 1
-          return decidingPayment(payments, expected)
+          return decidingPayment(
+            payments.filter((one) => !returned.some(({ id }) => id === one.id)),
+            expected,
+          )
         } catch {
           return undefined
         }

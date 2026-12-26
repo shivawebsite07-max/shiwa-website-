@@ -9,6 +9,7 @@ import { sqlFrom } from "../lib/db"
 import { errorNote } from "../lib/error-note"
 import { alertOwner } from "../lib/owner-alerts"
 import { finishHold } from "./finish-order"
+import { RETURNED } from "./gateway-payments"
 import { LockBusy, withCartLock } from "./stock"
 import { announceRefund } from "./tell"
 
@@ -53,7 +54,7 @@ export async function finishUnfinished(
     }
   }
   const untold = await sql<{ id: string }>(
-    `select payment_id as id from gateway_payment where announced_at is null and outcome in ('duplicate', 'sold_out', 'too_late')
+    `select payment_id as id from gateway_payment where announced_at is null and outcome in ${RETURNED}
        and updated_at <= now() - interval '1 minute' order by updated_at limit 20`,
   )
   for (const { id } of untold) {
