@@ -15,6 +15,19 @@ import { getLocale } from "./locale-actions"
 
 const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
+/** Null: done. Otherwise the sentence for the customer. It is a value, because Next.js hides the text of thrown errors from the browser. */
+export type Answer = { error: string | null }
+
+async function change(work: () => Promise<unknown>, tags = ["carts", "fulfillment"]) {
+  try {
+    await work()
+    for (const name of tags) revalidateTag(await getCacheTag(name), { expire: 0 })
+    return { error: null }
+  } catch (error) {
+    return { error: messageOf(error) }
+  }
+}
+
 /**
  * Retrieves a cart by its ID. If no ID is provided, it will use the cart ID from the cookies.
  * @param cartId - optional - The ID of the cart to retrieve.
@@ -121,93 +134,35 @@ export async function addToCart({
   variantId: string
   quantity: number
   countryCode: string
-}) {
-  if (!variantId) {
-    throw new Error("Missing variant ID when adding to cart")
-  }
-
-  const cart = await getOrSetCart(countryCode)
-
-  if (!cart) {
-    throw new Error("Error retrieving or creating cart")
-  }
-
-  const headers = {
-    ...(await getAuthHeaders()),
-  }
-
-  await sdk.store.cart
-    .createLineItem(
-      cart.id,
-      {
-        variant_id: variantId,
-        quantity,
-      },
-      {},
-      headers,
-    )
-    .then(async () => {
-      const cartCacheTag = await getCacheTag("carts")
-      revalidateTag(cartCacheTag, { expire: 0 })
-
-      const fulfillmentCacheTag = await getCacheTag("fulfillment")
-      revalidateTag(fulfillmentCacheTag, { expire: 0 })
-    })
-    .catch(medusaError)
+}): Promise<Answer> {
+  return change(async () => {
+    const { id } = await getOrSetCart(countryCode)
+    const headers = await getAuthHeaders()
+    await sdk.store.cart.createLineItem(id, { variant_id: variantId, quantity }, {}, headers)
+  })
 }
 
-export async function updateLineItem({ lineId, quantity }: { lineId: string; quantity: number }) {
-  if (!lineId) {
-    throw new Error("Missing lineItem ID when updating line item")
-  }
-
+/** The cart of this browser may be gone: bought on another tab, or the login has ended */
+async function changeCart(work: (cartId: string, headers: { authorization?: string }) => unknown) {
   const cartId = await getCartId()
-
-  if (!cartId) {
-    throw new Error("Missing cart ID when updating line item")
-  }
-
-  const headers = {
-    ...(await getAuthHeaders()),
-  }
-
-  await sdk.store.cart
-    .updateLineItem(cartId, lineId, { quantity }, {}, headers)
-    .then(async () => {
-      const cartCacheTag = await getCacheTag("carts")
-      revalidateTag(cartCacheTag, { expire: 0 })
-
-      const fulfillmentCacheTag = await getCacheTag("fulfillment")
-      revalidateTag(fulfillmentCacheTag, { expire: 0 })
-    })
-    .catch(medusaError)
+  if (!cartId) return { error: "This cart is no longer open. Please reload the page." }
+  return change(async () => work(cartId, await getAuthHeaders()))
 }
 
-export async function deleteLineItem(lineId: string) {
-  if (!lineId) {
-    throw new Error("Missing lineItem ID when deleting line item")
-  }
+export async function updateLineItem({
+  lineId,
+  quantity,
+}: {
+  lineId: string
+  quantity: number
+}): Promise<Answer> {
+  return changeCart((cartId, headers) =>
+    sdk.store.cart.updateLineItem(cartId, lineId, { quantity }, {}, headers),
+  )
+}
 
-  const cartId = await getCartId()
-
-  if (!cartId) {
-    throw new Error("Missing cart ID when deleting line item")
-  }
-
-  const headers = {
-    ...(await getAuthHeaders()),
-  }
-
-  await sdk.store.cart
-    .deleteLineItem(cartId, lineId, {}, headers)
-    .then(async () => {
-      const cartCacheTag = await getCacheTag("carts")
-      revalidateTag(cartCacheTag, { expire: 0 })
-
-      const fulfillmentCacheTag = await getCacheTag("fulfillment")
-      revalidateTag(fulfillmentCacheTag, { expire: 0 })
-    })
-    .catch(medusaError)
+export async function deleteLineItem(lineId: string): Promise<Answer> {
+  return changeCart((cartId, headers) => sdk.store.cart.deleteLineItem(cartId, lineId, {}, headers))
 }
 
 export async function setShippingMethod({
@@ -216,18 +171,11 @@ export async function setShippingMethod({
 }: {
   cartId: string
   shippingMethodId: string
-}) {
-  const headers = {
-    ...(await getAuthHeaders()),
-  }
-
-  return sdk.store.cart
-    .addShippingMethod(cartId, { option_id: shippingMethodId }, {}, headers)
-    .then(async () => {
-      const cartCacheTag = await getCacheTag("carts")
-      revalidateTag(cartCacheTag, { expire: 0 })
-    })
-    .catch(medusaError)
+}): Promise<Answer> {
+  return change(async () => {
+    const headers = await getAuthHeaders()
+    await sdk.store.cart.addShippingMethod(cartId, { option_id: shippingMethodId }, {}, headers)
+  }, ["carts"])
 }
 
 /** The login, and the visitor's address: for the backend's limits and the checks of an order (AD-17) */
@@ -342,7 +290,6 @@ export async function removeCoupon() {
   return askOffers("coupon", "DELETE")
 }
 
-// TODO: Pass a POJO instead of a form entity here
 export async function setAddresses(currentState: unknown, formData: FormData) {
   try {
     if (!formData) {

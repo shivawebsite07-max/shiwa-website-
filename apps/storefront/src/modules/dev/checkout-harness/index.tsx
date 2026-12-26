@@ -62,11 +62,11 @@ export default function CheckoutHarness({ variants, cart, totals }: Props) {
   const [busy, setBusy] = useState(false)
   const [log, setLog] = useState<string[]>([])
   const [orderId, setOrderId] = useState<string | null>(null)
-  const [records, setRecords] = useState<Record<string, Row[]> | null>(null)
+  const [shop, setShop] = useState<Awaited<ReturnType<typeof testRecords>>>(null)
   const watching = useRef(false)
 
   const note = (text: string) => setLog((lines) => [...lines, `${clock(new Date())}  ${text}`])
-  const refresh = useCallback(async () => setRecords(await testRecords()), [])
+  const refresh = useCallback(async () => setShop(await testRecords()), [])
   useEffect(() => {
     void refresh()
     const timer = setInterval(() => void refresh(), 4000)
@@ -238,9 +238,14 @@ export default function CheckoutHarness({ variants, cart, totals }: Props) {
 
       <section className={box} data-testid="harness-records">
         <h2 className="text-xl">4. What the shop has written down</h2>
-        {!records && <p>Nothing yet.</p>}
-        {records &&
-          Object.entries(records).map(([name, rows]) => (
+        {!shop && <p>Nothing yet.</p>}
+        {shop && !shop.razorpay_keys && (
+          <p data-testid="no-razorpay-keys">
+            This shop has no Razorpay test keys, so only cash can be tried.
+          </p>
+        )}
+        {shop &&
+          Object.entries(shop.records).map(([name, rows]) => (
             <Records key={name} name={name} rows={rows} />
           ))}
       </section>

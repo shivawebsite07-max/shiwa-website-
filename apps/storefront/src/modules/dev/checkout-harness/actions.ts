@@ -37,7 +37,8 @@ export async function newTestCart(
     })
     const [option] = (await listCartShippingMethods(cartId)) ?? []
     if (!option) return { error: "No delivery to this pincode." }
-    await setShippingMethod({ cartId, shippingMethodId: option.id })
+    const { error } = await setShippingMethod({ cartId, shippingMethodId: option.id })
+    if (error) return { error }
     // The records below follow this cart, also after it is bought
     await setPayingCart(cartId)
     return { error: null }
@@ -48,16 +49,17 @@ export async function newTestCart(
 
 export type Row = Record<string, unknown>
 
+type Records = { records: Record<string, Row[]>; razorpay_keys: boolean }
+
 /** The shop's records of the cart: GET /store/dev/checkouts/:id, which production doesn't have */
-export async function testRecords(): Promise<Record<string, Row[]> | null> {
+export async function testRecords(): Promise<Records | null> {
   onlyForTests()
   const cartId = await getPayingCart()
   if (!cartId) return null
   return sdk.client
-    .fetch<{ records: Record<string, Row[]> }>(
-      `/store/dev/checkouts/${encodeURIComponent(cartId)}`,
-      { headers: await getAuthHeaders(), cache: "no-store" },
-    )
-    .then(({ records }) => records)
+    .fetch<Records>(`/store/dev/checkouts/${encodeURIComponent(cartId)}`, {
+      headers: await getAuthHeaders(),
+      cache: "no-store",
+    })
     .catch(() => null)
 }

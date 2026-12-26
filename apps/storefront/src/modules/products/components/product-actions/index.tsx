@@ -2,9 +2,10 @@
 
 import { addToCart } from "@lib/data/cart"
 import { useIntersection } from "@lib/hooks/use-in-view"
-import { notifyCartUpdated } from "@lib/util/cart-events"
+import { NOT_REACHED, notifyCartUpdated } from "@lib/util/cart-events"
 import { isVariantInStock } from "@lib/util/inventory"
 import { HttpTypes } from "@medusajs/types"
+import ErrorMessage from "@modules/checkout/components/error-message"
 import { Button } from "@modules/common/components/ui"
 import Divider from "@modules/common/components/divider"
 import OptionSelect from "@modules/products/components/product-actions/option-select"
@@ -41,6 +42,7 @@ export default function ProductActions({ product, disabled }: ProductActionsProp
   )
   const [isUrlVariantApplied, setIsUrlVariantApplied] = useState(false)
   const [isAdding, setIsAdding] = useState(false)
+  const [problem, setProblem] = useState<string | null>(null)
   const countryCode = useParams().countryCode as string
 
   const selectedVariant = useMemo(() => {
@@ -111,13 +113,15 @@ export default function ProductActions({ product, disabled }: ProductActionsProp
     if (!selectedVariant?.id) return null
 
     setIsAdding(true)
+    setProblem(null)
 
-    await addToCart({
+    const { error } = await addToCart({
       variantId: selectedVariant.id,
       quantity: 1,
       countryCode,
-    })
-    notifyCartUpdated()
+    }).catch(() => NOT_REACHED)
+    setProblem(error)
+    if (!error) notifyCartUpdated()
 
     setIsAdding(false)
   }
@@ -192,6 +196,9 @@ export default function ProductActions({ product, disabled }: ProductActionsProp
                 ? "Out of stock"
                 : "Add to cart"}
           </Button>
+          <div role="status">
+            <ErrorMessage error={problem} data-testid="add-to-cart-error" />
+          </div>
         </form>
         <MobileActions
           product={product}
@@ -201,6 +208,7 @@ export default function ProductActions({ product, disabled }: ProductActionsProp
           inStock={inStock}
           handleAddToCart={handleAddToCart}
           isAdding={isAdding}
+          problem={problem}
           show={!inView}
           optionsDisabled={!!disabled || isAdding}
         />

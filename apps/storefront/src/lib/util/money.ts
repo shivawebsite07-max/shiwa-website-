@@ -11,9 +11,10 @@ type ConvertToLocaleParams = {
 export const convertToLocale = ({
   amount,
   currency_code,
-  minimumFractionDigits,
-  maximumFractionDigits,
-  locale = "en-US",
+  // "₹3,499", and "₹3,499.50" only when there are paise
+  minimumFractionDigits = Math.round(amount * 100) % 100 === 0 ? 0 : 2,
+  maximumFractionDigits = 2,
+  locale = "en-IN",
 }: ConvertToLocaleParams) => {
   return currency_code && !isEmpty(currency_code)
     ? new Intl.NumberFormat(locale, {
