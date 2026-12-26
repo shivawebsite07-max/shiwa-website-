@@ -129,6 +129,12 @@ AD-13, AC-01, TR-01, T32 (coupon part). ADRs 0014, 0015, 0018, 0022.
   follow the settings. **For Phase 10:** Meta's WhatsApp template names 5 minutes as fixed text; admin says so.
 - One new column (`coupon_terms.given_for`), migration tried forward, back and forward. No new packages.
 
+### Second audit of Phases 1 to 5 (26 Dec 2026)
+Gate C.4 for each phase and review C.5 once more, on `main` (`7f7c64b`, Phase 6 included): `docs/reviews/phase-1-5-second-audit.md`. No shop code was changed; the owner wants the corrections afterwards.
+- **Verdicts:** 1, 3 and 4 passed. 2A failed as before (domain and owner steps). 5 failed on T35.
+- **One critical fault** (a once-only coupon can be used again after 15 minutes) and **one major** (an old, lower total stays payable for as long as somebody goes on tapping Pay). 20 minor ones.
+- New tests that fail on purpose until the corrections: `audit-coupon-once`, `audit-old-price`, `audit-login-cart`, `audit-odd-input` (two each).
+
 ### Corrections after the audit (25 Dec 2026)
 Findings 4, 5, 7, 10, 11 and 12 of `docs/reviews/phase-1-5-audit.md` (table "Corrections"). The owner said: "Fix the new faults". ADRs 0006, 0007 and 0021 extended.
 - **A price below ₹1 is refused** on every way in, and the nightly check reports one (CO-08, ADR 0007).

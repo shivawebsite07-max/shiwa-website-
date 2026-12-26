@@ -398,7 +398,7 @@ medusaIntegrationTestRunner({
 
     /** The text of the newest message in the test inbox for this address, once it is the one about the money */
     async function newestMail(email: string): Promise<string> {
-      const inbox = "http://127.0.0.1:8025/api/v1"
+      const inbox = process.env.MAILPIT_API_URL ?? "http://127.0.0.1:8025/api/v1"
       const found = await fetch(`${inbox}/search?query=${encodeURIComponent(`to:"${email}"`)}`)
       const { messages } = (await found.json()) as { messages: { ID: string }[] }
       const [newest] = messages

@@ -204,6 +204,13 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Low-stock alert (AD-02); its limit is a setting. Texts of the category pages (PL-06).
 - Reports about coupons (AD-08). The number of uses is there.
 
+### Phases 1 to 5, still open: corrections of the second audit (26 Dec 2026)
+Nothing is corrected yet: the owner wanted the whole audit first. All findings, places and proposals: `docs/reviews/phase-1-5-second-audit.md`. Before Task 7.1:
+- **Finding 1 (critical, T35):** a once-only coupon can be used again after 15 minutes (`apps/backend/src/offers/facts.ts`). `audit-coupon-once.spec.ts` fails until then.
+- **Finding 2 (major, T33):** an old, lower total stays payable (`checkout/confirm-payment.ts`, `start-payment.ts`). `audit-old-price.spec.ts` fails until then.
+- Findings 3 (login during a payment, `audit-login-cart.spec.ts`), 4 (holding the last pieces), 15 (odd input, `audit-odd-input.spec.ts`), and 8 to 14, 19 to 21.
+- Before launch at the latest (the pages are built again in Phase 13): findings 5, 6, 7, 16, 17, 18.
+
 ### Phase 2A, still open
 - The gate waits for the domain: site live on it, Resend domain, fixed tunnel (`infra/cloudflare/README-2A.md`, part 10).
 - Test alert (`pnpm alert:test`), a Sentry test error and `pnpm tunnel:up` once on the owner's computer.
@@ -224,6 +231,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
   Turnstile keys. Also set `CATALOGUE_IMPORT_DIR`.
 - `DATA_ENCRYPTION_KEY` must never change or get lost (`docs/secret-keys.md`).
 - R2 keys for the buckets media, private and backups.
+- `MEDUSA_BACKEND_URL` must be set when the admin is **built**; otherwise it asks http://localhost:9000 (second audit, 26 Dec 2026).
+- Migrate from the same build that is started. The list of finished scripts keeps the file's ending (`.ts` or `.js`); otherwise `/health/ready` answers 503, "migrations".
 
 ### Task 2B.3
 - Cloudflare clears pages by the tags of `catalogue.revalidate` (ADR 0008).
@@ -284,6 +293,10 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 
 ### Task 14.1
 - WhatsApp login must be proven on a real phone.
+
+### Task 14.2
+- Many buyers of the same piece in the same second wait in one queue, 4 seconds at most; the rest is told to try again. On the owner's computer 13 to 15 of 20 got through. Measure it on the
+  real server (finding 22 of `docs/reviews/phase-1-5-second-audit.md`).
 
 ### Task 14.4
 - UPI has never been tried: since 28 Feb 2026 nobody can type in a UPI ID (NPCI), and Razorpay's QR code and UPI apps only work in live mode. Among the real ₹1 orders of this gate: UPI by QR code on a computer **and** with a UPI
