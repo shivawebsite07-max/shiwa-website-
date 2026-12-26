@@ -25,6 +25,16 @@ describe("odd input (rule 8)", () => {
     expect(ask(query, body, path)).toBe("This contains a character that is not allowed.")
   })
 
+  it("leaves the words of our own search to the search, and nothing else there", () => {
+    // Express gives the address of a middleware with "/" at its end
+    for (const path of ["/store/search", "/store/search/", "/store/search/suggest/"]) {
+      expect(ask({ q: "\u0000kada" }, undefined, path)).toBeNull()
+    }
+    const refused = "This contains a character that is not allowed."
+    expect(ask({ q: "kada", evil: "\u0000" }, undefined, "/store/search")).toBe(refused)
+    expect(ask({}, { q: "\u0000kada" }, "/store/search")).toBe(refused)
+  })
+
   it("refuses broken coding in the address", () => {
     expect(ask({}, undefined, "/store/products/%E0%A4%A")).toBe("This address is not valid.")
   })
@@ -51,6 +61,7 @@ describe("odd input (rule 8)", () => {
   })
 
   it.each([
+    "",
     "x",
     "0",
     "-1",

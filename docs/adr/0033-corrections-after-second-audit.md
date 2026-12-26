@@ -17,7 +17,7 @@ Two tricks with an open payment window still worked. A coupon for one use could 
 5. **The last pieces: 45 minutes, then a pause of 15.** `checkout_hold.held_since` says since when the same person has had these pieces without paying, in this cart or another one. After 45 minutes a new tap on Pay is refused (429 `held_too_long`, with the
    time at which it works again), but only online and only if nothing would be left for others. Who is the same person: as for the open payments in ADR 0032 (8).
 6. **An import writes the difference, not the number** (`changeStockStep`), inside the lock on the stock and never below 0. A sale in the same second is no longer written over.
-7. **Odd requests get 400, not "unknown error":** the null character and broken characters in an address, a query or a body, a negative `limit` or `offset`, and a date filter that is no date (`src/api/_guards/odd-input.ts`, before all shop, admin and login
+7. **Odd requests get 400, not "unknown error":** the null character and broken characters in an address, a query or a body, a negative `limit` or `offset`, and a date filter that is no date or is empty (`src/api/_guards/odd-input.ts`, before all shop, admin and login The words of our own search are left to the search, which drops such characters itself (SR-01). A delivery price is only worked out for a way that has a calculated one.
    routes). Medusa's price of an unknown delivery option is 404.
 8. **At login a cart with a running hold is left alone.** Before, we asked Medusa's payment collection, which we don't use (ADR 0024).
 

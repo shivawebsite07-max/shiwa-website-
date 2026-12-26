@@ -173,9 +173,7 @@ medusaIntegrationTestRunner({
           const own = request(route, used, a.ids)
           const { status, data } = await send(own.route, a.headers, own.body)
           const gone = status === 404 && data.message === NOT_FOUND.message
-          // Past the guard; Medusa can't calculate a price for the test's flat delivery option
-          const flat = route === "POST /store/shipping-options/:id/calculate" && status === 500
-          if (gone || status === 401 || (status >= 500 && !flat)) {
+          if (gone || status === 401 || status >= 500) {
             problems.push(`${route}: ${status} ${JSON.stringify(data)}`)
           }
         }
