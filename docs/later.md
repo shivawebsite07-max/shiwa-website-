@@ -272,6 +272,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - PAN field: until it exists, orders above ₹2 lakh can't be paid (ADR 0021).
 - Gift-wrap button (never pre-ticked), list of coupons, bar for free delivery, delivery dates, COD fee next to the choice of payment.
 - Line prices in the cart are Medusa's and can differ by a paisa when a coupon is used; take them from our totals.
+- Too many pieces in the cart: the customer reads Medusa's sentence "Some variant does not have the required inventory". Write our own, with the number that is left (CT-05). And a quantity chosen before
+  the page has finished loading is lost without a word: keep the list closed until then.
 - Tests in a real browser for the cart in the header and for the visitor's address being passed on.
 - Name gift cards (the text on a gift) in the privacy notice, and add the date to `notice.ts`.
 
