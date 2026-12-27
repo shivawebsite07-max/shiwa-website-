@@ -597,6 +597,17 @@ medusaIntegrationTestRunner({
       ).toBeGreaterThanOrEqual(4)
 
       const refused = await cash(await fullCart(address(newPhone())))
+      // Somebody with several orders on one day: held until a person has looked
+      const [held] = await sql<{ status: string }>(
+        "select status from order_ops where order_id = ?",
+        [refused.orderId],
+      )
+      if (held?.status === "on_hold") {
+        const released = await send(`POST /admin/order-ops/${refused.orderId}/release`, owner, {
+          reason: "Known customer",
+        })
+        expect([released.status, released.data.message]).toEqual([200, undefined])
+      }
       await moveTo(container, refused.orderId, [
         "packed",
         "shipped",
