@@ -357,8 +357,8 @@ medusaIntegrationTestRunner({
       // As the migration of Task 7.2 leaves a refund that was marked as sent before. No new one could start like this
       await sql("alter table refund_request disable trigger refund_request_rules")
       await sql(
-        `insert into refund_request (id, key, type, approval, reason, provider, payment_id, amount_paise, computed_amount_paise, pieces, status, done_at, done_by, gateway_refund_id)
-         values ('rfr_1', 'double-pay_Old1', 'auto_double_payment', 'none', 'duplicate_payment', 'razorpay', 'pay_Old1', 50000, 50000, '[]', 'completed', ?, 'user_1', 'rfnd_Old1')`,
+        `insert into refund_request (id, key, type, approval, reason, provider, way, payment_id, amount_paise, computed_amount_paise, pieces, status, done_at, done_by, gateway_refund_id)
+         values ('rfr_1', 'double-pay_Old1', 'auto_double_payment', 'none', 'duplicate_payment', 'razorpay', 'original', 'pay_Old1', 50000, 50000, '[]', 'completed', ?, 'user_1', 'rfnd_Old1')`,
         [at],
       )
       await sql("alter table refund_request enable trigger refund_request_rules")

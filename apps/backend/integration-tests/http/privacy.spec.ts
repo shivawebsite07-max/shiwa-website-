@@ -900,9 +900,11 @@ medusaIntegrationTestRunner({
           { details: { rule: "order_checks", deleted: 0 } },
           { details: { rule: "cart_coupons", deleted: 0 } },
           { details: { rule: "cart_extras", deleted: 0 } },
+          { details: { rule: "cart_store_credit", deleted: 0 } },
           { details: { rule: "checkout_holds", deleted: 0 } },
           { details: { rule: "payment_events", deleted: 0 } },
           { details: { rule: "reconciliation_runs", deleted: 0 } },
+          { details: { rule: "cod_bank_details", deleted: 0 } },
         ])
 
         await runRetention(getContainer(), [
