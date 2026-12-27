@@ -102,7 +102,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 
 ### Phase 8, whole phase
 - The next free ADR number is 0044.
-- Reviewed (C.5) on 28 Dec 2026, all 15 findings corrected (ADR 0043), gate (C.4): `docs/reviews/phase-8-review.md`, `phase-8-gate.md`. The chat that built the phase did all of it. Before real money is used, let a new chat read `apps/backend/src/invoicing` and `src/orders/books.ts` once more.
+- Reviewed (C.5), all 15 findings corrected (ADR 0043) and gate passed (C.4) on 28 Dec 2026: `docs/reviews/phase-8-review.md`, `phase-8-gate.md`. The chat that built the phase did all of it. Before real money is used, let a new chat read `apps/backend/src/invoicing` and `src/orders/books.ts` once more.
 - The owner's computer has 7.5 GB of memory and crashed twice while all tests ran (26 and 28 Dec 2026). Run the big tests on GitHub, here only small ones, one at a time.
 
 ### Task 9.1
