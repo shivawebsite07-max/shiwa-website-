@@ -74,6 +74,7 @@ it("lists every kind of data that PRD §19 gives a time", () => {
     "order_checks",
     "cart_coupons",
     "cart_extras",
+    "cart_store_credit",
     "checkout_holds",
     "payment_events",
     "reconciliation_runs",
