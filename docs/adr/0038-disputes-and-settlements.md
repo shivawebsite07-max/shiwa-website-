@@ -1,6 +1,6 @@
 # ADR 0038: Disputes, the evidence pack and Razorpay's payouts
 
-Date: 27 Dec 2026 · Status: accepted · Task 7.5
+Date: 27 Dec 2026 · Status: accepted, corrected by ADR 0039 (refunds and disputes at the same payment) · Task 7.5
 PRD: §10 ("Ledger vs Razorpay settlement report"), §11 ("Chargebacks and payment disputes", gateway fees). Extends ADR 0026, 0029, 0034, 0035 and 0037.
 
 ## Context

@@ -201,6 +201,8 @@ Gate
 - [x] Returns within the window (T18), photos/video, exchange / credit / refund. Pages: Task 13.3
 - [x] Packing record and QC check (T19). Screens: Tasks 11.2, 11.3
 - [x] Cancel-before-dispatch refund end to end (T20; the credit note comes in 8.1); dispute evidence pack (invoice: 8.1, courier's proof: 9.3)
+- [x] Review C.5: 22 faults found and corrected (`docs/reviews/phase-7-review.md`, ADR 0039)
+- [x] Gate run C.4: PASSED on 27 Dec 2026 (`docs/reviews/phase-7-gate.md`)
 
 ## Phase 8 · GST invoices, credit notes and compliance data
 

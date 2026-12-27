@@ -1,6 +1,6 @@
 # ADR 0035: Refunds that are sent once, and only by the shop
 
-Date: 27 Dec 2026 · Status: accepted · Task 7.2
+Date: 27 Dec 2026 · Status: accepted, corrected by ADR 0039 (what is left, order of locks, cancelling, secret keys) · Task 7.2
 PRD: §10 (refunds started and processed), §11 (refunds, who approves), §18, AD-16, T20, T36, T39. Extends ADR 0025, 0026, 0028, 0030 and 0034.
 
 ## Context

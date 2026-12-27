@@ -150,6 +150,8 @@ The owner approved the plan for Tasks 7.1 to 7.5 in one go ("All five in order")
 - **Disputes** (built in 7.5, ADR 0038): the owner answers the bank, never the shop by itself. While a bank wants a payment back, refunds of it wait. Reminders from 3 days before the last day; an alert when money isn't paid out after 10 days.
   Own rules, not asked; the owner can change them.
 - **Store credit counts as a way of paying, not as a discount** (so GST stays on the full price). Placeholder until the CA confirms it.
+- **Review before the pull request** (the owner, 27 Dec 2026: "Review it first"): 22 faults found and corrected, then the gate (ADR 0039). Three own rules came out of it, not asked; the owner can change them:
+  goodwill that was given earlier makes a later refund of the same order smaller, because together never more goes back than was paid; a cancelled order gives everything back, also what was still waiting for an approval; and secret API keys don't open the admin.
 
 ---
 

@@ -1,6 +1,6 @@
 # ADR 0036: Store credit, and money back for cash orders
 
-Date: 27 Dec 2026 · Status: accepted · Task 7.3
+Date: 27 Dec 2026 · Status: accepted, corrected by ADR 0039 (who may say that a name matches) · Task 7.3
 PRD: §11 (COD money back), §12, §19 (bank details), RX-05, decisions 10 and Q3. Extends ADR 0017, 0024, 0027, 0034 and 0035.
 
 ## Context

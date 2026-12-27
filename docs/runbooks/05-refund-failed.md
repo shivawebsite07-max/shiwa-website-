@@ -11,7 +11,8 @@ Telegram says one of these. The refund's id (`rreq_…`) is in the message.
 | The same, and "The shop has stopped trying" | It failed three times, or at the customer's bank | Steps 1 to 3 |
 | "It isn't known whether a refund of … was sent" | Razorpay doesn't answer | Wait. The shop goes on looking. **Don't send it by hand** |
 | "A refund … has been on its way for more than 5 days" | Razorpay still works on it | Write to Razorpay's support with the refund's id (`rfnd_…`) |
-| "A refund … was made outside the shop" | Somebody used Razorpay's dashboard | Ask who, and whether it is right |
+| "A refund … was made outside the shop" | Somebody used Razorpay's dashboard | Ask who, and whether it is right. Does the message name a refund over the same amount that still waits? Then refuse that one, or the customer gets the money twice |
+| "A refund … at Razorpay doesn't fit the shop's books" | Razorpay has sent more than this payment still held | Compare the payment in Razorpay's dashboard with the shop's list of refunds, and ask Claude or the developer. The other refunds go on |
 | "A refund was stopped: more would go back than was paid" | The payment holds less than the refund | Look at the order: what went back already? Then refuse this refund with the reason |
 
 ## Step 1: Is there enough money at Razorpay?
@@ -21,7 +22,11 @@ Razorpay takes refunds from the money that it hasn't paid out to you yet. In the
 In the shop's list of refunds, choose "Try again" (`POST /admin/refund-requests/:id/retry`; the page comes in Phase 11, until then ask Claude or the developer). It is the same refund with the same key, so the money can't go out twice.
 
 ## Step 3: It still fails
-The customer's account may be closed. Then:
+The customer's account may be closed.
+
+**Does the refund belong to a return?** Then ask the customer, refuse the failed refund with the reason, and change the **return** (`POST /admin/return-requests/:id/outcome`): store credit, or the refund once more. Don't ask for a new refund: the return does that itself.
+
+Otherwise:
 1. Ask the customer whether they want store credit instead. It needs an account in the shop. Never let them send account numbers by chat.
 2. Refuse the failed refund with the reason ("account closed, given as store credit"). Only then is the money free for the other way.
 3. Ask for a new refund with `as_store_credit: true`. Once it is approved, the customer has the credit at once.

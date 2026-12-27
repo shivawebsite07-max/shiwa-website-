@@ -44,6 +44,7 @@ number, keep it to one page. Never rewrite an accepted ADR: write a new one that
 | [0036](0036-store-credit-and-cash-payouts.md) | Store credit, and money back for cash orders | accepted (Task 7.3) |
 | [0037](0037-returns-and-packing-proof.md) | Returns that can't be faked, and the packing record | accepted (Task 7.4) |
 | [0038](0038-disputes-and-settlements.md) | Disputes, the evidence pack and Razorpay's payouts | accepted (Task 7.5) |
+| [0039](0039-corrections-after-phase-7-review.md) | Corrections after the review of Phase 7 | accepted |
 
 Note: the Prompt Book names these "ADR-001 stack" and "ADR-002 money". Because 0001 was already used in Phase 0,
 the stack ADR is 0002 and the money ADR (Task 1.4) will be 0003 and the test-runner ADR 0004.

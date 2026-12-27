@@ -67,6 +67,8 @@ Ask each one once, when it is due, and not before. Until then use the placeholde
 | Phase 12 | Date of the independent security review (Q12) | None |
 | Before 13.1 | The designer's screens, logo and brand colours | The PRD's palette |
 | Before 13.2 | Real data and photos of the first products; are "New" for 30 days, "Bestselling" over 90 days and popular searches from 3 visitors right? | Dummy products; these numbers |
+| Before 11.3 | A piece that comes back was checked as "passed" by mistake. Should the owner be able to take the check back? (ADR 0039) | Not possible; the owner refuses the money, and the return stays open |
+| Before 13.3 | A replacement arrives damaged too. Does the customer then get money, if they had paid with money at first? Today it becomes store credit, because store credit has paid for it (ADR 0037) | Store credit |
 | Before 13.3 | Price of gift wrap with a card, one price per order | Not offered |
 | Before 13.3 | May the privacy policy say "registered email or phone number"? May a deletion start at once, without days to change one's mind? | Text unchanged; starts at once |
 | Before the domain is connected (Phase 2A gate) | Is the domain bought, and which name is it? The records contradicted each other (second audit, finding 14) | Not bought; `*.pages.dev` |
@@ -93,7 +95,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - C.5 is done (25 Dec 2026). It read the money code of Phase 5 only where payments use it.
 
 ### Phase 7, whole phase
-- The next free ADR number is 0039.
+- The next free ADR number is 0040.
+- Reviewed (C.5) and gate passed (C.4) on 27 Dec 2026: `docs/reviews/phase-7-review.md`, `phase-7-gate.md`, ADR 0039. The chat that built the phase did both. Before real money is used, let a new chat read `src/refunds`, `src/returns`, `src/ledger` and `src/disputes` once more.
 - On the owner's computer a Postgres 16 service of Windows answers at port 5432, so `pnpm test:integration` is refused there ("password authentication failed"). Start a Postgres of your own from the same image on another port and set
   `DB_PORT`, `DB_PASSWORD`, `DATABASE_URL`, `TEST_DATABASE_URL` and `REDIS_URL` for the run (26 Dec 2026), or ask the owner whether that service may be stopped.
   With all 750 unit tests at once, two slow ones (`telegram.test.ts`, `gst.test.ts`) can pass their limit of 5 seconds there; alone, or with `--testTimeout 60000`, they pass.
@@ -114,9 +117,10 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - An invoice needs a check in `ownership.ts` (ADR 0015). Order page, account and tracking show it (AC-05, TR-01).
 
 ### Task 8.3
-- Fill in the rules that still wait in `apps/backend/src/privacy/retention.ts`: invoices 72 months, server logs 1 year, return photos
-  6 months, guests' carts 90 days.
+- Fill in the rules that still wait in `apps/backend/src/privacy/retention.ts`: invoices 72 months, server logs 1 year,
+  guests' carts 90 days. Photos of returns and bank details of cash refunds are done (Phase 7).
 - Decide an end date for the consent rows of anonymous visitors (ADR 0017).
+- Carts that the shop made for a replacement and never used, after a stop of the server (`makeCart()` in `apps/backend/src/returns/exchange.ts`, ADR 0039): clean them up with the other old carts.
 - Run T25 again with invoices.
 
 ### Task 9.1
@@ -166,6 +170,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ### Task 11.1
 - Whether a login is the owner's: `apps/backend/src/api/_guards/roles.ts` says yes for everybody. It decides who may enter an own refund amount and who counts as the second person (ADR 0035).
 - One line gives roles to all our admin routes: `apps/backend/src/api/_guards/owner-only.ts` lets every staff login through today.
+- Secret API keys open nothing under `/admin` (`apps/backend/src/api/_guards/people-only.ts`, ADR 0039). Keep it so, and take Medusa's page for them out of the menu.
 - Only the owner may import, export, and change prices, settings, coupons, COD blocks and login limits. Also: mark refunds as sent and close open points (`/admin/refund-requests/:id/done`,
   `/admin/checkout-exceptions/:id/resolve`), which every login may do today. Releasing an order on hold has `ownerOnly` already. Decide who may cancel an order that was paid.
 - Opening a customer's bank account, checking it and entering a payout (`/admin/refund-requests/:id/account` and `/paid-out`) are for the owner alone. They go through `ownerOnly` already (ADR 0036); the page mustn't keep the account in the browser.
@@ -186,6 +191,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
   when it opens, so a double tap asks once. Then rewrite runbook 5 for the pages.
 - Screens for orders on hold (AD-17; `GET /admin/order-ops?to_check=true`, `release`), open points (`/admin/checkout-exceptions`). The APIs are ready. T41 with cash orders.
 - Returns (AD-06, AD-20, ADR 0037): list `GET /admin/return-requests`, one with the packing record and both sets of photos `GET /admin/return-requests/:id`, steps `approve`, `refuse`, `received`, `check`, `sent-back`, `outcome`. Say on the page that reasons are read by the customer and must hold no personal data.
+- One part of a return can be refused while the other goes on (ADR 0039): show each piece with its part of the money. `problem` says what the staff must decide, `outcome` changes only the pieces that are still open. A failed refund of a return is changed there, never by a new refund.
 
 ### Task 11.4
 - Pages for disputes (`GET /admin/disputes`, the evidence as a button on the order), and names for the new open points `settlement_unknown`, `settlement_differs`, `settlement_correction`, `payment_not_settled` (ADR 0038, runbooks 10 and 11).
@@ -283,6 +289,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Returns (T18, ADR 0037): `GET` and `POST /store/orders/:id/returns`; everything the page shows comes from there, also the sentences why something isn't possible. Photos first with `POST …/return-files`, then `PUT` to the link. 401 `login_needed`: store credit and exchanges need an account.
   An exchange that waits for money has `exchange.cart_id`: open the checkout with it (`totals.is_exchange`: no coupon, no cash, nothing can be changed).
 - Name the photos and videos of returns and of our packing in the privacy notice (kept 6 months), and add the date to `notice.ts`.
+- Videos of customers keep the hidden notes of their phone (place, model); photos lose them (ADR 0037). Either say so next to the upload, or ask the owner for a package that takes them out.
 
 ### Task 13.4
 - Store credit in the account: balance and list (`GET /store/customers/me/store-credit`). Order page: the refunds, and for a cash order the choice (`GET` and `POST /store/orders/:id/money-back`), store credit first. The answer 401 `login_needed` means: ask a guest to log in or register.
@@ -297,6 +304,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ### Task 14.2
 - Many buyers of the same piece in the same second wait in one queue, 4 seconds at most; the rest is told to try again. On the owner's computer 13 to 15 of 20 got through. Measure it on the
   real server (finding 22 of `docs/reviews/phase-1-5-second-audit.md`).
+- Stop the server while a returned piece goes back into the stock (`restock()` in `apps/backend/src/returns/check.ts`, ADR 0039): one piece is then missing in the count, on purpose. Is a line in the daily list worth it?
 
 ### Task 14.4
 - UPI has never been tried: since 28 Feb 2026 nobody can type in a UPI ID (NPCI), and Razorpay's QR code and UPI apps only work in live mode. Among the real ₹1 orders of this gate: UPI by QR code on a computer **and** with a UPI

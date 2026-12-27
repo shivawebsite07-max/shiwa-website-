@@ -1,6 +1,6 @@
 # ADR 0037: Returns that can't be faked, and the packing record
 
-Date: 27 Dec 2026 · Status: accepted · Task 7.4
+Date: 27 Dec 2026 · Status: accepted, corrected by ADR 0039 (each part decided by itself, never more than is left) · Task 7.4
 PRD: §10, §11, §12 "Uploads", §17, §19, §21, Flow E, RX-01 to RX-06, AD-06, AD-19, AD-20, T18, T19, decisions 12, 14, C5, C9 and the owner's answers of 27 Dec 2026 (`docs/decisions.md`, section 11). Extends ADR 0015, 0017, 0028, 0035 and 0036.
 
 ## Context
@@ -23,7 +23,7 @@ The usual fraud with jewellery is to send back another piece. The shop must be a
 10. **An exchange is an order of its own** (`return_exchange`), paid with the store credit of the return. The shop makes the cart: delivery is free, no coupon, no cash, and nobody can change it. The same piece again for a damaged one costs exactly what the first one did. Is nothing left to pay, the shop orders it at once.
     Otherwise the customer has 7 days to pay the difference; after that the value stays store credit.
 11. **Store credit and exchanges need a login,** because credit belongs to an account. A guest can always get the money back for a damaged or wrong piece, with the pass for the order.
-12. **Before the value becomes credit** the shop looks whether the replacement can be had. If not, or if a refund was refused, the return waits for the staff, who choose another outcome (`round` + 1).
+12. **Before the value becomes credit** the shop looks whether the replacement can be had. If not, or if a refund was refused, the return waits for the staff, who choose another outcome for those pieces (`round` + 1; ADR 0039).
 13. **Keeping and deleting:** photos of returns and of our packing for 6 months after the return or the order is finished; uploads that were never used for a day. "Delete my data" removes the customer's words and photos at once. Our own photos stay for their 6 months: they show pieces and a parcel, and are the only proof in a dispute.
 14. **Orders are closed** the night after the days for a return are over. Orders older than 30 days that nobody has finished are named to the owner every Monday, because an open order keeps the buyer's address.
 

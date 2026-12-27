@@ -21,8 +21,11 @@
   that payment can go out, so nobody gets the money twice. One download gives the evidence for the bank: a page with the whole story of the order, and the photos of its parcel. Every night the shop reads what Razorpay has paid into the bank account, writes the
   fees and the GST on them into the ledger, and compares line by line; what doesn't match goes to the list of open points. Built from Razorpay's documentation: the test account has no disputes and no payouts (2B.2, 14.4). The runbook for cash refunds is now
   number 9, because the PRD keeps 1 to 8 for others.
-- **All five tasks are built, and checked together (27 Dec 2026):** `docs/reviews/phase-7-check.md`. The gate of the Prompt Book is still to be run, in a new chat. Not proven yet: a refund that Razorpay really sends (happens with test money when the owner starts
+- **All five tasks are built, and checked together (27 Dec 2026):** `docs/reviews/phase-7-check.md`. Not proven yet: a refund that Razorpay really sends (happens with test money when the owner starts
   this version), real messages, disputes and payouts (2B.2, 14.4), Cloudflare's private bucket (2B.2).
+- **Review C.5 (27 Dec 2026, the owner: "Review it first"): 22 faults found, proven and corrected** (`docs/reviews/phase-7-review.md`, ADR 0039): 1 critical (one person could approve their own refund with a secret API key), 19 major (most: a return, a refund or a
+  dispute that met another one in the same order and then stood still, or gave the customer too little), 2 minor. New: `review-phase7.spec.ts`, 29 tests, and one small change in the database. Two questions for the owner wait in `docs/later.md` part 2.
+- **Gate C.4 (27 Dec 2026): PASSED** (`docs/reviews/phase-7-gate.md`). The chat that built the phase did the review and the gate. Next: the pull request to `main`, then Task 8.1, when the owner says so.
 
 **Phase 6 · Payments and order integrity.** Started on 24 Dec 2026.
 - [x] 6.1 Design (no code): `docs/adr/0024-checkout-hold-confirmation.md`, accepted. The owner agreed to its three
