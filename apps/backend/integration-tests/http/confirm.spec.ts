@@ -288,7 +288,7 @@ medusaIntegrationTestRunner({
       const { order_id } = await tapPay(cart)
       const partly = razorpayNow().pay(order_id, { amount_refunded: 100 })
       expect(await confirm(partly.id)).toBe("mismatch")
-      // The money has arrived, whatever it was for (Task 7.1). Dollars can't be added up with rupees
+      // The money has arrived, whatever it was for (Task 7.1)
       expect(await once()).toMatchObject({ orders: 0, ledger: 1, invoices: 0, emails: 0 })
       const open = "select type, reference from checkout_exception"
       expect(await sql(open)).toEqual([{ type: "payment_mismatch", reference: partly.id }])
@@ -297,7 +297,8 @@ medusaIntegrationTestRunner({
       expect(await confirm(whole.id)).toBe("confirmed")
       whole.amount_refunded = 100
       expect(await confirm(whole.id)).toBe("confirmed")
-      expect(await once()).toEqual(ONE)
+      // One order, but two payments have arrived, and both are in the ledger
+      expect(await once()).toEqual({ ...ONE, ledger: 2 })
       expect(await sql(open)).toHaveLength(1)
     })
 
