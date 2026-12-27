@@ -1,31 +1,11 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test } from "@playwright/test"
+
+import { log, newCart, open } from "./test-page"
 
 /**
  * The test page for payments (Task 6.9; docs/adr/0031), in a real browser: from an empty cart to the customer's order page. Razorpay's window
  * is a stand-in here, because it can't be used by a machine; docs/payment-test-script.md is for the real one.
  */
-const PAGE = "/in/dev/checkout-harness"
-
-async function open(page: Page) {
-  const answer = await page.goto(PAGE)
-  test.skip(answer?.status() === 404, "DEV_HARNESS isn't true in this shop")
-  await expect(page.getByRole("button", { name: "Make a new test cart" })).toBeEnabled()
-}
-async function newCart(page: Page) {
-  const piece = page.locator("select[name=variant]")
-  // A piece whose price allows cash without a check by the owner
-  const value = await piece.locator("option", { hasText: "SJ-RG-9020" }).getAttribute("value")
-  await piece.selectOption(value)
-  await page.getByText("Test address and phone").click()
-  await page
-    .locator("input[name=phone]")
-    .fill(`90000${String(Date.now() % 100_000).padStart(5, "0")}`)
-  // Its own buyer each time: one person may only have a few payments open
-  await page.locator("input[name=email]").fill(`buyer.${Date.now()}@example.com`)
-  await page.getByRole("button", { name: "Make a new test cart" }).click()
-  await expect(page.getByTestId("harness-total")).toContainText("to pay ₹")
-}
-const log = (page: Page) => page.getByTestId("harness-log")
 
 test("OP-04, OP-05, CO-07: a cash order, from the test cart to the customer's page and back", async ({
   page,

@@ -201,13 +201,15 @@ jobs:
       - name: Build the storefront
         if: matrix.part == 'builds'
         run: pnpm --filter @shiva/storefront build
-      - name: Dummy products for the E2E tests
+      - name: Dummy products and a member of staff for the E2E tests
         if: matrix.part == 'builds' && env.RUN_E2E == 'true'
         working-directory: apps/backend
         run: |
           SAMPLE="$GITHUB_WORKSPACE/catalogue/sample"
           pnpm exec medusa exec ./src/scripts/seed-catalogue.ts
           pnpm exec medusa exec ./src/scripts/import-catalogue.ts "$SAMPLE/products-dummy.csv" "$SAMPLE/images" confirm publish
+          # The same fake login as "pnpm dev:up" makes on a computer
+          pnpm exec medusa user -e admin@example.com -p devpassword123
       - name: Install the E2E browser
         if: matrix.part == 'builds' && env.RUN_E2E == 'true'
         run: pnpm --filter @shiva/storefront exec playwright install --with-deps chromium
