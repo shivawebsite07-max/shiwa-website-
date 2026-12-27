@@ -123,6 +123,9 @@ To go back: `FILE_STORAGE=local`, then `pnpm dev:up`.
 ]
 ```
 
+**A sixth bucket, for invoices (Task 8.2).** Also only for the live server (Task 2B.2): `shiva-jewel-documents`, public access **never** on (`S3_DOCUMENTS_BUCKET`). It needs no CORS policy, because only the server writes there, and **no lifecycle rule**:
+invoices stay for about 7 years (`docs/privacy/retention.md`).
+
 **Check:** four buckets listed, all private except `shiva-jewel-dev`; one token, limited to `shiva-jewel-dev`; secrets in Bitwarden.
 
 ---

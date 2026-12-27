@@ -1,7 +1,7 @@
 # Build checklist: the whole store, phase by phase
 
 Made from `docs/prompt-book/Shiva-Jewel-Build-Phases-and-Claude-Prompts.md` (Part B phase map, every task and
-every phase gate). Status as of **23 Dec 2026**. Update it at the end of every task, together with PROGRESS.md.
+every phase gate). Status as of **28 Dec 2026**. Update it at the end of every task, together with PROGRESS.md.
 What earlier tasks left for a later one: `docs/later.md`.
 
 Key: `[x]` done · `[~]` partly done or paused · `[ ]` not started
@@ -18,7 +18,9 @@ then 16 and 17 after launch.
 | 4 | Customer identity and privacy | Done (gate passed 23 Dec 2026; real WhatsApp in Phase 10). **Audit 25 Dec 2026: its findings are corrected**, `docs/reviews/phase-1-5-audit.md` |
 | 5 | Cart, pricing, GST, promotions, shipping, COD | Done (gate passed 23 Dec 2026; CA's answers before Phase 8). **Audit 25 Dec 2026: its findings are corrected** (T33 and T35 with Phase 6), `docs/reviews/phase-1-5-audit.md`. **Second audit 26 Dec 2026: gate failed on T35, corrected the same day** (ADR 0033), `docs/reviews/phase-1-5-second-audit.md` |
 | 6 | Payments and order integrity | Done (gate passed 26 Dec 2026, in `main`; a real webhook in 2B.2) |
-| 7–17 | Everything else | Not started |
+| 7 | Refunds, returns and the money ledger | Done (gate passed 27 Dec 2026, in `main`; real disputes and payouts in 2B.2 and 14.4) |
+| 8 | GST invoices, credit notes and compliance data | All three tasks built (28 Dec 2026); review and gate still open; a CA looks at it before launch |
+| 9–17 | Everything else | Not started |
 
 ---
 
@@ -206,17 +208,19 @@ Gate
 
 ## Phase 8 · GST invoices, credit notes and compliance data
 
-- [ ] 8.1 Invoice and credit note numbering and data
-- [ ] 8.2 Invoice PDFs, delivery and exports
-- [ ] 8.3 Retention and erasure jobs
+- [x] 8.1 Invoice and credit note numbering and data
+- [x] 8.2 Invoice PDFs, delivery and exports
+- [x] 8.3 Retention and erasure jobs
 
 Gate
-- [ ] Gap-free invoice numbers per financial year, at most 16 characters, concurrency test
-- [ ] Invoice PDF with all GST details, made in the queue, stored in R2, emailed, owner-only download
-- [ ] Credit notes with their own gap-free series
-- [ ] Monthly GST export and invoice register CSV
-- [ ] E-way bill flag above ₹50,000; COD and PAN data where needed
-- [ ] Daily retention jobs; anonymised orders keep invoices (T25)
+- [x] Gap-free invoice numbers per financial year, at most 16 characters, concurrency test
+- [~] Invoice PDF with all GST details, made by a job, private storage, owner-only download. Real R2: 2B.2. By email: 10.1
+- [x] Credit notes with their own gap-free series
+- [x] Monthly GST export and invoice register CSV
+- [x] E-way bill flag above ₹50,000; COD and PAN data where needed
+- [x] Daily retention jobs; anonymised orders keep invoices (T25)
+- [ ] Review C.5
+- [ ] Gate run C.4
 
 ## Phase 9 · Shipping and fulfilment
 

@@ -30,7 +30,6 @@ The 24 decisions and all numbers are in `docs/decisions.md`. These are the ones 
 | Tracking an order | Status with order number + phone; details after a code | 13.3 |
 | Store credit | Never expires (Q3) | 7.3 says "ask me" |
 | Coupons | One per order, together with the online saving (Q2). Free delivery is checked after the coupon, without the online saving (Q1) | 6.6, 13.3 |
-| Abandoned guest carts | Anonymised after 90 days (Q8) | 8.3 says "ask me for N" |
 | Invoice number | `SJ/26-27/000001` (Q5); a CA looks at it before launch | 8.1 |
 | Points for the CA | There is no CA yet (28 Dec 2026). Claude chooses, and a CA checks the list under Task 14.4 before launch. `docs/decisions.md` Part 0, item 12 | 8.1, 8.2, 8.3 say "ask" or "CA to confirm" |
 | GST | 3% and HSN 7117 for everything until a CA has looked at it, before launch | 6–13: don't ask |
@@ -101,13 +100,6 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
   `DB_PORT`, `DB_PASSWORD`, `DATABASE_URL`, `TEST_DATABASE_URL` and `REDIS_URL` for the run (26 Dec 2026), or ask the owner whether that service may be stopped.
   With all 750 unit tests at once, two slow ones (`telegram.test.ts`, `gst.test.ts`) can pass their limit of 5 seconds there; alone, or with `--testTimeout 60000`, they pass.
 - The owner runs the shop from `~/shiva-jewel` with `pnpm dev:up`, and it reads the files there at once. Work in a separate git worktree, or a half-written file stops the owner's shop (27 Dec 2026).
-
-### Task 8.3
-- Fill in the rules that still wait in `apps/backend/src/privacy/retention.ts`: invoices 72 months, server logs 1 year,
-  guests' carts 90 days. Photos of returns and bank details of cash refunds are done (Phase 7).
-- Decide an end date for the consent rows of anonymous visitors (ADR 0017).
-- Carts that the shop made for a replacement and never used, after a stop of the server (`makeCart()` in `apps/backend/src/returns/exchange.ts`, ADR 0039): clean them up with the other old carts.
-- Run T25 again with invoices.
 
 ### Task 9.1
 - Replace `StaticProvider` behind `serviceabilityFrom()` (`apps/backend/src/shipping/serviceability.ts`). Today's delivery dates are our
@@ -218,7 +210,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Migrate from the same build that is started. The list of finished scripts keeps the file's ending (`.ts` or `.js`); otherwise `/health/ready` answers 503, "migrations".
 - The bucket for photos of parcels and returns (`S3_UPLOADS_BUCKET`, `infra/cloudflare/README-2A.md` part 2): make it, set its CORS rule, and try an upload, a look and a deletion once with real storage; so far only a folder was used (ADR 0037).
 
-- The bucket for invoices (`S3_DOCUMENTS_BUCKET`, ADR 0041): make a third, private one, without any rule that deletes old files. The folder `apps/backend/data` (fonts) must be next to the built server. Then open one invoice with real storage.
+- Logs (ADR 0042): install `infra/server/journald-shiva-jewel.conf`, give every container `logging: { driver: journald }`, and let Caddy write there too. After a month look with `journalctl --disk-usage` whether 15 GB last for a year. `docs/privacy/retention.md` tells the owner about it.
+- The bucket for invoices (`S3_DOCUMENTS_BUCKET`, ADR 0041; `infra/cloudflare/README-2A.md` part 2): a private one of its own, without any rule that deletes old files. The folder `apps/backend/data` (fonts) must be next to the built server. Then open one invoice with real storage.
 
 ### Task 2B.3
 - Cloudflare clears pages by the tags of `catalogue.revalidate` (ADR 0008).
@@ -289,7 +282,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - "Delete my account" must say how much store credit will be lost, before the customer confirms (`store_credit_paise` in the answer of `GET /store/customers/me/delete-request`).
 - Name the UPI ID and bank account for refunds in the privacy notice, with the date in `notice.ts`.
 - Old product addresses answer with a 301 from our redirect list (T26).
-- Cookie banner: the API exists (GL-06). Decide when a choice of an anonymous visitor ends.
+- Cookie banner: the API exists (GL-06). The server forgets a visitor's choice after 12 months (ADR 0042): the cookie must end then too, and the banner asks again. Name the 12 months in the privacy notice, with the date in `notice.ts`.
 
 ### Task 14.1
 - WhatsApp login must be proven on a real phone.
@@ -311,6 +304,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - UPI has never been tried: since 28 Feb 2026 nobody can type in a UPI ID (NPCI), and Razorpay's QR code and UPI apps only work in live mode. Among the real ₹1 orders of this gate: UPI by QR code on a computer **and** with a UPI
   app on a phone. Check the amount, the order, and what happens when the customer comes back from the app. Record the payment as a fixture (`apps/backend/tests/fixtures/razorpay/README.md`).
 - Runbook: after a restore, repeat the deletions made since that backup (ADR 0017).
+- The PDF of the first real invoice and credit note: show them to the CA together with the list above (Shop settings → GST invoices has seller, goodwill and the accountant's email).
 - No order may wait for Form 97 without the owner knowing how to finish it (Q16, `apps/backend/src/checkout/tax-identity.ts`).
 
 ### Task 16.4

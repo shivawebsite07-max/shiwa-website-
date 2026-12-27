@@ -10,5 +10,6 @@ PRD Appendix F lists all of them. Each is written with the part of the shop that
 | [9](09-cash-order-money-back.md) | Money back for a cash order | Task 7.3. Admin pages for it come in Phase 11 |
 | [10](10-bank-disputes-a-payment.md) | A customer's bank disputes a payment | Task 7.5. Admin pages for it come in Phase 11 |
 | [11](11-payout-does-not-match.md) | Razorpay's payout and the shop's books differ | Task 7.5. Admin pages for it come in Phase 11 |
+| [12](12-invoice-missing.md) | An invoice, a credit note or its PDF is missing | Tasks 8.1 and 8.2 |
 
 Numbers 1 to 8 are the PRD's. Our own begin at 9.

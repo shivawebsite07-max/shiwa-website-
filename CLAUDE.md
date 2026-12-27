@@ -156,6 +156,9 @@
   A cart of an exchange is locked (`src/api/_guards/exchange-carts.ts`). In tests: `integration-tests/helpers/returns.ts`; `moveTo()` writes a packing record by itself.
 - Disputes and payouts (ADR 0038): `src/disputes`, `src/reconciliation/settlements.ts`. A dispute is only taken over through `syncDispute()`, which asks Razorpay; disputed money is set aside in `payment_balance`, so ask `leftOf()` or `leftToRefund()`, never the ledger.
   The evidence pack holds personal data: new data about an order goes into `evidence-page.ts` too. Runbooks 1 to 8 are the PRD's numbers, ours begin at 9.
+- Invoices and credit notes (ADR 0040): `src/invoicing`; written only by `issueInvoice()` and `writeCreditNotes()`, never changed. Read them with `invoiceById()`, `creditNoteById()`, `taxDocumentsOf()`. An order can't be packed without its invoice. In tests: `documentsOf()` (`integration-tests/helpers/invoices.ts`).
+- PDFs and monthly files (ADR 0041): `src/invoicing/files.ts`, `exports.ts`; admin page GST invoices. A PDF is only opened through `documentLink()` (10 minutes). `KEEP_PDFS=<folder>` with the unit test `pdf.test.ts` keeps the PDFs to look at. Load `pdfkit` only with `import()`.
+- Migrations need a name of their own over **all** modules: Medusa runs a name only once (a test checks).
 - Cash orders, cancelling, counter sales (ADR 0030): confirm and cancel only through `confirmCashOrder()` and `cancelOrder()` (`src/orders/cancel.ts`), a sale in the shop only through `sellAtCounter()`. Times: `src/orders/cod-calls.ts`.
 - Ledger (ADR 0034): every movement of money goes through `LedgerService` (`src/ledger`) in the caller's transaction; what a payment still holds is in `payment_balance`, never add up rows yourself. A mistake gets a row the other way.
 - Test page for payments (ADR 0031): `/dev/checkout-harness` with `DEV_HARNESS=true`, never in production. The owner's scenarios: `docs/payment-test-script.md`. Paying from the storefront: `src/lib/data/payment.ts`.
@@ -164,7 +167,7 @@
 - New `/store` route (ADR 0015): add it to `src/api/_guards/access.ts`, or it answers 404 and `ownership.spec.ts` fails.
   New kind of personal data: add its check to `ownership.ts` in the same folder. `odd-input.ts` there refuses broken characters before every route.
 - Personal data (ADR 0017): `src/privacy`. A new table with personal data must be handled in `erase.ts` (T25 searches every table) and
-  `export.ts`; data that expires gets a rule in `retention.ts`. When the privacy notice changes, add its date to `notice.ts`.
+  `export.ts`; data that expires gets a rule in `retention.ts` and a line in `docs/privacy/retention.md` (a test compares them; ADR 0042). When the privacy notice changes, add its date to `notice.ts`.
   Marketing messages: only after `preferencesOf()` says "allowed". Messages about an order: pass `orderId` to `queueMessage()`.
 - One integration spec alone: `cd apps/backend && pnpm test:integration:http <name>`
 - Coming-soon site: `pnpm --filter @shiva/coming-soon build` (preview), `... preview` (http://localhost:8788),
