@@ -19,7 +19,7 @@ then 16 and 17 after launch.
 | 5 | Cart, pricing, GST, promotions, shipping, COD | Done (gate passed 23 Dec 2026; CA's answers before Phase 8). **Audit 25 Dec 2026: its findings are corrected** (T33 and T35 with Phase 6), `docs/reviews/phase-1-5-audit.md`. **Second audit 26 Dec 2026: gate failed on T35, corrected the same day** (ADR 0033), `docs/reviews/phase-1-5-second-audit.md` |
 | 6 | Payments and order integrity | Done (gate passed 26 Dec 2026, in `main`; a real webhook in 2B.2) |
 | 7 | Refunds, returns and the money ledger | Done (gate passed 27 Dec 2026, in `main`; real disputes and payouts in 2B.2 and 14.4) |
-| 8 | GST invoices, credit notes and compliance data | All three tasks built (28 Dec 2026); review and gate still open; a CA looks at it before launch |
+| 8 | GST invoices, credit notes and compliance data | Done (gate passed 28 Dec 2026, in `main`; a CA looks at it before launch, real storage in 2B.2) |
 | 9–17 | Everything else | Not started |
 
 ---
@@ -216,11 +216,11 @@ Gate
 - [x] Gap-free invoice numbers per financial year, at most 16 characters, concurrency test
 - [~] Invoice PDF with all GST details, made by a job, private storage, owner-only download. Real R2: 2B.2. By email: 10.1
 - [x] Credit notes with their own gap-free series
-- [~] Monthly GST export and invoice register CSV. The sheet "refunds" leaves out refunds from Razorpay's dashboard
-- [~] E-way bill flag above ₹50,000 (the staff don't see it yet); COD and PAN data where needed
+- [x] Monthly GST export and invoice register CSV
+- [x] E-way bill flag above ₹50,000; COD and PAN data where needed
 - [x] Daily retention jobs; anonymised orders keep invoices (T25)
-- [x] Review C.5: 15 findings, none critical, not corrected yet (`docs/reviews/phase-8-review.md`)
-- [ ] Gate run C.4: FAILED on 28 Dec 2026, to be repeated after the corrections (`docs/reviews/phase-8-gate.md`)
+- [x] Review C.5: 15 findings, none critical, all corrected (`docs/reviews/phase-8-review.md`, ADR 0043)
+- [x] Gate run C.4: passed on 28 Dec 2026 at the second run (`docs/reviews/phase-8-gate.md`)
 
 ## Phase 9 · Shipping and fulfilment
 
