@@ -1,12 +1,15 @@
-/** Deletes data that has been kept long enough (PRD §19; Task 4.5). Phase 8 fills in the rules that still wait. */
+/** Deletes data that has been kept long enough (PRD §19; Tasks 4.5 and 8.3; ADRs 0017 and 0042). For the owner: docs/privacy/retention.md. */
 import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
+import { loginsOf } from "../auth/codes"
+import { SEARCH_LOG_KEEP_DAYS } from "../catalogue/settings"
 import { forgetOldCartExtras } from "../checkout/gift-wrap"
 import { forgetOldHolds } from "../checkout/holds"
 import { forgetOldEvents } from "../checkout/payment-events"
 import { forgetOldChecks } from "../checkout/signals"
 import { forgetOldCartCredit } from "../checkout/store-credit"
+import { flagOldDocuments } from "../invoicing/keep"
 import { sqlFrom } from "../lib/db"
 import { errorNote } from "../lib/error-note"
 import { alertOwner } from "../lib/owner-alerts"
@@ -18,6 +21,7 @@ import { forgetPaidAccounts } from "../refunds/payout-account"
 import { forgetOldFiles, forgetUnusedFiles } from "../returns/files"
 import { privacyOf } from "./consent"
 import { eraseClosedGuestOrders } from "./erase"
+import { anonymiseGuests, removeLostReplacements } from "./old-carts"
 
 export type RetentionRule = {
   name: string
@@ -29,10 +33,17 @@ export type RetentionRule = {
         container: MedusaContainer,
       ) => Promise<number>
     }
-  | { waitsFor: string }
+  | {
+      /** Only counts what is old enough. Whether it goes, a person decides */ flag: (
+        container: MedusaContainer,
+      ) => Promise<number>
+    }
+  | {
+      /** Something else than the shop's program does it */ elsewhere: string
+    }
 )
 
-/** Login codes, sessions and the search log have their own nightly jobs (src/jobs). */
+/** Every kind of data that has an end. A test compares this list with docs/privacy/retention.md. */
 export const RETENTION_RULES: RetentionRule[] = [
   {
     name: "message_log",
@@ -83,14 +94,46 @@ export const RETENTION_RULES: RetentionRule[] = [
     run: (container) => forgetOldRuns(sqlFrom(container)),
   },
   {
-    name: "tax_identity_of_orders",
-    about: "PANs of orders above ₹2 lakh: together with the invoice",
-    waitsFor: "Phase 8: the CA has to confirm how long they must be kept (Q16)",
+    name: "logins",
+    about: "Login codes: after 2 days. Logins that have ended: after 30 days",
+    run: (container) => loginsOf(container).forgetOld(),
+  },
+  {
+    name: "search_log",
+    about: "What was searched for (without names): after 1 year",
+    run: async (container) =>
+      (
+        await sqlFrom(container)(
+          "delete from search_log where created_at < now() - make_interval(days => ?) returning id",
+          [SEARCH_LOG_KEEP_DAYS],
+        )
+      ).length,
+  },
+  {
+    name: "guest_carts",
+    about: "Carts of visitors without an account: name, address, phone and email after 90 days",
+    run: anonymiseGuests,
+  },
+  {
+    name: "lost_replacements",
+    about: "Carts that the shop made for a replacement and that no return knows: after 1 day",
+    run: removeLostReplacements,
+  },
+  {
+    name: "visitor_choices",
+    about: "Cookie choices of visitors without a login: after 12 months",
+    run: (container) => privacyOf(container).forgetOldVisitors(),
+  },
+  {
+    name: "invoices",
+    about:
+      "Invoices, credit notes, their PDFs, and the orders and PANs behind them: 72 months from the due date of the year's GST return. Then the owner decides",
+    flag: (container) => flagOldDocuments(container),
   },
   {
     name: "application_logs",
     about: "Logs of the server: after 1 year",
-    waitsFor: "Phase 8 (8.3): where the live server keeps its logs is decided with hosting",
+    elsewhere: "journald on the server: infra/server/journald-shiva-jewel.conf",
   },
   {
     name: "return_media",
@@ -117,14 +160,17 @@ export async function runRetention(
 ): Promise<void> {
   const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
   for (const rule of rules) {
-    if (!("run" in rule)) continue
+    if ("elsewhere" in rule) continue
     try {
-      const deleted = await rule.run(container)
+      const counts: Record<string, number> =
+        "run" in rule
+          ? { deleted: await rule.run(container) }
+          : { to_review: await rule.flag(container) }
       await privacyOf(container).addEvent("retention_run", "system", null, {
         rule: rule.name,
-        deleted,
+        ...counts,
       })
-      logger.info(`Retention ${rule.name}: ${deleted} deleted`)
+      logger.info(`Retention ${rule.name}: ${JSON.stringify(counts)}`)
     } catch (error) {
       logger.error(`Retention ${rule.name} failed: ${errorNote(error)}`)
       await alertOwner(logger, {

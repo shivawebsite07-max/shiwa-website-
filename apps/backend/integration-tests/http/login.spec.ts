@@ -6,9 +6,9 @@ import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 import { addToCartWorkflow, createCartWorkflow } from "@medusajs/medusa/core-flows"
 
 import { accountOf, addContact } from "../../src/auth/account"
+import { loginsOf } from "../../src/auth/codes"
 import { sqlFrom } from "../../src/lib/db"
 import { OwnerAlerts } from "../../src/lib/telegram"
-import forgetOldLogins from "../../src/jobs/forget-old-logins"
 import { saveSetting, SETTINGS } from "../../src/settings"
 import { runConcurrently } from "../../tests/helpers/concurrency"
 import {
@@ -379,7 +379,7 @@ medusaIntegrationTestRunner({
         await sql(
           "update login_code set created_at = now() - interval '3 days' where id = (select min(id) from login_code)",
         )
-        await forgetOldLogins(getContainer())
+        expect(await loginsOf(getContainer()).forgetOld()).toBe(2)
         expect(await sql("select 1 from customer_session")).toHaveLength(1)
         expect(await sql("select 1 from login_code")).toHaveLength(1)
         expect((await me(token)).status).toBe(401)

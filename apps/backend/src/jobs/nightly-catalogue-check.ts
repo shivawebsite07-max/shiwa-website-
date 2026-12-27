@@ -5,13 +5,12 @@ import { describeAboveMrp, findImpossiblePrices, findPricesAboveMrp } from "../c
 import { removeOldImportFiles } from "../catalogue/import/job"
 import { refreshAllProducts, refreshSalesCounts } from "../catalogue/indexer"
 import { categoryPaths, productPaths, recordPaths } from "../catalogue/paths"
-import { SEARCH_LOG_KEEP_DAYS } from "../catalogue/settings"
 import { sqlFrom } from "../lib/db"
 import { alertOwner } from "../lib/owner-alerts"
 
 /**
  * Compares everything with Medusa's own tables once a night and repairs what an event missed: price history,
- * listing, search, page addresses. Tells the owner about a price above its MRP (illegal) or below ₹1. Also removes old search logs and forgotten import files.
+ * listing, search, page addresses. Tells the owner about a price above its MRP (illegal) or below ₹1. Also removes forgotten import files.
  */
 export default async function nightlyCatalogueCheck(container: MedusaContainer): Promise<void> {
   const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
@@ -29,9 +28,6 @@ export default async function nightlyCatalogueCheck(container: MedusaContainer):
   ]
   const moved = await recordPaths(container, paths)
 
-  await sql("delete from search_log where created_at < now() - make_interval(days => ?)", [
-    SEARCH_LOG_KEEP_DAYS,
-  ])
   await removeOldImportFiles()
 
   const variants = await sql<{ id: string }>(

@@ -262,14 +262,17 @@ class LoginsModuleService extends MedusaService({ LoginCode, CustomerSession, Fo
     return row
   }
 
-  /** Deletes what is no longer needed: codes after 2 days, ended or expired sessions after 30. */
+  /** Deletes what is no longer needed: codes after 2 days, ended or expired sessions after 30. Returns how many. */
   @InjectTransactionManager()
-  async forgetOld(@MedusaContext() context: Context = {}): Promise<void> {
+  async forgetOld(@MedusaContext() context: Context = {}): Promise<number> {
     const sql = sqlOf(context)
-    await sql.execute("delete from login_code where created_at < now() - interval '2 days'")
-    await sql.execute(
-      `delete from customer_session where least(ended_at, expires_at) < now() - interval '30 days'`,
+    const codes = await sql.execute<unknown[]>(
+      "delete from login_code where created_at < now() - interval '2 days' returning id",
     )
+    const sessions = await sql.execute<unknown[]>(
+      `delete from customer_session where least(ended_at, expires_at) < now() - interval '30 days' returning id`,
+    )
+    return codes.length + sessions.length
   }
 }
 

@@ -84,6 +84,7 @@ export async function exportData(container: MedusaContainer, customerId: string)
     credit,
     accounts,
     returns,
+    documents,
   ] = await Promise.all([
     query.graph({
       entity: "customer",
@@ -175,6 +176,20 @@ export async function exportData(container: MedusaContainer, customerId: string)
       [orderIds],
     ),
     returnsForExport(sqlFrom(container), orderIds),
+    // Also after a deletion these stay, so the customer sees exactly what is in them
+    sqlFrom(container)<{
+      kind: string
+      number: string
+      issued_at: Date
+      total: string
+      buyer: object
+      ship_to: object | null
+    }>(
+      `select 'invoice' as kind, number_text as number, issued_at, total_paise::text as total, buyer, ship_to from invoice where order_id = any(?)
+       union all select 'credit_note', c.number_text, c.issued_at, c.total_paise::text, i.buyer, null
+         from credit_note c join invoice i on i.id = c.invoice_id where c.order_id = any(?) order by issued_at, number`,
+      [orderIds, orderIds],
+    ),
   ])
 
   const statusOf = (id: string) => {
@@ -250,6 +265,11 @@ export async function exportData(container: MedusaContainer, customerId: string)
     /** Where money for a cash order goes. Shown in part, and deleted as soon as it is paid */
     refund_accounts: accounts,
     returns,
+    /** GST invoices and credit notes. The law makes us keep them for about 7 years */
+    tax_documents: documents.map(({ total, ...one }) => ({
+      ...one,
+      total: fromPaise(assertPaise(Number(total))),
+    })),
     /** Every time Pay was tapped, with what it was for */
     started_payments: payments.map(({ amount, delivery_address, billing_address, ...one }) => ({
       ...one,

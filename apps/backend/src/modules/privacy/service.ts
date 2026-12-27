@@ -176,6 +176,15 @@ class PrivacyModuleService extends MedusaService({ ConsentRecord, ErasureRequest
     return gone.length
   }
 
+  /** Cookie choices of browsers we don't know: after 12 months they are asked again. Returns how many rows went. */
+  @InjectTransactionManager()
+  async forgetOldVisitors(@MedusaContext() context: Context = {}): Promise<number> {
+    const gone = await sqlOf(context).execute<unknown[]>(
+      "delete from consent_record where anonymous_id is not null and created_at < now() - interval '12 months' returning id",
+    )
+    return gone.length
+  }
+
   /** Notes a deletion request. While one is unfinished, the same one comes back. */
   @InjectTransactionManager()
   async addErasure(

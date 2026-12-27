@@ -186,6 +186,8 @@ async function makeCart(
       items: [...lines.values()],
       shipping_address: shipping,
       billing_address: billing ?? shipping,
+      // Should the shop stop before the return knows this cart, the nightly clean-up finds it (src/privacy/old-carts.ts)
+      metadata: { exchange_id: exchangeId },
     } as never,
   })
   const [option] = await sql<{ id: string }>(

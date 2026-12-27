@@ -3,6 +3,7 @@
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 
 import { TEMPLATES } from "../../src/messaging/templates"
+import { removeLostReplacements } from "../../src/privacy/old-carts"
 import { workOnRefunds } from "../../src/refunds/due"
 import { workOnReturns } from "../../src/returns/settle"
 import { setStock } from "../helpers/holds"
@@ -119,6 +120,13 @@ medusaIntegrationTestRunner({
       })
       await passed(orderId, id)
       const { cart, status, credit } = await exchange()
+      // The nightly clean-up only takes carts that no return knows
+      await sql("update cart set created_at = now() - interval '2 days'")
+      const [made] = await sql<{ metadata: object }>("select metadata from cart where id = ?", [
+        cart,
+      ])
+      expect(made?.metadata).toEqual({ exchange_id: expect.any(String) })
+      expect(await removeLostReplacements(getContainer())).toBe(0)
       // ₹99 for the pickup comes off
       expect([status, credit]).toEqual(["open", value - 99_00])
       expect(await balance(person.headers)).toBe(credit)

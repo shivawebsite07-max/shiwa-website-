@@ -130,6 +130,13 @@ export async function issueInvoiceIfPossible(sql: Sql, orderId: string, at: Date
 const MISSING = `s.placed_at is not null and not exists (select 1 from invoice i where i.order_id = s.order_id)
   and (s.payment_method = 'online' or exists (select 1 from order_ops_history h where h.order_id = s.order_id and h.to_status = 'packed'))`
 
+/** Which of these orders should have an invoice and have none */
+export const withoutInvoice = (sql: Sql, orderIds: readonly string[]): Promise<{ id: string }[]> =>
+  sql<{ id: string }>(
+    `select s.order_id as id from order_ops s where s.order_id = any(?) and ${MISSING}`,
+    [[...orderIds]],
+  )
+
 /** Every minute, and for the orders from before Task 8.1, which have a number but no invoice. Returns how many were written. */
 export async function writeMissingInvoices(
   container: MedusaContainer,
