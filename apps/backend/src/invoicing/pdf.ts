@@ -4,7 +4,6 @@
  */
 import { existsSync } from "node:fs"
 import path from "node:path"
-import PDFDocument from "pdfkit"
 
 import { stateName } from "../lib/gst-states"
 import { formatINR, type Paise } from "../lib/money"
@@ -41,7 +40,9 @@ type Column = { title: string; width: number; align?: "left" | "right" }
 type Fact = readonly [name: string, value: string]
 type Doc = PDFKit.PDFDocument
 
-function start(title: string, number: string, seller: Seller, date: Date): Doc {
+async function start(title: string, number: string, seller: Seller, date: Date): Promise<Doc> {
+  // Only here: a part of it is an ES module, which Jest can't load with "require" (ADR 0041)
+  const { default: PDFDocument } = await import("pdfkit")
   const doc = new PDFDocument({
     size: "A4",
     margins: { top: 40, bottom: 40, left: LEFT, right: 40 },
@@ -235,7 +236,7 @@ const stateText = (code: string): string => `${stateName(code) ?? ""} (${code})`
 
 export async function invoicePdf(invoice: Invoice): Promise<Buffer> {
   const { seller, buyer, ship_to, supply } = invoice
-  const doc = start("Tax invoice", invoice.number_text, seller, invoice.issued_at)
+  const doc = await start("Tax invoice", invoice.number_text, seller, invoice.issued_at)
   columns(doc, [
     facts(doc, [
       ["Invoice number", invoice.number_text],
@@ -316,7 +317,7 @@ const REASONS: Record<CreditNote["reason"], string> = {
 
 export async function creditNotePdf(note: CreditNote): Promise<Buffer> {
   const { invoice } = note
-  const doc = start("Credit note", note.number_text, invoice.seller, note.issued_at)
+  const doc = await start("Credit note", note.number_text, invoice.seller, note.issued_at)
   columns(doc, [
     facts(doc, [
       ["Credit note number", note.number_text],
