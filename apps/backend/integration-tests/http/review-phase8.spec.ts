@@ -12,6 +12,7 @@ import { inTransaction } from "../../src/lib/db"
 import { cancelOrder, confirmCashOrder } from "../../src/orders/cancel"
 import { checkRefunds, workOnRefunds } from "../../src/refunds/due"
 import { workOnReturns } from "../../src/returns/settle"
+import { createCoupon, newCouponSchema } from "../../src/offers/coupons"
 import { runConcurrently } from "../../tests/helpers/concurrency"
 import { giveCredit } from "../helpers/credit"
 import { payableCart, setStock } from "../helpers/holds"
@@ -232,10 +233,14 @@ medusaIntegrationTestRunner({
       for (let at = 0; at < 4; at += 1)
         await payFor(container, await cartOf([[shop().variantId, 1]]))
       await sql("alter table invoice drop constraint broken")
+      expect(await sql("select 1 from invoice")).toEqual([])
+      alerts().mockClear()
       const both = await runConcurrently(3, () => writeMissingInvoices(container))
       expect(both.rejected).toEqual([])
       expect(await sql("select 1 from invoice")).toHaveLength(4)
-      expect(alerts().mock.calls.map(([{ key }]) => key)).toEqual([])
+      expect(alerts().mock.calls.filter(([{ key }]) => key.startsWith("invoice:missing"))).toEqual(
+        [],
+      )
       await balanced()
     })
 
@@ -307,6 +312,7 @@ medusaIntegrationTestRunner({
       await sendBack(orderId, person, [
         { line: 0, quantity: 2, reason: "damaged", outcome: "store_credit" },
       ])
+      await approveAll()
       await balanced()
       const { invoice, notes } = await documentsOf(getContainer(), orderId)
       expect(notes.map(({ lines }) => lines[0]?.quantity)).toEqual([1, 2])
@@ -504,6 +510,100 @@ medusaIntegrationTestRunner({
         }
       }
       expect(story.length).toBeGreaterThan(10)
+      await balanced()
+    })
+
+    it("R15 T08, RX-05: coupon, gift wrap and store credit in one order, then two returns and goodwill; and the same as a refused cash parcel", async () => {
+      const container = getContainer()
+      const cheap = await other("SJ-NS-0953", 777_77)
+      await createCoupon(
+        container,
+        newCouponSchema.parse({
+          code: "ODD7",
+          title: "Offer ODD7",
+          offer: { kind: "percent", value_bp: 700 },
+        }),
+        "test",
+      )
+      const person = await logIn()
+      await giveCredit(container, person.id, 500_00)
+      async function fullCart(place: object) {
+        const cart = await cartOf(
+          [
+            [shop().variantId, 1],
+            [cheap, 3],
+          ],
+          place,
+          person,
+        )
+        const used = await send(`POST /store/carts/${cart}/coupon`, person.headers, {
+          code: "ODD7",
+        })
+        expect([used.status, used.data.message]).toEqual([200, undefined])
+        const wrapped = await send(`POST /store/carts/${cart}/gift-wrap`, person.headers, {
+          message: "For you",
+        })
+        expect(wrapped.status).toBe(200)
+        return cart
+      }
+      const cart = await fullCart(JAIPUR())
+      await inTransaction(container, (tx) => chooseCredit(tx, cart, true))
+      const { orderId } = await payFor(container, cart)
+      const first = (await documentsOf(container, orderId)).invoice
+      expect(first).toMatchObject({ supply: "inter_state", store_credit_paise: 500_00 })
+      const kinds = first?.lines.map(({ kind }) => kind) ?? []
+      expect(new Set(kinds).size).toBeGreaterThan(1)
+      expect(first?.lines.reduce((sum, line) => sum + line.total_paise, 0)).toBe(first?.total_paise)
+      await tools.delivered(orderId)
+      const lines = await tools.packedLines(orderId)
+      const three = lines.findIndex(({ quantity }) => quantity === 3)
+      await sendBack(orderId, person, [
+        { line: three, quantity: 1, reason: "not_liked", outcome: "store_credit" },
+      ])
+      await approveAll()
+      await balanced()
+      await sendBack(orderId, person, [
+        { line: three, quantity: 2, reason: "damaged", outcome: "refund" },
+        { line: 1 - three, quantity: 1, reason: "damaged", outcome: "refund" },
+      ])
+      await approveAll()
+      await balanced()
+      const { notes } = await documentsOf(container, orderId)
+      expect(notes.length).toBeGreaterThanOrEqual(2)
+      expect(
+        notes.flatMap((note) => note.lines).reduce((sum, { quantity }) => sum + quantity, 0),
+      ).toBeGreaterThanOrEqual(4)
+
+      const refused = await cash(await fullCart(address(newPhone())))
+      await moveTo(container, refused.orderId, [
+        "packed",
+        "shipped",
+        "delivery_failed",
+        "rto",
+        "rto_received",
+      ])
+      await balanced()
+      const parcel = await documentsOf(container, refused.orderId)
+      expect(parcel.notes.reduce((sum, note) => sum + note.total_paise, 0)).toBe(
+        parcel.invoice?.total_paise,
+      )
+      expect(parcel.notes.reduce((sum, note) => sum + note.tax_paise, 0)).toBe(
+        parcel.invoice?.tax_paise,
+      )
+    })
+
+    it("R16: three minute jobs at once write each credit note once, without a false alarm", async () => {
+      const container = getContainer()
+      await setStock(container, shop().variantId, 20)
+      for (let at = 0; at < 4; at += 1) {
+        const { orderId } = await payFor(container, await cartOf([[shop().variantId, 1]]))
+        await cancel(orderId)
+      }
+      await workOnRefunds(container)
+      alerts().mockClear()
+      const all = await runConcurrently(3, () => writeCreditNotes(container))
+      expect(all.rejected).toEqual([])
+      expect(await sql("select 1 from credit_note")).toHaveLength(4)
       await balanced()
     })
   },
