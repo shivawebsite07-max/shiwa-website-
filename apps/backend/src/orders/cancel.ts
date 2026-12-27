@@ -89,7 +89,10 @@ export async function cancelOrder(
         note,
       ])
       const payment = order.holdId ? await acceptedPayment(sql, order.holdId) : undefined
-      if (payment) await requestRefund(sql, { reason: "order_cancelled", ...payment, orderId })
+      if (payment) {
+        const { paymentId } = payment
+        await requestRefund(sql, { reason: "order_cancelled", paymentId, orderId })
+      }
       return true
     })
     // What follows is done again by the minute job, should it stop here
@@ -142,9 +145,9 @@ async function finishCancellation(container: MedusaContainer, orderId: string): 
   }
   if (refund) {
     await alertOwner(loggerOf(container), {
-      severity: "critical",
+      severity: "info",
       key: `order:cancel-refund:${orderId}`,
-      title: `Order ${contact?.number ?? orderId} was cancelled: please send the money back`,
+      title: `Order ${contact?.number ?? orderId} was cancelled: the money goes back`,
       details: refundHint(refund.paymentId, refund.amountPaise),
     })
   }

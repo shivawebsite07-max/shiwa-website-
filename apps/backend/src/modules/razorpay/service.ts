@@ -183,9 +183,12 @@ class RazorpayProvider extends AbstractPaymentProvider {
     return { data }
   }
 
-  /** TODO(Task 7.2): refunds, with an idempotency key and our own limit on the amount. */
+  /**
+   * Closed on purpose: money goes back only through src/refunds, which has the approval, the one key and the limit (ADR 0035). Medusa's own
+   * refund button knows none of these.
+   */
   async refundPayment(_input: RefundPaymentInput): Promise<RefundPaymentOutput> {
-    throw refuse("Refunds aren't possible yet. Please use Razorpay's dashboard.")
+    throw refuse("Refunds go through the shop's own list of refunds.")
   }
 
   /** Medusa cancels when one of its own steps fails. The customer's money stays where it is (ADR 0024, 3.3). */

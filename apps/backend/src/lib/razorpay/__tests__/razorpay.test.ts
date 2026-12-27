@@ -9,6 +9,7 @@ import amountError from "../../../../tests/fixtures/razorpay/error-amount-zero.r
 import unknownPayment from "../../../../tests/fixtures/razorpay/error-unknown-payment.recorded.json"
 import orderCreated from "../../../../tests/fixtures/razorpay/order-created.recorded.json"
 import realPayments from "../../../../tests/fixtures/razorpay/payments-list.recorded.json"
+import realRefunds from "../../../../tests/fixtures/razorpay/refunds-list.recorded.json"
 import paymentsOfOrder from "../../../../tests/fixtures/razorpay/payments-of-order.docs.json"
 import { mswServer } from "../../../../tests/helpers/msw"
 import {
@@ -240,6 +241,94 @@ describe("reading payments", () => {
         expect(all).not.toContain(secret)
       }
     }
+  })
+})
+
+describe("sending money back (docs: api/refunds, 27 Dec 2026)", () => {
+  const PAYMENT = "pay_Fake000001"
+  const wanted = {
+    key: "cancel-pay_Fake000001",
+    requestId: "rreq_one",
+    paymentId: PAYMENT,
+    amountPaise: 100_00,
+  }
+  const made = {
+    id: "rfnd_Fake000001",
+    entity: "refund",
+    amount: 100_00,
+    currency: "INR",
+    payment_id: PAYMENT,
+    notes: { refund_request_id: "rreq_one", other: "x" },
+    receipt: null,
+    acquirer_data: { arn: null, rrn: "433912345678" },
+    created_at: 1_766_800_000,
+    batch_id: null,
+    status: "processed",
+    speed_processed: "normal",
+  }
+
+  it("sends amount, our id and the key; keeps only what we need of the answer", async () => {
+    const calls = answers("post", `/payments/${PAYMENT}/refund`, json(made))
+    expect(await client.refund(wanted)).toEqual({
+      id: made.id,
+      payment_id: PAYMENT,
+      amount: 100_00,
+      currency: "INR",
+      status: "processed",
+      created_at: made.created_at,
+      request_id: "rreq_one",
+      bank_reference: "433912345678",
+    })
+    expect(calls[0]?.headers.get("X-Refund-Idempotency")).toBe(wanted.key)
+    expect(calls[0]?.body).toEqual({
+      amount: 100_00,
+      speed: "normal",
+      notes: { refund_request_id: "rreq_one" },
+    })
+  })
+
+  it.each([
+    [409, "busy"],
+    [429, "busy"],
+    [500, "busy"],
+    [401, "keys"],
+    [400, "refused"],
+  ])("a %i is %s, and it never repeats by itself", async (status, kind) => {
+    const calls = answers("post", `/payments/${PAYMENT}/refund`, json({ error: {} }, status))
+    expect((await problem(client.refund(wanted))).kind).toBe(kind)
+    expect(calls).toHaveLength(1)
+  })
+
+  it("an answer about other money isn't taken, nor a key that Razorpay refuses", async () => {
+    answers("post", `/payments/${PAYMENT}/refund`, json({ ...made, amount: 1 }))
+    expect((await problem(client.refund(wanted))).kind).toBe("odd_answer")
+    expect((await problem(client.refund({ ...wanted, key: "short" }))).kind).toBe("refused")
+    expect((await problem(client.refund({ ...wanted, paymentId: "../x" }))).kind).toBe("refused")
+  })
+
+  it("reads a real answer of the test account", async () => {
+    answers("get", `/payments/${PAYMENT}/refunds`, json(realRefunds))
+    const [refund] = await client.refundsOf(PAYMENT)
+    expect(refund).toMatchObject({
+      id: expect.stringMatching(/^rfnd_/),
+      status: "processed",
+      request_id: null,
+    })
+  })
+
+  it("reads all refunds of a payment, page by page, also those without notes", async () => {
+    const page = (from: number, length: number) => ({
+      items: Array.from({ length }, (_, i) => ({
+        ...made,
+        id: `rfnd_Fake${String(from + i).padStart(6, "0")}`,
+        notes: [],
+        acquirer_data: [],
+      })),
+    })
+    answers("get", `/payments/${PAYMENT}/refunds`, json(page(1, 100)), json(page(101, 2)))
+    const all = await client.refundsOf(PAYMENT)
+    expect(all).toHaveLength(102)
+    expect(all[0]).toMatchObject({ request_id: null, bank_reference: null })
   })
 })
 

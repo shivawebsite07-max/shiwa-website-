@@ -2,6 +2,7 @@
 import type { Snapshot } from "../checkout/snapshot"
 import type { Sql } from "../lib/db"
 import { orderMoney } from "../ledger/queries"
+import { listRefunds } from "../refunds/requests"
 import { invoiceNumberText } from "./books"
 import { orderNumber } from "./find-for-tracking"
 import type { OrderStatus } from "./moves"
@@ -45,7 +46,7 @@ export async function readOrderOps(sql: Sql, orderId: string) {
     [orderId],
   )
   if (!row) return null
-  const [history, ledger, money, payments, [invoice], [cancellation]] = await Promise.all([
+  const [history, ledger, money, payments, refunds, [invoice], [cancellation]] = await Promise.all([
     historyOf(sql, orderId),
     sql(
       "select type, direction, amount_paise::float8 as amount_paise, reference, occurred_at from money_ledger where order_id = ? order by created_at, id",
@@ -57,6 +58,7 @@ export async function readOrderOps(sql: Sql, orderId: string) {
        where order_id = ? order by created_at, id`,
       [orderId],
     ),
+    listRefunds(sql, { status: "all", order_id: orderId }, { limit: 100, offset: 0 }),
     sql<{ series: string; number: number }>(
       "select series, number from invoice_number where order_id = ?",
       [orderId],
@@ -69,6 +71,7 @@ export async function readOrderOps(sql: Sql, orderId: string) {
     cancellation: cancellation ?? null,
     history,
     payments,
+    refunds,
     ledger,
     money,
   }

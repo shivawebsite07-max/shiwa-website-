@@ -7,6 +7,8 @@ import type { Sql } from "../lib/db"
 import { letterId } from "../lib/letter-id"
 import { assertPaise, type Paise } from "../lib/money"
 import type { RazorpayPayment } from "../lib/razorpay"
+import { addRequest, leftToRefund } from "../refunds/requests"
+import type { RefundType } from "../refunds/rules"
 import { RAZORPAY } from "./attempts"
 
 export type Source = "webhook" | "client_callback" | "reconciliation" | "timer"
@@ -101,6 +103,7 @@ export type ExceptionType =
   | "payment_mismatch"
   | "unknown_payment"
   | "order_total_differs"
+  | "refund_without_request"
 
 /** Something a person should know. Once per type and reference. */
 export async function noteException(
@@ -127,36 +130,39 @@ export async function noteException(
   )
 }
 
-export type RefundReason =
+type AutoReason =
   "duplicate_payment" | "paid_but_sold" | "paid_too_late" | "paid_coupon_used" | "order_cancelled"
-const KEY: Record<RefundReason, string> = {
-  duplicate_payment: "double",
-  paid_but_sold: "late",
-  paid_too_late: "late",
-  paid_coupon_used: "late",
-  order_cancelled: "cancel",
+const AUTO: Record<AutoReason, { key: string; type: RefundType }> = {
+  duplicate_payment: { key: "double", type: "auto_double_payment" },
+  paid_but_sold: { key: "late", type: "auto_late_payment" },
+  paid_too_late: { key: "late", type: "auto_late_payment" },
+  paid_coupon_used: { key: "late", type: "auto_late_payment" },
+  order_cancelled: { key: "cancel", type: "auto_cancel" },
 }
 
-/** Asks for the whole payment back, once. TODO(Task 7.2): carry it out at Razorpay with this key. */
+/**
+ * Asks for the whole payment back, once, by the shop's own rules: nobody has to approve it, and the minute job sends it (src/refunds). Was a
+ * part given back before, then the rest.
+ */
 export async function requestRefund(
   sql: Sql,
-  {
+  { reason, paymentId, orderId }: { reason: AutoReason; paymentId: string; orderId: string | null },
+): Promise<void> {
+  const { key, type } = AUTO[reason]
+  const wanted = `${key}-${paymentId}`
+  const [known] = await sql("select 1 from refund_request where key = ?", [wanted])
+  if (known) return
+  const left = await leftToRefund(sql, paymentId)
+  if (left === 0) return
+  await addRequest(sql, {
+    key: wanted,
+    type,
     reason,
+    provider: RAZORPAY,
     paymentId,
     orderId,
-    amountPaise,
-  }: {
-    reason: RefundReason
-    paymentId: string
-    orderId: string | null
-    amountPaise: Paise
-  },
-): Promise<void> {
-  const key = `${KEY[reason]}-${paymentId}`
-  // Not "on conflict": the guard against asking for too much looks first, and would refuse the second time
-  await sql(
-    `insert into refund_request (id, key, reason, provider, payment_id, order_id, amount_paise)
-     select ?, ?, ?, ?, ?, ?, ? where not exists (select 1 from refund_request where key = ?)`,
-    [letterId("rreq"), key, reason, RAZORPAY, paymentId, orderId, assertPaise(amountPaise), key],
-  )
+    amountPaise: left,
+    computedPaise: left,
+    requestedBy: null,
+  })
 }

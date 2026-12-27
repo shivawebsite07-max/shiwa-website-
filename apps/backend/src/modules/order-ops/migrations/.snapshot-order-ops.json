@@ -1,7 +1,5 @@
 {
-  "namespaces": [
-    "public"
-  ],
+  "namespaces": ["public"],
   "name": "public",
   "tables": [
     {
@@ -42,7 +40,8 @@
             "paid_coupon_used",
             "payment_mismatch",
             "unknown_payment",
-            "order_total_differs"
+            "order_total_differs",
+            "refund_without_request"
           ],
           "mappedType": "enum"
         },
@@ -123,10 +122,7 @@
           "scale": null,
           "default": "'open'",
           "comment": null,
-          "enumItems": [
-            "open",
-            "resolved"
-          ],
+          "enumItems": ["open", "resolved"],
           "mappedType": "enum"
         },
         "resolved_at": {
@@ -240,9 +236,7 @@
         },
         {
           "keyName": "checkout_exception_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -462,9 +456,7 @@
         },
         {
           "keyName": "counter_sale_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -604,9 +596,7 @@
         },
         {
           "keyName": "invoice_number_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -730,9 +720,7 @@
         },
         {
           "keyName": "invoice_series_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -932,10 +920,7 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": [
-            "user",
-            "system"
-          ],
+          "enumItems": ["user", "system"],
           "mappedType": "enum"
         },
         "created_by_id": {
@@ -1081,9 +1066,7 @@
         },
         {
           "keyName": "money_ledger_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -1141,11 +1124,7 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": [
-            "by_customer",
-            "not_confirmed",
-            "by_shop"
-          ],
+          "enumItems": ["by_customer", "not_confirmed", "by_shop"],
           "mappedType": "enum"
         },
         "note": {
@@ -1243,9 +1222,7 @@
         },
         {
           "keyName": "order_cancellation_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -1351,10 +1328,7 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": [
-            "online",
-            "cod"
-          ],
+          "enumItems": ["online", "cod"],
           "mappedType": "enum"
         },
         "status": {
@@ -1506,12 +1480,7 @@
           "scale": null,
           "default": null,
           "comment": null,
-          "enumItems": [
-            "user",
-            "system",
-            "customer",
-            "webhook"
-          ],
+          "enumItems": ["user", "system", "customer", "webhook"],
           "mappedType": "enum"
         },
         "actor_id": {
@@ -1609,9 +1578,7 @@
         },
         {
           "keyName": "order_ops_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -1799,9 +1766,7 @@
         },
         {
           "keyName": "order_ops_history_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -1973,9 +1938,7 @@
         },
         {
           "keyName": "payment_balance_pkey",
-          "columnNames": [
-            "payment_id"
-          ],
+          "columnNames": ["payment_id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -2041,11 +2004,7 @@
           "scale": null,
           "default": "'running'",
           "comment": null,
-          "enumItems": [
-            "running",
-            "done",
-            "failed"
-          ],
+          "enumItems": ["running", "done", "failed"],
           "mappedType": "enum"
         },
         "finished_at": {
@@ -2207,9 +2166,7 @@
         },
         {
           "keyName": "reconciliation_run_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,
@@ -2254,6 +2211,29 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [
+            "auto_cancel",
+            "auto_double_payment",
+            "auto_late_payment",
+            "return_qc_passed",
+            "goodwill",
+            "partial"
+          ],
+          "mappedType": "enum"
+        },
         "reason": {
           "name": "reason",
           "type": "text",
@@ -2272,9 +2252,28 @@
             "paid_but_sold",
             "paid_too_late",
             "paid_coupon_used",
-            "order_cancelled"
+            "order_cancelled",
+            "returned",
+            "undelivered",
+            "goodwill"
           ],
           "mappedType": "enum"
+        },
+        "note": {
+          "name": "note",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
         },
         "provider": {
           "name": "provider",
@@ -2340,6 +2339,54 @@
           "enumItems": [],
           "mappedType": "integer"
         },
+        "computed_amount_paise": {
+          "name": "computed_amount_paise",
+          "type": "integer",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "pieces": {
+          "name": "pieces",
+          "type": "jsonb",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "json"
+        },
+        "approval": {
+          "name": "approval",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": ["none", "one", "two"],
+          "mappedType": "enum"
+        },
         "status": {
           "name": "status",
           "type": "text",
@@ -2353,11 +2400,184 @@
           "scale": null,
           "default": "'requested'",
           "comment": null,
-          "enumItems": [
-            "requested",
-            "done"
-          ],
+          "enumItems": ["requested", "approved", "rejected", "started", "completed", "failed"],
           "mappedType": "enum"
+        },
+        "requested_by": {
+          "name": "requested_by",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "approved_by": {
+          "name": "approved_by",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "approved_at": {
+          "name": "approved_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "rejected_by": {
+          "name": "rejected_by",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "rejected_at": {
+          "name": "rejected_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "reject_reason": {
+          "name": "reject_reason",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "attempts": {
+          "name": "attempts",
+          "type": "integer",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "0",
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "failures": {
+          "name": "failures",
+          "type": "integer",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": "0",
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "integer"
+        },
+        "next_try_at": {
+          "name": "next_try_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
+        "sent_at": {
+          "name": "sent_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
         },
         "done_at": {
           "name": "done_at",
@@ -2391,8 +2611,72 @@
           "enumItems": [],
           "mappedType": "text"
         },
+        "told_at": {
+          "name": "told_at",
+          "type": "timestamptz",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": 6,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "datetime"
+        },
         "gateway_refund_id": {
           "name": "gateway_refund_id",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "failed_refund_ids": {
+          "name": "failed_refund_ids",
+          "type": "jsonb",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": false,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "json"
+        },
+        "utr": {
+          "name": "utr",
+          "type": "text",
+          "unsigned": false,
+          "autoincrement": false,
+          "primary": false,
+          "nullable": true,
+          "unique": false,
+          "length": null,
+          "precision": null,
+          "scale": null,
+          "default": null,
+          "comment": null,
+          "enumItems": [],
+          "mappedType": "text"
+        },
+        "last_error": {
+          "name": "last_error",
           "type": "text",
           "unsigned": false,
           "autoincrement": false,
@@ -2470,9 +2754,7 @@
         },
         {
           "keyName": "refund_request_pkey",
-          "columnNames": [
-            "id"
-          ],
+          "columnNames": ["id"],
           "composite": false,
           "constraint": true,
           "primary": true,

@@ -8,7 +8,8 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 import { sqlFrom } from "../lib/db"
 import { errorNote } from "../lib/error-note"
 import { alertOwner } from "../lib/owner-alerts"
-import { RazorpayError, UNREADABLE } from "../lib/razorpay"
+import { RazorpayError, razorpayFrom, UNREADABLE } from "../lib/razorpay"
+import { syncRefunds } from "../refunds/send"
 import { confirmOrderFromPayment, TryLater } from "./confirm-payment"
 import {
   claimEvent,
@@ -40,11 +41,16 @@ async function work(
     // A failed payment can still succeed, and an authorized one is captured by Razorpay itself
     case "payment.authorized":
     case "payment.failed":
-    // TODO(Task 7.2): compare refunds with ours. Look at how the refund is now, never at the message
+      return "noted"
+    // The message only says "look": how the refund is now decides (T39)
     case "refund.created":
     case "refund.processed":
-    case "refund.failed":
-      return "noted"
+    case "refund.failed": {
+      if (!paymentId) throw new NoUse("The message names no payment")
+      const client = razorpayFrom(process.env)
+      if (!client) throw new TryLater("The Razorpay keys aren't set")
+      return syncRefunds(container, client, paymentId)
+    }
     case UNREADABLE:
       throw new NoUse("The message can't be read")
   }

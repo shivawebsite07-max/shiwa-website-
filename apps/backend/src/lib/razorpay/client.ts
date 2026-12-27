@@ -28,6 +28,7 @@ const EXPIRY_MINUTES = 45
 const paise = z.number().int().nonnegative()
 const orderId = z.string().regex(/^order_[A-Za-z0-9]{6,40}$/)
 const paymentId = z.string().regex(/^pay_[A-Za-z0-9]{6,40}$/)
+const refundId = z.string().regex(/^rfnd_[A-Za-z0-9]{6,40}$/)
 
 export const razorpayOrderSchema = z.object({
   id: orderId,
@@ -53,13 +54,42 @@ export const razorpayPaymentSchema = z.object({
 export type RazorpayPayment = z.infer<typeof razorpayPaymentSchema>
 
 const paymentList = z.object({ items: z.array(razorpayPaymentSchema) })
+
+/** An empty list instead of an object when there is nothing in it: that is how Razorpay writes it */
+const bag = z.union([z.record(z.string(), z.unknown()), z.array(z.unknown())]).nullish()
+const textIn = (from: z.infer<typeof bag>, ...names: string[]): string | null => {
+  if (!from || Array.isArray(from)) return null
+  const found = names.map((name) => from[name]).find((one) => typeof one === "string" && one !== "")
+  return (found as string | undefined) ?? null
+}
+/** The refund entity (docs: api/refunds/entity, 27 Dec 2026). Of its notes only our own id is kept */
+export const razorpayRefundSchema = z
+  .object({
+    id: refundId,
+    payment_id: paymentId,
+    amount: paise,
+    currency: z.string(),
+    status: z.enum(["pending", "processed", "failed"]),
+    notes: bag,
+    acquirer_data: bag,
+    created_at: z.number().int(),
+  })
+  .transform(({ notes, acquirer_data, ...refund }) => ({
+    ...refund,
+    /** Our refund request, when the shop itself has sent it */
+    request_id: textIn(notes, "refund_request_id"),
+    /** The number with which the customer's bank finds the money */
+    bank_reference: textIn(acquirer_data, "arn", "rrn", "utr"),
+  }))
+export type RazorpayRefund = z.output<typeof razorpayRefundSchema>
+const refundList = z.object({ items: z.array(razorpayRefundSchema) })
 const refusal = z.object({
   error: z.object({ code: z.string().optional(), description: z.string().optional() }),
 })
 
 /**
  * - `no_answer`: time ran out or no connection. For createOrder it isn't known whether the order exists
- * - `busy`: Razorpay has a problem or gets too many calls (5xx, 429)
+ * - `busy`: Razorpay has a problem, gets too many calls (5xx, 429), or still works on the same request (409)
  * - `refused`: Razorpay understood and said no
  * - `keys`: our keys are wrong
  * - `odd_answer`: an answer that we don't understand, or that isn't what we asked for
@@ -82,6 +112,14 @@ export type NewOrder = {
   attemptId: string
   cartId: string
   holdId: string
+  amountPaise: Paise
+}
+
+export type NewRefund = {
+  /** The same for every try. Razorpay then never sends the money twice */
+  key: string
+  requestId: string
+  paymentId: string
   amountPaise: Paise
 }
 
@@ -174,6 +212,64 @@ export class RazorpayClient {
     throw new RazorpayError("odd_answer", call, `more than ${LIST_PAGES * LIST_SIZE} payments`)
   }
 
+  /**
+   * Sends money back. The same request with the same key again gives the same refund, so it is safe after "no answer" (docs:
+   * api/refunds/create-normal). What is sent must be the same each time too, or Razorpay refuses.
+   */
+  async refund({ key, requestId, paymentId: id, amountPaise }: NewRefund): Promise<RazorpayRefund> {
+    const call = "POST payments/refund"
+    if (!/^[A-Za-z0-9_-]{10,64}$/.test(key)) {
+      throw new RazorpayError("refused", call, "the key must have 10 to 64 letters or digits")
+    }
+    const answer = await this.once(
+      "POST",
+      `/payments/${this.id(paymentId, id, call)}/refund`,
+      call,
+      CREATE_TIMEOUT_MS,
+      {
+        amount: assertPaise(amountPaise),
+        speed: "normal",
+        notes: { refund_request_id: requestId },
+      },
+      { "X-Refund-Idempotency": key },
+    )
+    const made = read(razorpayRefundSchema, answer, call)
+    if (made.amount !== amountPaise || made.payment_id !== id) {
+      throw new RazorpayError("odd_answer", call, "the refund isn't the one we asked for")
+    }
+    return made
+  }
+
+  /** Every refund of one payment, also those that somebody made in Razorpay's dashboard */
+  refundsOf(id: string): Promise<RazorpayRefund[]> {
+    const call = "GET payments/refunds"
+    return this.allRefunds(`/payments/${this.id(paymentId, id, call)}/refunds`, call, "")
+  }
+
+  /** Every refund that was made in this time */
+  refundsBetween(from: Date, to: Date): Promise<RazorpayRefund[]> {
+    const [start, end] = [from, to].map((date) => Math.floor(date.getTime() / 1000))
+    return this.allRefunds("/refunds", "GET refunds", `from=${start}&to=${end}&`)
+  }
+
+  private async allRefunds(path: string, call: string, query: string): Promise<RazorpayRefund[]> {
+    const found = new Map<string, RazorpayRefund>()
+    for (let page = 0; page < LIST_PAGES; page += 1) {
+      const { items } = read(
+        refundList,
+        await this.reading(
+          `${path}?${query}count=${LIST_SIZE}&skip=${page * LIST_SIZE}`,
+          call,
+          READ_BUDGET_MS,
+        ),
+        call,
+      )
+      for (const one of items) found.set(one.id, one)
+      if (items.length < LIST_SIZE) return [...found.values()]
+    }
+    throw new RazorpayError("odd_answer", call, `more than ${LIST_PAGES * LIST_SIZE} refunds`)
+  }
+
   /** Ids can come from a browser and end up in an address */
   private id(schema: z.ZodString, id: string, call: string): string {
     if (!schema.safeParse(id).success) throw new RazorpayError("refused", call, "not a valid id")
@@ -202,6 +298,7 @@ export class RazorpayClient {
     call: string,
     timeoutMs: number,
     body?: object,
+    more: Record<string, string> = {},
   ): Promise<unknown> {
     let status: number
     let text: string
@@ -211,6 +308,7 @@ export class RazorpayClient {
         headers: {
           Authorization: this.authorization,
           ...(body ? { "Content-Type": "application/json" } : {}),
+          ...more,
         },
         ...(body ? { body: JSON.stringify(body) } : {}),
         // Our keys must never follow to another address
@@ -236,7 +334,7 @@ export class RazorpayClient {
     const kind: RazorpayErrorKind =
       status === 401
         ? "keys"
-        : status === 429 || status >= 500
+        : status === 429 || status === 409 || status >= 500
           ? "busy"
           : status >= 400
             ? "refused"

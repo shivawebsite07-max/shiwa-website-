@@ -1,8 +1,9 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 
-import { checkRefunds, syncShipments } from "../reconciliation/later"
+import { syncShipments } from "../reconciliation/later"
+import { checkRefunds } from "../refunds/due"
 
-/** Every hour (Task 6.7; PRD §10): parcels and refunds. They get their work in Phases 7 and 9. */
+/** Every hour (Tasks 6.7, 7.2; PRD §10): parcels (from Phase 9 on) and refunds. */
 export default async function reconcileHourly(container: MedusaContainer): Promise<void> {
   await syncShipments(container)
   await checkRefunds(container)

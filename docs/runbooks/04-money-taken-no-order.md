@@ -36,10 +36,10 @@ This is always safe: the shop asks Razorpay itself and never makes a second orde
 | Answer | What happened | What to do |
 |---|---|---|
 | `confirmed` and an order number | The order is there now | Send the customer the order number. Done |
-| `duplicate` | They paid twice. There is one order | Send the second payment back, step 3 |
-| `sold_out` | Too late, and the piece is sold | Send the money back, step 3. The customer has already got a message and a coupon |
-| `too_late` | The payment was started after the order had closed (60 minutes after Pay) | Send the money back, step 3, also if the piece is still there. The customer has already got a message |
-| `coupon_used` | The payment came after its 15 minutes, and the discount code was used up in another order by then | Send the money back, step 3. The customer has already got a message |
+| `duplicate` | They paid twice. There is one order | Nothing: the second payment goes back by itself, step 3 |
+| `sold_out` | Too late, and the piece is sold | Nothing: the money goes back by itself, step 3. The customer has already got a message and a coupon |
+| `too_late` | The payment was started after the order had closed (60 minutes after Pay) | Nothing: the money goes back by itself, step 3, also if the piece is still there. The customer has already got a message |
+| `coupon_used` | The payment came after its 15 minutes, and the discount code was used up in another order by then | Nothing: the money goes back by itself, step 3. The customer has already got a message |
 | `mismatch` | The amount isn't what the shop asked for | Don't send a parcel. Ask the developer |
 | `unknown` | The payment isn't from this shop, for example from a payment link | Look at Razorpay what it was for |
 | `not_yet`, `later` | Not decided yet | Try again in some minutes |
@@ -51,10 +51,9 @@ To compare everything of the last days, for example after the shop was offline (
 pnpm razorpay:reconcile 72
 ```
 
-## Step 3: Send money back (until Task 7.2 does it by itself)
-1. In Razorpay, open the payment → **Issue refund** → **full** amount → normal speed.
-2. Copy the refund's id (`rfnd_…`) and mark the request as done: `POST /admin/refund-requests/:id/done`. The page for it comes in Phase 11; until then ask Claude or the developer.
-3. Tell the customer that it takes 5 to 7 working days.
+## Step 3: Money that goes back
+The shop sends it by itself within some minutes, and the customer gets a message when it is on its way. It takes 5 to 7 working days until it is in the customer's account. Don't refund it in Razorpay's dashboard as well.
+You find it in the list you get every morning, and in the shop's list of refunds (`GET /admin/refund-requests`; the page comes in Phase 11). If it can't be sent, Telegram tells you: [runbook 5](05-refund-failed.md).
 
 ## Never
 - Never write an order into the database by hand, and never make one in the admin.

@@ -147,7 +147,8 @@
   (`withCartLock`), pieces (`withStockLocks`), database. Never a Medusa workflow inside a lock on pieces. Whoever writes a stock number writes
   the difference (`changeStockStep`, ADR 0033).
 - Orders (ADR 0028): a paid order is made only by `confirmOrderFromPayment()`; our own status is in `order_ops` and changes only through `OrderOpsService.transition()` (`src/orders`). The list of moves is in
-  `moves.ts` **and** in a trigger of the module `order-ops`. Amounts of an order come from its snapshot (`src/orders/summary.ts`), never from Medusa. Money goes back only through `requestRefund()`.
+  `moves.ts` **and** in a trigger of the module `order-ops`. Amounts of an order come from its snapshot (`src/orders/summary.ts`), never from Medusa. Money goes back only through `src/refunds` (next line).
+- Refunds (ADR 0035): ask with `addRequest()` or, for the shop's own rules, `requestRefund()`; only `src/refunds/send.ts` sends, from the minute job. In tests: `workOnRefunds()`. How much a piece is worth: `valueOfPieces()`.
 - Cash orders, cancelling, counter sales (ADR 0030): confirm and cancel only through `confirmCashOrder()` and `cancelOrder()` (`src/orders/cancel.ts`), a sale in the shop only through `sellAtCounter()`. Times: `src/orders/cod-calls.ts`.
 - Ledger (ADR 0034): every movement of money goes through `LedgerService` (`src/ledger`) in the caller's transaction; what a payment still holds is in `payment_balance`, never add up rows yourself. A mistake gets a row the other way.
 - Test page for payments (ADR 0031): `/dev/checkout-harness` with `DEV_HARNESS=true`, never in production. The owner's scenarios: `docs/payment-test-script.md`. Paying from the storefront: `src/lib/data/payment.ts`.

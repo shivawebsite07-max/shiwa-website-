@@ -116,7 +116,7 @@ medusaIntegrationTestRunner({
       const payment = razorpayNow().pay(window)
       for (let time = 0; time < 2; time++) expect(await confirm(payment.id)).toBe("coupon_used")
       expect(await sql("select reason, payment_id, status from refund_request")).toEqual([
-        { reason: "paid_coupon_used", payment_id: payment.id, status: "requested" },
+        { reason: "paid_coupon_used", payment_id: payment.id, status: "approved" },
       ])
       expect(await sql("select type from checkout_exception")).toEqual([
         { type: "paid_coupon_used" },

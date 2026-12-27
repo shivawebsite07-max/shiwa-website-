@@ -269,7 +269,8 @@ medusaIntegrationTestRunner({
           const rows = await settled(5)
           const results = Object.fromEntries(rows.map(({ type, result }) => [type, result]))
           expect(results).toEqual({
-            "refund.processed": "noted",
+            // A payment that isn't in our books
+            "refund.processed": "not_ours",
             // Captured once, but the money has already gone back: no order may come from it
             "payment.captured": "refunded",
             "order.paid": "refunded",

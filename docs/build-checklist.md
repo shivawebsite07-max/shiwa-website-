@@ -17,7 +17,7 @@ then 16 and 17 after launch.
 | 3 | Catalogue and data model | Done (gate passed 23 Dec 2026; dummy products accepted until Phase 13). **Audit 25 Dec 2026: its findings are corrected**, `docs/reviews/phase-1-5-audit.md` |
 | 4 | Customer identity and privacy | Done (gate passed 23 Dec 2026; real WhatsApp in Phase 10). **Audit 25 Dec 2026: its findings are corrected**, `docs/reviews/phase-1-5-audit.md` |
 | 5 | Cart, pricing, GST, promotions, shipping, COD | Done (gate passed 23 Dec 2026; CA's answers before Phase 8). **Audit 25 Dec 2026: its findings are corrected** (T33 and T35 with Phase 6), `docs/reviews/phase-1-5-audit.md`. **Second audit 26 Dec 2026: gate failed on T35, corrected the same day** (ADR 0033), `docs/reviews/phase-1-5-second-audit.md` |
-| 6 | Payments and order integrity | Done (gate passed 26 Dec 2026, in `main`; a real webhook in 2B.2, sending refunds in 7.2) |
+| 6 | Payments and order integrity | Done (gate passed 26 Dec 2026, in `main`; a real webhook in 2B.2) |
 | 7–17 | Everything else | Not started |
 
 ---
@@ -163,21 +163,21 @@ Gate
 - [x] 6.3 Webhook endpoint, event log and queue processing (ADR 0026; no real message yet: Razorpay doesn't deliver to the quick tunnel, see 2B.2)
 - [x] 6.4 Stock holds and the expiry job (ADR 0027)
 - [x] 6.5 Order confirmation and the ops status machine (ADR 0028)
-- [x] 6.6 Payment failure, retries, double payment and late payment (ADR 0028; money goes back by hand in Razorpay's dashboard until 7.2)
+- [x] 6.6 Payment failure, retries, double payment and late payment (ADR 0028; the money is sent by 7.2)
 - [x] 6.7 Reconciliation jobs (ADR 0029, runbook 4)
 - [x] 6.8 COD flow, cancellation before dispatch and counter-sale API (ADR 0030)
 - [x] 6.9 Bare test page to pay locally (temporary; ADR 0031). Scenarios 1 to 10 of `docs/payment-test-script.md` done (26 Dec 2026)
 
 Gate
 - [x] Checkout design ADR approved by you (24 Dec 2026) and read by the independent reviewer (25 Dec 2026)
-- [~] Razorpay provider: order for the server amount, status fetch, webhook mapping work; the refund comes in 7.2
+- [x] Razorpay provider: order for the server amount, status fetch, webhook mapping; refunds go through our own engine (ADR 0035)
 - [x] Stock holds: atomic, expire, released every minute (T07, T42)
 - [x] Webhook: signature check, unique event log, fast 200, queue processing (T29, T39)
 - [x] Confirm-order in one transaction; amount and currency checked (T09, T33); faults 1a, 1b and 2 of the review corrected (ADR 0032)
 - [x] Status machine with history; unpaid orders close at 60 minutes (T12); fault 6 of the review corrected
 - [x] Failure and retry make one order (T10); closed browser still confirms (T11); crash recovers (T31); faults 4, 8 and 9 of the review corrected
-- [~] Second payment auto-refunded (T30); late payment after sale auto-refunded (T32): the refund is asked for by itself, sent by hand until 7.2
-- [~] COD: placed → confirm/cancel → auto-cancel at 24 h (T14); cancel before dispatch asks for the refund (OP-04), sent in 7.2
+- [x] Second payment auto-refunded (T30); late payment after sale auto-refunded (T32)
+- [x] COD: placed → confirm/cancel → auto-cancel at 24 h (T14); cancel before dispatch sends the refund (OP-04)
 - [x] Reconciliation jobs write exceptions and alert
 - [x] Counter sale racing an online payment: only one wins (T42)
 - [x] Real Razorpay **test** payment locally: scenarios 1 to 10 done (26 Dec 2026). The webhook through the tunnel moved to 2B.2: Razorpay delivers nothing there. **Gate PASSED in the fourth run** (`docs/reviews/phase-6-gate.md`)
@@ -185,17 +185,17 @@ Gate
 ## Phase 7 · Refunds, returns and the money ledger
 
 - [x] 7.1 The money ledger
-- [ ] 7.2 Refund engine with approvals and idempotency
+- [x] 7.2 Refund engine with approvals and idempotency
 - [ ] 7.3 COD refunds, store credit and payouts
 - [ ] 7.4 Returns, packing record and QC
 - [ ] 7.5 Disputes, settlement import and daily money checks
 
 Gate
 - [x] Ledger append-only (trigger), balances, monthly CSV
-- [ ] Refunds can never exceed the captured amount, even at the same time (T36)
-- [ ] Refund lifecycle with one idempotency key reused on every retry
-- [ ] Approval rules (single approver up to the limit, two people above; COD refunds by the owner)
-- [ ] Razorpay refunds, refund webhooks, hourly stuck-refund job
+- [x] Refunds can never exceed the captured amount, even at the same time (T36)
+- [x] Refund lifecycle with one idempotency key reused on every retry
+- [~] Approval rules (single approver up to the limit, two people above; COD refunds by the owner: 7.3)
+- [x] Razorpay refunds, refund webhooks, hourly stuck-refund job
 - [ ] COD refunds: store credit first; UPI/bank payout recorded with UTR; bank details encrypted then deleted
 - [ ] Store credit issued and redeemed through the ledger
 - [ ] Returns within the window (T18), photos/video, exchange / credit / refund

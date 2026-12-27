@@ -385,6 +385,16 @@ medusaIntegrationTestRunner({
         "POST /admin/product-codes": { prefix: "SJ-NS" },
         "POST /admin/reconciliation-runs": { hours: 1 },
         "POST /admin/redirects": { from_path: "/old-page/", to_path: "/new-page/" },
+        "POST /admin/refund-requests": {
+          key: "abcdefgh1",
+          order_id: "order_1",
+          type: "goodwill",
+          amount_paise: 100,
+          note: "a note",
+        },
+        "POST /admin/refund-requests/:id/approve": {},
+        "POST /admin/refund-requests/:id/reject": note,
+        "POST /admin/refund-requests/:id/retry": {},
         "POST /admin/refund-requests/:id/done": { gateway_refund_id: "rfnd_Fake00001" },
         "POST /admin/search-synonyms": {
           term: "jhumka",
@@ -414,6 +424,7 @@ medusaIntegrationTestRunner({
         "price_list_id",
         "to_check",
         "month",
+        "order_id",
         "day",
         "q",
       ]

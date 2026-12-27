@@ -7,6 +7,9 @@
 - [x] 7.1 Money ledger (27 Dec 2026): ADR 0034. Every payment is now in the ledger as soon as it is saved, also double, late and unknown ones, and cash that a courier has collected. What a payment still holds is kept next to it, and the
   database refuses to give back more. New for the owner (API, pages in Phase 11): the month's sheet for the accountant, sums per day, adjustments, cash from couriers with an alert after 10 days. What happened before is added once by itself;
   tried on a copy of the owner's local database.
+- [x] 7.2 Refunds (27 Dec 2026): ADR 0035, runbook 5. The shop now sends money back itself: paid twice, too late or cancelled without asking anybody, everything else after an approval (two people above ₹2,500, for goodwill and own amounts).
+  A refund can't go out twice: one key, Razorpay is asked first, and the database refuses more than was paid. Failed ones are tried again after 30 minutes and 6 hours. Every hour the shop compares its refunds with Razorpay's and finds
+  those that somebody made in the dashboard. The owner gets a list every morning, the customer a message when the money is on its way. Pages for the staff come in Phase 11, the credit note in 8.1.
 
 **Phase 6 · Payments and order integrity.** Started on 24 Dec 2026.
 - [x] 6.1 Design (no code): `docs/adr/0024-checkout-hold-confirmation.md`, accepted. The owner agreed to its three

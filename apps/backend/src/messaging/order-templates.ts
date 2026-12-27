@@ -134,6 +134,37 @@ export const ORDER_TEMPLATES = {
         : "We are sorry for the trouble.",
     ],
   ),
+  /** The money has left the shop (PRD §11, step 4) */
+  refund_processed: orderMessage(
+    "sj_refund_processed",
+    z
+      .object({
+        name,
+        amount_paise: paise,
+        /** Null: a payment that never became an order */
+        number: number.nullable(),
+        to: z.enum(["original", "upi", "bank"]),
+        /** With this number the bank finds the money */
+        reference: z.string().regex(/^[A-Za-z0-9_/-]{4,40}$/),
+      })
+      .strict(),
+    (params) => ({
+      subject: "Your refund is on its way",
+      lines: [
+        `Hi ${params.name}, a refund of ${formatINR(params.amount_paise)}${
+          params.number ? ` for your Shiva Jewel order ${params.number}` : ""
+        } has been processed to your ${REFUND_TO[params.to]}.`,
+        `Reference: ${params.reference}. It may take a few working days to appear in your account.`,
+      ],
+    }),
+    (params) => [
+      params.name,
+      plain(params.amount_paise),
+      params.number ?? "(not placed)",
+      REFUND_TO[params.to],
+      params.reference,
+    ],
+  ),
   order_cancelled: orderMessage(
     "sj_order_cancelled",
     z
@@ -160,6 +191,11 @@ export const ORDER_TEMPLATES = {
   ),
 }
 
+const REFUND_TO = {
+  original: "original payment method",
+  upi: "UPI ID",
+  bank: "bank account",
+}
 const REASONS = {
   by_you: "Cancelled at your request",
   not_confirmed: "The order was not confirmed in time",

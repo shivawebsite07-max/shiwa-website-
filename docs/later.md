@@ -93,26 +93,11 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - C.5 is done (25 Dec 2026). It read the money code of Phase 5 only where payments use it.
 
 ### Phase 7, whole phase
-- The next free ADR number is 0035.
+- The next free ADR number is 0036.
 - On the owner's computer a Postgres 16 service of Windows answers at port 5432, so `pnpm test:integration` is refused there ("password authentication failed"). Start a Postgres of your own from the same image on another port and set
   `DB_PORT`, `DB_PASSWORD`, `DATABASE_URL`, `TEST_DATABASE_URL` and `REDIS_URL` for the run (26 Dec 2026), or ask the owner whether that service may be stopped.
   With all 750 unit tests at once, two slow ones (`telegram.test.ts`, `gst.test.ts`) can pass their limit of 5 seconds there; alone, or with `--testTimeout 60000`, they pass.
 - The owner runs the shop from `~/shiva-jewel` with `pnpm dev:up`, and it reads the files there at once. Work in a separate git worktree, or a half-written file stops the owner's shop (27 Dec 2026).
-
-### Task 7.2
-- Cancelled orders that were paid online ask for a refund too (reason `order_cancelled`, ADR 0030). T20: then ledger and credit note must be right.
-- The hourly check of refunds runs but does nothing (`apps/backend/src/reconciliation/later.ts`): fill it in. Also find refunds that somebody made in Razorpay's dashboard without a request of ours.
-- Step 3 of runbook 4 (`docs/runbooks/04-money-taken-no-order.md`) is by hand until then: rewrite it.
-- `refundPayment` of the Razorpay provider refuses until then (`apps/backend/src/modules/razorpay/service.ts`).
-- Razorpay refused the full refund of a ₹1 test payment with only "invalid request sent" (400), and took one of ₹10 later. Probably the balance was too low after its fee.
-  Such a refund must stay open, be tried again and alert the owner; its text doesn't give the reason.
-- Carry out the refund requests that 6.6 saves (table `refund_request`, ADR 0028); those that are `done` already were sent by hand. Until then the owner refunds in Razorpay's dashboard
-  and marks them with `POST /admin/refund-requests/:id/done`. Files: `apps/backend/src/api/admin/refund-requests/[id]/done/route.ts`, `apps/backend/src/checkout/gateway-payments.ts`,
-  `apps/backend/src/checkout/tell.ts`, `apps/backend/src/modules/order-ops/models/open-points.ts`. The key has at least
-  10 characters, only letters, digits, `-` and `_`; repeat with the same body; 409 means "still working" (ADR 0024).
-- Marking a refund as sent by hand checks at Razorpay that enough was sent back, not that the refund id belongs to this payment (`markRefundDone()`, `apps/backend/src/orders/open-points.ts`).
-- A payment that was partly sent back by hand **before** its order was made becomes no order: an open point `payment_mismatch` and an alert (`judgePayment()`). After the order it changes nothing.
-- Refund webhooks are saved and `noted` (`apps/backend/src/checkout/process-event.ts`): compare them with our refunds, by asking Razorpay how the refund is now. T39 for refunds.
 
 ### Task 7.3
 - Fill in the waiting rule in `apps/backend/src/privacy/retention.ts`: bank details go when the refund is paid.
@@ -127,6 +112,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - The nightly check "settlements" runs but does nothing (`apps/backend/src/reconciliation/later.ts`): compare the ledger with what Razorpay has paid out (ADR 0029, 0034).
 
 ### Task 8.1
+- Credit note for every refund: the shop emits `refund.completed` with the id of the `refund_request` as soon as the money is on its way (`apps/backend/src/refunds/due.ts`, ADR 0035); a subscriber must bear it twice. Then T20 is
+  complete. The pieces are in `refund_request.pieces`; a refund without pieces (goodwill) needs the CA's word on how it is written.
 - A paid order that is cancelled before packing keeps its invoice number (ADR 0030): decide with the CA whether it gets an invoice and a credit note.
 - The invoice number of a paid order is taken when it is confirmed (`reserveInvoiceNumber()`, `apps/backend/src/orders/books.ts`). A cash order must get its number when it is packed (ADR 0028).
 - Print the GST saved with the order, never Medusa's tax. Refuse an invoice when the state of delivery isn't known (ADR 0019).
@@ -183,6 +170,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - The buttons "Confirm" and "Cancel" call `confirmCashOrder()` and `cancelOrder()` (`apps/backend/src/orders/cancel.ts`, ADR 0030). A tap that comes too late throws `MoveRefused`. T14 again with the real button.
 
 ### Task 11.1
+- Whether a login is the owner's: `apps/backend/src/api/_guards/roles.ts` says yes for everybody. It decides who may enter an own refund amount and who counts as the second person (ADR 0035).
 - One line gives roles to all our admin routes: `apps/backend/src/api/_guards/owner-only.ts` lets every staff login through today.
 - Only the owner may import, export, and change prices, settings, coupons, COD blocks and login limits. Also: mark refunds as sent and close open points (`/admin/refund-requests/:id/done`,
   `/admin/checkout-exceptions/:id/resolve`), which every login may do today. Releasing an order on hold has `ownerOnly` already. Decide who may cancel an order that was paid.
@@ -197,7 +185,9 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ### Task 11.3
 - "Sold in store" (AD-21): `POST /admin/counter-sales` with a new `key` per sale; `choose_one` answers with the sizes. List of customers to call: `GET /admin/cod-calls`, then `confirm` or `cancel` of `/admin/order-ops/:id` (ADR 0030).
 - Medusa's own order buttons (cancel, refund, fulfil, returns) are closed: our pages must offer them all (ADR 0028).
-- Screens for orders on hold (AD-17; `GET /admin/order-ops?to_check=true`, `release`), open points (`/admin/checkout-exceptions`) and refund requests (`/admin/refund-requests`). The APIs are ready. T41 with cash orders.
+- Pages for refunds (AD-16, ADR 0035): list with approve, refuse, try again, "sent by hand", and a form to ask for one (pieces, goodwill, parcel that came back). The API is there, `/admin/refund-requests/...`. The form makes one new `key`
+  when it opens, so a double tap asks once. Then rewrite runbook 5 for the pages.
+- Screens for orders on hold (AD-17; `GET /admin/order-ops?to_check=true`, `release`), open points (`/admin/checkout-exceptions`). The APIs are ready. T41 with cash orders.
 
 ### Task 11.4
 - Pages for the ledger: list, days, the month's sheet, adjustments, cash from couriers, taking a row back. The API is there, `/admin/ledger/...` (ADR 0034).

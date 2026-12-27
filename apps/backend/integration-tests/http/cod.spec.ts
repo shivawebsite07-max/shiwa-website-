@@ -357,7 +357,7 @@ medusaIntegrationTestRunner({
           reason: "order_cancelled",
           payment_id: paid.paymentId,
           paise: total,
-          status: "requested",
+          status: "approved",
         },
       ])
       expect(await emails("order_cancelled")).toBe(1)
@@ -367,7 +367,7 @@ medusaIntegrationTestRunner({
       expect(alerts()).toHaveBeenCalledWith(
         expect.objectContaining({
           key: `order:cancel-refund:${paid.orderId}`,
-          severity: "critical",
+          severity: "info",
         }),
       )
       expect(await promised()).toBe(0)
