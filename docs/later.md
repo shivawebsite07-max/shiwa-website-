@@ -93,17 +93,11 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - C.5 is done (25 Dec 2026). It read the money code of Phase 5 only where payments use it.
 
 ### Phase 7, whole phase
-- The next free ADR number is 0037.
+- The next free ADR number is 0038.
 - On the owner's computer a Postgres 16 service of Windows answers at port 5432, so `pnpm test:integration` is refused there ("password authentication failed"). Start a Postgres of your own from the same image on another port and set
   `DB_PORT`, `DB_PASSWORD`, `DATABASE_URL`, `TEST_DATABASE_URL` and `REDIS_URL` for the run (26 Dec 2026), or ask the owner whether that service may be stopped.
   With all 750 unit tests at once, two slow ones (`telegram.test.ts`, `gst.test.ts`) can pass their limit of 5 seconds there; alone, or with `--testTimeout 60000`, they pass.
 - The owner runs the shop from `~/shiva-jewel` with `pnpm dev:up`, and it reads the files there at once. Work in a separate git worktree, or a half-written file stops the owner's shop (27 Dec 2026).
-
-### Task 7.4
-- Medusa's own returns are switched off on purpose: there the browser sets the price (`apps/backend/src/api/_guards/access.ts`,
-  ADR 0015). Build ours, with a check in `ownership.ts`. Some older notes say "returns in Phase 8"; they mean this task.
-- "Delete my data" waits for open returns already, by our own order status. Open refunds are counted since Task 7.3 (`OPEN` in `apps/backend/src/privacy/person.ts`); returns that have a table of their own aren't.
-- Remind the owner of guest orders that were never closed. They keep the address (ADR 0017).
 
 ### Task 7.5
 - The nightly check "settlements" runs but does nothing (`apps/backend/src/reconciliation/later.ts`): compare the ledger with what Razorpay has paid out (ADR 0029, 0034).
@@ -144,6 +138,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - The path is `/hooks/courier`, not `/hooks/shiprocket` as in the task text: Shiprocket is said to refuse addresses with its own name.
   Confirm this on its settings page.
 - A cash order that gets the status `rto` counts as refused by itself, which leads to the COD block (ADR 0030). Is a parcel also `rto` when the courier made the mistake? Then the staff need a way to take it off the count.
+- Returns (ADR 0037): book the reverse pickup when a return is approved (`bookPickup()` in `apps/backend/src/returns/decide.ts`; today the owner gets an alert and books it by hand), put its day into the message, and move the return to "received" when the parcel is here.
+  The parcel that goes back to the customer after a failed check too (`noteSentBack()`).
 
 ### Task 10.1
 - **WhatsApp login codes** (moved here from Task 4.1): the sender "meta" (`apps/backend/src/lib/whatsapp/config.ts`),
@@ -180,6 +176,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ### Task 11.2
 - History of stock changes (AD-02).
 - On the page Login codes the last save wins; the page Shop settings already refuses an outdated save.
+- Packing (AD-19, ADR 0037): `GET` and `POST /admin/order-ops/:id/packing`, photos with `POST /admin/order-ops/:id/files { purpose: "packing", type, size }` and then `PUT` to the link. Weight in tenths of a gram. Medusa's own "fulfil" button doesn't know the record:
+  the screen makes Medusa's parcel after ours.
 
 ### Task 11.3
 - "Sold in store" (AD-21): `POST /admin/counter-sales` with a new `key` per sale; `choose_one` answers with the sizes. List of customers to call: `GET /admin/cod-calls`, then `confirm` or `cancel` of `/admin/order-ops/:id` (ADR 0030).
@@ -187,6 +185,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Pages for refunds (AD-16, ADR 0035): list with approve, refuse, try again, "sent by hand", and a form to ask for one (pieces, goodwill, parcel that came back). The API is there, `/admin/refund-requests/...`. The form makes one new `key`
   when it opens, so a double tap asks once. Then rewrite runbook 5 for the pages.
 - Screens for orders on hold (AD-17; `GET /admin/order-ops?to_check=true`, `release`), open points (`/admin/checkout-exceptions`). The APIs are ready. T41 with cash orders.
+- Returns (AD-06, AD-20, ADR 0037): list `GET /admin/return-requests`, one with the packing record and both sets of photos `GET /admin/return-requests/:id`, steps `approve`, `refuse`, `received`, `check`, `sent-back`, `outcome`. Say on the page that reasons are read by the customer and must hold no personal data.
 
 ### Task 11.4
 - Pages for the ledger: list, days, the month's sheet, adjustments, cash from couriers, taking a row back. The API is there, `/admin/ledger/...` (ADR 0034).
@@ -219,6 +218,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - R2 keys for the buckets media, private and backups.
 - `MEDUSA_BACKEND_URL` must be set when the admin is **built**; otherwise it asks http://localhost:9000 (second audit, 26 Dec 2026).
 - Migrate from the same build that is started. The list of finished scripts keeps the file's ending (`.ts` or `.js`); otherwise `/health/ready` answers 503, "migrations".
+- The bucket for photos of parcels and returns (`S3_UPLOADS_BUCKET`, `infra/cloudflare/README-2A.md` part 2): make it, set its CORS rule, and try an upload, a look and a deletion once with real storage; so far only a folder was used (ADR 0037).
 
 ### Task 2B.3
 - Cloudflare clears pages by the tags of `catalogue.revalidate` (ADR 0008).
@@ -277,6 +277,9 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Cancelling (OP-04) works in the account. A guest with the pass may do it too, but the page has no button for guests yet.
 
 - Store credit (ADR 0036): a box "Use my store credit (₹…)", never ticked before (`POST /store/carts/:id/store-credit { use }`). `totals.store_credit` is null for guests. When `to_pay_paise` is 0, `pay` gives an order and no Razorpay.
+- Returns (T18, ADR 0037): `GET` and `POST /store/orders/:id/returns`; everything the page shows comes from there, also the sentences why something isn't possible. Photos first with `POST …/return-files`, then `PUT` to the link. 401 `login_needed`: store credit and exchanges need an account.
+  An exchange that waits for money has `exchange.cart_id`: open the checkout with it (`totals.is_exchange`: no coupon, no cash, nothing can be changed).
+- Name the photos and videos of returns and of our packing in the privacy notice (kept 6 months), and add the date to `notice.ts`.
 
 ### Task 13.4
 - Store credit in the account: balance and list (`GET /store/customers/me/store-credit`). Order page: the refunds, and for a cash order the choice (`GET` and `POST /store/orders/:id/money-back`), store credit first. The answer 401 `login_needed` means: ask a guest to log in or register.

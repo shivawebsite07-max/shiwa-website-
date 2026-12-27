@@ -904,6 +904,8 @@ medusaIntegrationTestRunner({
           { details: { rule: "checkout_holds", deleted: 0 } },
           { details: { rule: "payment_events", deleted: 0 } },
           { details: { rule: "reconciliation_runs", deleted: 0 } },
+          { details: { rule: "return_media", deleted: 0 } },
+          { details: { rule: "unused_uploads", deleted: 0 } },
           { details: { rule: "cod_bank_details", deleted: 0 } },
         ])
 

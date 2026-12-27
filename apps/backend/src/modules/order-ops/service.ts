@@ -6,6 +6,14 @@ import { OrderOps, OrderOpsHistory } from "./models/order-ops"
 import { OrderCancellation } from "./models/cancellation"
 import { CounterSale } from "./models/counter-sale"
 import { ReconciliationRun } from "./models/reconciliation-run"
+import {
+  PackedPiece,
+  PackingRecord,
+  ProofFile,
+  ReturnExchange,
+  ReturnPiece,
+  ReturnRequest,
+} from "./models/returns"
 import { CartStoreCredit, PayoutAccount, StoreCreditAccount } from "./models/store-credit"
 
 /** Owns the tables. Reading and writing are SQL statements in src/orders. */
@@ -24,6 +32,12 @@ class OrderOpsModuleService extends MedusaService({
   StoreCreditAccount,
   CartStoreCredit,
   PayoutAccount,
+  PackingRecord,
+  PackedPiece,
+  ProofFile,
+  ReturnRequest,
+  ReturnPiece,
+  ReturnExchange,
 }) {}
 
 export default OrderOpsModuleService

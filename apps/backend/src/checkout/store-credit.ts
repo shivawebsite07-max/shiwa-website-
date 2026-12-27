@@ -65,6 +65,8 @@ export async function creditOfCart(
   cartId: string,
   customerId: string | null,
   total: Paise,
+  /** The replacement for a returned piece is always paid with what that piece was worth, and with no more */
+  exchange: { creditPaise: Paise } | null = null,
 ): Promise<CreditOfCart | null> {
   const [account] = customerId
     ? await sql<{ chosen: boolean }>(
@@ -74,8 +76,9 @@ export async function creditOfCart(
       )
     : []
   if (!account || !customerId) return null
-  const available_paise = await availableCredit(sql, customerId, cartId)
-  const { chosen } = account
+  const free = await availableCredit(sql, customerId, cartId)
+  const available_paise = exchange ? Math.min(free, exchange.creditPaise) : free
+  const chosen = account.chosen || exchange !== null
   return { available_paise, chosen, used_paise: chosen ? creditToUse(total, available_paise) : 0 }
 }
 

@@ -19,6 +19,8 @@ export type PricedPiece = {
   coupon_paise: Paise
   hsn_sac: string
   gst_rate_bp: number
+  /** The same piece again for a damaged one: it costs what was paid for that, and nothing more is taken off (Task 7.4) */
+  own_price?: boolean
 }
 
 export type OrderFacts = {
@@ -60,9 +62,10 @@ export function priceOrder(facts: OrderFacts): OrderAmounts {
   const { pieces, charges } = facts
   const gross = pieces.map((piece) => assertPaise(piece.unit_price_paise * piece.quantity))
   const afterCoupon = pieces.map((piece, i) => (gross[i] as Paise) - piece.coupon_paise)
-  const saving = facts.payment === "online" ? onlineSaving(sum(afterCoupon), facts.saving) : 0
+  const savedOn = pieces.map(({ own_price }, i) => (own_price ? 0 : (afterCoupon[i] as Paise)))
+  const saving = facts.payment === "online" ? onlineSaving(sum(savedOn), facts.saving) : 0
   // Part of the price of every piece, so each line's GST is on what is really paid for it
-  const shares = shareOut(saving, afterCoupon)
+  const shares = shareOut(saving, savedOn)
   const lines = pieces.map((piece, i) => ({
     ...piece,
     line_total_paise: gross[i] as Paise,

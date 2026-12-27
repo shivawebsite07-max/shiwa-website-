@@ -11,6 +11,7 @@ import { assertPaise, fromMedusaAmount, fromPaise, type MedusaAmount } from "../
 import { messageReceiverHash } from "../messaging/queue"
 import { MESSAGES_MODULE } from "../modules/messages"
 import type MessagesModuleService from "../modules/messages/service"
+import { returnsForExport } from "../returns/personal"
 import { privacyOf } from "./consent"
 import { ordersOf, personOf } from "./person"
 
@@ -82,6 +83,7 @@ export async function exportData(container: MedusaContainer, customerId: string)
     received,
     credit,
     accounts,
+    returns,
   ] = await Promise.all([
     query.graph({
       entity: "customer",
@@ -172,6 +174,7 @@ export async function exportData(container: MedusaContainer, customerId: string)
        where r.order_id = any(?) order by p.updated_at`,
       [orderIds],
     ),
+    returnsForExport(sqlFrom(container), orderIds),
   ])
 
   const statusOf = (id: string) => {
@@ -246,6 +249,7 @@ export async function exportData(container: MedusaContainer, customerId: string)
     },
     /** Where money for a cash order goes. Shown in part, and deleted as soon as it is paid */
     refund_accounts: accounts,
+    returns,
     /** Every time Pay was tapped, with what it was for */
     started_payments: payments.map(({ amount, delivery_address, billing_address, ...one }) => ({
       ...one,

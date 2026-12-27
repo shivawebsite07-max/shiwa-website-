@@ -15,6 +15,7 @@ import { MESSAGES_MODULE } from "../modules/messages"
 import type MessagesModuleService from "../modules/messages/service"
 import { forgetOldRuns } from "../reconciliation/runs"
 import { forgetPaidAccounts } from "../refunds/payout-account"
+import { forgetOldFiles, forgetUnusedFiles } from "../returns/files"
 import { privacyOf } from "./consent"
 import { eraseClosedGuestOrders } from "./erase"
 
@@ -93,8 +94,14 @@ export const RETENTION_RULES: RetentionRule[] = [
   },
   {
     name: "return_media",
-    about: "Photos and videos of returns: 6 months after the return is closed",
-    waitsFor: "Phase 8: returns don't exist yet",
+    about:
+      "Photos and videos of returns, and of our packing: 6 months after the return or the order is closed",
+    run: (container) => forgetOldFiles(sqlFrom(container)),
+  },
+  {
+    name: "unused_uploads",
+    about: "Photos and videos that were uploaded but never sent with a return: after 1 day",
+    run: (container) => forgetUnusedFiles(sqlFrom(container)),
   },
   {
     name: "cod_bank_details",

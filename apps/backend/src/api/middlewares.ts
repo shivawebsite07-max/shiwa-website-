@@ -12,6 +12,7 @@ import { guardCustomerSession, staffLoginOnly } from "../auth/session"
 import { Refusal } from "../checkout/refusal"
 import { reportRequestError } from "../lib/sentry"
 import { invitedStaffOnly } from "../auth/staff-invite"
+import { lockExchangeCarts } from "./_guards/exchange-carts"
 import { refuseOddInput } from "./_guards/odd-input"
 import { guardOwnership } from "./_guards/ownership"
 import { ownerOnly } from "./_guards/owner-only"
@@ -74,6 +75,7 @@ export default defineMiddlewares({
       matcher: "/store/{*splat}",
       middlewares: [guardCustomerSession, guardOwnership, refusePrices],
     },
+    { matcher: "/store/carts/{*splat}", middlewares: [lockExchangeCarts] },
     { matcher: "/auth/{*splat}", middlewares: [staffLoginOnly] },
     { matcher: "/auth/:actor_type/:auth_provider/register", middlewares: [invitedStaffOnly] },
     // Payment webhooks (Task 6.3, ADR 0026). The signature is over the message exactly as it came. Medusa's own way is closed.
@@ -157,6 +159,12 @@ export default defineMiddlewares({
       method: ["POST"],
       matcher: "/admin/order-ops/:id/release",
       middlewares: [ownerOnly],
+    },
+    { method: ["POST"], matcher: "/store/orders/:id/returns", middlewares: [limitPerMinute(20)] },
+    {
+      method: ["POST"],
+      matcher: "/store/orders/:id/return-files",
+      middlewares: [limitPerMinute(40)],
     },
     { method: ["POST"], matcher: "/store/carts/:id/coupon", middlewares: [limitPerMinute(30)] },
     { method: ["POST"], matcher: "/store/carts/:id/gift-wrap", middlewares: [limitPerMinute(30)] },

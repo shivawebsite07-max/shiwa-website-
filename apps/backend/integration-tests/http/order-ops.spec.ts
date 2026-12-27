@@ -14,6 +14,7 @@ import {
   OrderOpsService,
 } from "../../src/orders/order-ops"
 import { runConcurrently } from "../../tests/helpers/concurrency"
+import { notePacking } from "../helpers/orders"
 
 jest.setTimeout(120 * 1000)
 
@@ -22,10 +23,14 @@ const STAFF = { type: "user", id: "user_1" } as const
 medusaIntegrationTestRunner({
   testSuite: ({ getContainer }) => {
     const sql: Sql = (text, values = []) => sqlFrom(getContainer())(text, values)
-    const move = (id: string, to: OrderStatus) =>
-      inTransaction(getContainer(), (tx) =>
+    const move = async (id: string, to: OrderStatus) => {
+      const moved = await inTransaction(getContainer(), (tx) =>
         OrderOpsService.transition(tx, id, to, { actor: STAFF, reason: "Test" }),
       )
+      // From here on it could be packed. What happens without the record: packing.spec.ts
+      await notePacking(getContainer(), id)
+      return moved
+    }
     async function newOrder(method: "online" | "cod" = "online"): Promise<string> {
       const orderId = letterId("order")
       await noteOrderToPay(sqlFrom(getContainer()), {

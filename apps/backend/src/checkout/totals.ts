@@ -19,6 +19,7 @@ import { deliveryFee, type DeliveryCode, type DeliveryOption } from "../shipping
 import { DELIVERY_PROVIDER_ID, cartParcel, deliveryOf, type Piece } from "../shipping/parcel"
 import { placeOfSupply, productTaxes } from "../tax/facts"
 import { buyerOfCart, placesHash, type Buyer } from "./buyer"
+import { exchangeOfCart, type ExchangeCart } from "./exchange-cart"
 import { decideCheckout, type Decided } from "./facts"
 import { giftWrapOf } from "./gift-wrap"
 import { cartBusy } from "./refusal"
@@ -30,11 +31,13 @@ type SavedLine = {
   variant_id: string | null
   title: string
   price: string
+  /** Set by the shop, for an exchange. It doesn't follow the price of the product */
+  own_price: boolean
   shown_paise: number | null
 }
 const savedLines = (sql: Sql, cartId: string) =>
   sql<SavedLine>(
-    `select i.id, i.variant_id, coalesce(i.product_title, i.title) as title, i.unit_price::text as price,
+    `select i.id, i.variant_id, coalesce(i.product_title, i.title) as title, i.unit_price::text as price, i.is_custom_price as own_price,
             s.price_paise::float8 as shown_paise
      from cart_line_item i left join cart_shown_price s on s.line_id = i.id
      where i.cart_id = ? and i.deleted_at is null and i.quantity > 0 order by i.created_at, i.id`,
@@ -123,7 +126,7 @@ async function bringUpToDate(
   const unpriced = lines.filter(({ variant_id }) => !prices.has(variant_id ?? ""))
   if (unpriced.length > 0) return new Set(unpriced.map(({ id }) => id))
   const priceChanged = lines.some(
-    (line) => prices.get(line.variant_id ?? "") !== fromMedusaAmount(line.price),
+    (line) => !line.own_price && prices.get(line.variant_id ?? "") !== fromMedusaAmount(line.price),
   )
   const settled = coupon
     ? coupon.settled
@@ -222,6 +225,8 @@ export type CheckoutTotals = Omit<OrderAmounts, "lines"> &
     version: string
     currency: "INR"
     payment: Payment
+    /** The replacement for a returned piece: nothing in it can be changed (Task 7.4) */
+    is_exchange: boolean
     lines: (PricedLine & { title: string; variant_id: string | null })[]
     coupon: { code: string; label: string; free_delivery: boolean } | null
     shipping_option_id: string | null
@@ -260,10 +265,18 @@ export async function computeCheckoutTotals(
   if (cart.done) {
     throw new MedusaError(MedusaError.Types.INVALID_DATA, "This order has already been placed.")
   }
+  const exchange = await exchangeOfCart(sql, cartId)
+  if (exchange?.status === "ended") {
+    throw new MedusaError(
+      MedusaError.Types.INVALID_DATA,
+      "The time for this exchange is over. Its value is store credit in your account.",
+    )
+  }
   // Somebody can change the cart while we read it. What doesn't fit together is worked out again, and never charged (ADR 0032)
   for (let tries = 0; tries < TRIES; tries++) {
     const unpriced = await bringUpToDate(container, sql, cart)
-    const totals = unpriced === "busy" ? null : await readTotals(sql, cartId, options, unpriced)
+    const totals =
+      unpriced === "busy" ? null : await readTotals(sql, cartId, options, { unpriced, exchange })
     if (totals) return totals
   }
   throw cartBusy()
@@ -275,7 +288,7 @@ async function readTotals(
   sql: Sql,
   cartId: string,
   { paymentMethod: payment, shippingOptionId, ip }: TotalsOptions,
-  unpriced: Set<string>,
+  { unpriced, exchange }: { unpriced: Set<string>; exchange: ExchangeCart | null },
 ): Promise<CheckoutTotals | null> {
   const [parcel, saved, saving, shipping, cod, charges, wrapRules, switches, wrap, buyer] =
     await Promise.all([
@@ -303,6 +316,7 @@ async function readTotals(
     deliveryOf(sql, parcel, parcel.pincode),
   ])
   const wrapPrice = wrapRules.gift_wrap_price_paise
+  const ownPrices = new Set(saved.flatMap(({ id, own_price }) => (own_price ? [id] : [])))
   const amounts = priceOrder({
     pieces: parcel.lines.map((line) => {
       const tax = taxes.get(line.product_id ?? "")
@@ -313,14 +327,18 @@ async function readTotals(
         quantity: line.quantity,
         unit_price_paise: line.gross_paise / line.quantity,
         coupon_paise: line.discount_paise,
+        ...(ownPrices.has(line.id) ? { own_price: true } : {}),
         ...tax,
       }
     }),
     payment,
     saving,
-    delivery_fee_paise: delivery.code
-      ? deliveryFee(delivery.code, parcel.subtotal_paise, shipping, parcel.free_by_coupon)
-      : delivery.stored_paise,
+    // The shop sends the replacement free of charge
+    delivery_fee_paise: exchange
+      ? 0
+      : delivery.code
+        ? deliveryFee(delivery.code, parcel.subtotal_paise, shipping, parcel.free_by_coupon)
+        : delivery.stored_paise,
     gift_wrap_paise: wrap ? wrapPrice : 0,
     cod_fee_paise: cod.cod_fee_paise,
     charges,
@@ -358,7 +376,9 @@ async function readTotals(
     const text = "The delivery you chose isn't possible any more. Please choose again."
     warn("delivery", text, true)
   }
-  if (payment === "cod" && decided.decision.codReason) {
+  if (payment === "cod" && exchange) {
+    warn("cod", "What is left for an exchange can only be paid online.", true)
+  } else if (payment === "cod" && decided.decision.codReason) {
     warn("cod", decided.decision.codReason.text, true)
   }
   const credit = await creditOfCart(
@@ -366,6 +386,7 @@ async function readTotals(
     cartId,
     buyer?.customer_id ?? null,
     amounts.grand_total_paise,
+    exchange,
   )
   const toPay = amounts.grand_total_paise - (credit?.used_paise ?? 0)
   if (payment === "cod" && toPay === 0 && amounts.grand_total_paise > 0) {
@@ -398,6 +419,7 @@ async function readTotals(
     ),
     currency: "INR",
     payment,
+    is_exchange: exchange !== null,
     lines,
     coupon:
       coupon && !coupon.problem

@@ -23,6 +23,7 @@ const line = (max: number) =>
     .regex(/^[^\p{Cc}]*$/u)
 const name = line(60)
 const number = z.string().regex(/^SJ\d{1,10}$/)
+const request = z.string().regex(/^SJ\d{1,10}-R\d{1,3}$/)
 const paise = z.number().int().nonnegative()
 /** For the WhatsApp texts, which have the sign themselves: "2,449" */
 const plain = (amount: number): string => formatINR(amount).replace("₹", "")
@@ -167,6 +168,54 @@ export const ORDER_TEMPLATES = {
       REFUND_TO[params.to],
       params.reference,
     ],
+  ),
+  /** The three messages of a return (Task 7.4; RX-04) */
+  return_requested: orderMessage(
+    "sj_return_request_received",
+    z.object({ name, request, number }).strict(),
+    ({ name, request, number }) => ({
+      subject: `We have received your return request ${request}`,
+      lines: [
+        `Hi ${name}, we have received your return request ${request} for your Shiva Jewel order ${number}.`,
+        "Our team will look at it within 24 hours. Please keep the piece with its numbered tag, and don't send it before you hear from us.",
+      ],
+    }),
+    ({ name, request, number }) => [name, request, number],
+  ),
+  return_approved: orderMessage(
+    "sj_return_approved",
+    z.object({ name, request, number, pickup: line(60) }).strict(),
+    ({ name, request, number, pickup }) => ({
+      subject: `Your return ${request} is approved`,
+      lines: [
+        `Hi ${name}, your return request ${request} for order ${number} has been approved.`,
+        `The courier will pick up the parcel on ${pickup}. Please pack the piece with the numbered Shiva Jewel tag attached: without it we can't accept the piece.`,
+      ],
+    }),
+    ({ name, request, number, pickup }) => [name, request, number, pickup],
+  ),
+  return_result: orderMessage(
+    "sj_return_result",
+    z
+      .object({
+        name,
+        request,
+        number,
+        result: line(400),
+        next: line(400),
+        link: z.string().regex(LINK).nullable(),
+      })
+      .strict(),
+    ({ name, request, number, result, next, link }) => ({
+      subject: `Your return ${request}`,
+      lines: [
+        `Hi ${name}, an update on your return request ${request} for order ${number}: ${result}.`,
+        `Next step: ${next}.`,
+      ],
+      ...(link ? { link: { text: "Finish your order", url: link } } : {}),
+    }),
+    // The button of this message leads to the page of the return (Task 13.3), which has the same link
+    ({ name, request, number, result, next }) => [name, request, number, result, next],
   ),
   order_cancelled: orderMessage(
     "sj_order_cancelled",

@@ -21,6 +21,7 @@ import { payableCart } from "../helpers/holds"
 import { newEmail } from "../helpers/login"
 import { moveTo, payFor } from "../helpers/orders"
 import { razorpayNow } from "../helpers/razorpay"
+import { passedReturn } from "../helpers/returns"
 import { adminHeaders, refusal } from "../helpers/shop"
 import { shopVisitors, type Headers } from "../helpers/visitors"
 
@@ -213,10 +214,16 @@ medusaIntegrationTestRunner({
     it("AD-16: who must agree, by kind and by the sum of the order; the database checks it too", async () => {
       const order = await paidOrder(5)
       const back = { type: "return_qc_passed", reason: "returned" } as const
+      // RX-06: money for a return only after a piece has passed the check
+      const early = own(order, { ...back, key: "return-ret_none-1-money", requestedBy: "user_1" })
+      expect(await refusal(early)).toContain("needs a piece that has passed the check")
+      const key = await passedReturn(getContainer(), order.orderId)
+      let parts = 0
       const amounts = async (paise: Paise) =>
         (
           await own(order, {
             ...back,
+            key: `${key}-part${(parts += 1)}`,
             requestedBy: "user_1",
             amountPaise: paise,
             computedPaise: paise,

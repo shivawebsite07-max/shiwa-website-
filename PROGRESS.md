@@ -13,6 +13,10 @@
 - [x] 7.3 Money back for cash orders, and store credit (27 Dec 2026): ADR 0036, runbook 6. A customer who paid in cash chooses store credit (there at once), UPI or a bank account in our own form. The account is encrypted, only the owner can open it, and it is
   deleted in the same step in which the owner enters the bank's number. Store credit pays for all or a part of the next order, online or in cash; it can't be used twice, never expires (a setting), and ends with the account. An order that was paid in two ways gives
   the credit back first. Pages: customers in Phase 13, staff in Phase 11.
+- [x] 7.4 Returns and packing proof (27 Dec 2026): ADR 0037. An order can only be packed with the tag number, the weight and photos of every piece (a video above ₹2,000). Customers ask for a return within 7 days, for damage within 48 hours with a photo; the
+  shop works out what is possible and what each piece is worth. What comes back is compared with the packing record; a piece that doesn't fit brings no money, no credit, and goes back. Only then come the refund, the store credit or the replacement, which is an order of
+  its own. Photos go straight to a private storage and lose the place and phone model that phones hide in them. Every night orders are closed whose days are over; every Monday the owner hears of forgotten ones. The pickup is booked by hand until 9.3. Pages: staff 11.2 and 11.3,
+  customers 13.3. Not tried yet: Cloudflare's real private bucket (2B.2).
 
 **Phase 6 · Payments and order integrity.** Started on 24 Dec 2026.
 - [x] 6.1 Design (no code): `docs/adr/0024-checkout-hold-confirmation.md`, accepted. The owner agreed to its three

@@ -525,18 +525,34 @@ export const retryRefund = (container: MedusaContainer, id: string) =>
 
 const SHOWN = `id, type, reason, note, provider, way, part_of, payment_id, order_id, amount_paise::float8 as amount_paise,
   computed_amount_paise::float8 as computed_amount_paise, pieces, approval, status, requested_by, approved_by, approved_at, rejected_by,
-  rejected_at, reject_reason, attempts, failures, next_try_at, started_at, done_at, done_by, gateway_refund_id, utr, last_error, payout_checked_by, payout_checked_at, created_at`
+  rejected_at, reject_reason, case when key like 'return-%' then split_part(key, '-', 2) end as return_id, attempts, failures, next_try_at, started_at, done_at, done_by, gateway_refund_id, utr, last_error, payout_checked_by, payout_checked_at, created_at`
 
 /** `open`: everything that isn't finished yet */
 export const listRefunds = (
   sql: Sql,
-  { status, order_id }: { status: RefundStatus | "open" | "all"; order_id?: string | undefined },
+  {
+    status,
+    order_id,
+    return_id,
+  }: {
+    status: RefundStatus | "open" | "all"
+    order_id?: string | undefined
+    return_id?: string | undefined
+  },
   page: { limit: number; offset: number },
 ) =>
   sql(
     `select ${SHOWN} from refund_request where (? in (status, 'all') or (? = 'open' and status not in ('completed', 'rejected')))
-       and order_id is not distinct from coalesce(?, order_id) order by created_at desc, id limit ? offset ?`,
-    [status, status, order_id ?? null, page.limit, page.offset],
+       and order_id is not distinct from coalesce(?, order_id) and (?::text is null or key like 'return-' || ? || '-%') order by created_at desc, id limit ? offset ?`,
+    [
+      status,
+      status,
+      order_id ?? null,
+      return_id ?? null,
+      return_id ?? null,
+      page.limit,
+      page.offset,
+    ],
   )
 
 export const showRefund = async (sql: Sql, id: string) =>

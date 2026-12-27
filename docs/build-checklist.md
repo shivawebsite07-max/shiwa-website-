@@ -187,7 +187,7 @@ Gate
 - [x] 7.1 The money ledger
 - [x] 7.2 Refund engine with approvals and idempotency
 - [x] 7.3 COD refunds, store credit and payouts
-- [ ] 7.4 Returns, packing record and QC
+- [x] 7.4 Returns, packing record and QC
 - [ ] 7.5 Disputes, settlement import and daily money checks
 
 Gate
@@ -198,8 +198,8 @@ Gate
 - [x] Razorpay refunds, refund webhooks, hourly stuck-refund job
 - [x] COD refunds: store credit first; UPI/bank payout recorded with UTR; bank details encrypted then deleted
 - [x] Store credit issued and redeemed through the ledger
-- [ ] Returns within the window (T18), photos/video, exchange / credit / refund
-- [ ] Packing record and QC check (T19)
+- [x] Returns within the window (T18), photos/video, exchange / credit / refund. Pages: Task 13.3
+- [x] Packing record and QC check (T19). Screens: Tasks 11.2, 11.3
 - [ ] Cancel-before-dispatch refund end to end (T20); dispute evidence pack
 
 ## Phase 8 · GST invoices, credit notes and compliance data

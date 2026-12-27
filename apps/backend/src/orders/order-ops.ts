@@ -40,6 +40,14 @@ export class MoveRefused extends Error {
   }
 }
 
+/** Nothing leaves the shop before every piece has its tag number and weight written down (AD-19). `packOrder()` does both. */
+export class NotRecorded extends MoveRefused {
+  constructor(from: OrderStatus) {
+    super(from, "packed")
+    this.message = "Please enter the tag numbers, weights and photos first (packing record)"
+  }
+}
+
 export async function orderOpsOf(sql: Sql, orderId: string): Promise<OrderOps | undefined> {
   const [row] = await sql<OrderOps>(`select ${COLUMNS} from order_ops where order_id = ?`, [
     orderId,
@@ -88,6 +96,7 @@ export const OrderOpsService = {
     if (!now) throw new MoveRefused(null, to)
     if (now.status === to) return false
     if (!canMove(now, to)) throw new MoveRefused(now.status, to)
+    if (to === "packed" && !(await packingComplete(sql, orderId))) throw new NotRecorded(now.status)
     const reasons = [...new Set([...now.reviewReasons, ...review])]
     await sql(
       `update order_ops set status = ?, held_from = ?, review_reasons = ?, actor_type = ?, actor_id = ?, reason = ?, updated_at = now()
@@ -123,6 +132,17 @@ export const OrderOpsService = {
     const actor = { type: "user", id: by } as const
     await OrderOpsService.transition(sql, orderId, row.heldFrom, { actor, reason })
   },
+}
+
+/** Has every piece of the order its line in the packing record? */
+async function packingComplete(sql: Sql, orderId: string): Promise<boolean> {
+  const [row] = await sql<{ complete: boolean }>(
+    `select p.pieces = coalesce((select sum((l->>'quantity')::int) from checkout_attempt a, jsonb_array_elements(a.snapshot->'lines') l
+       where a.id = s.attempt_id), p.pieces) as complete
+     from order_ops s join packing_record p on p.order_id = s.order_id where s.order_id = ?`,
+    [orderId],
+  )
+  return row?.complete === true
 }
 
 /** The courier has collected the money for us (PRD §11). Written in the same step as the status. */

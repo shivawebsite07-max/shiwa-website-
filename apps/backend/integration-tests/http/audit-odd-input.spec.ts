@@ -237,6 +237,14 @@ medusaIntegrationTestRunner({
         "POST /store/carts/:id/tax-identity": { kind: "pan", pan: "ABCDE1234F" },
         "POST /store/shipping-options/:id/calculate": { cart_id: cart.cartId, data: { a: 1 } },
         "POST /store/orders/:id/cancel": { reason: "changed_mind" },
+        "POST /store/orders/:id/return-files": { type: "image/jpeg", size: 1000 },
+        "POST /store/orders/:id/returns": {
+          pieces: [
+            { order_line_id: "ordli_x", quantity: 1, reason: "damaged", outcome: "exchange" },
+          ],
+          files: [`proof_${"a".repeat(32)}`],
+          note: "Broken",
+        },
         "POST /store/orders/track": order,
         "POST /store/orders/track/code": { ...order, turnstile_token: "t" },
         "POST /store/orders/track/verify": {
@@ -389,6 +397,24 @@ medusaIntegrationTestRunner({
         "POST /admin/order-ops/:id/confirm": note,
         "POST /admin/order-ops/:id/hold": note,
         "POST /admin/order-ops/:id/release": note,
+        "POST /admin/order-ops/:id/files": { purpose: "packing", type: "video/mp4", size: 1000 },
+        "POST /admin/order-ops/:id/packing": {
+          pieces: [{ order_line_id: "ordli_x", tag_number: "SJ 1001", weight_dg: 250 }],
+          files: [`proof_${"a".repeat(32)}`],
+        },
+        "POST /admin/return-requests/:id/approve": {},
+        "POST /admin/return-requests/:id/received": {},
+        "POST /admin/return-requests/:id/refuse": note,
+        "POST /admin/return-requests/:id/sent-back": { note: "a note" },
+        "POST /admin/return-requests/:id/check": {
+          pieces: [
+            { id: "rpiece_x", tag_number: "SJ1001", weight_dg: 250, photos_match: true, note: "a" },
+          ],
+          files: [`proof_${"a".repeat(32)}`],
+        },
+        "POST /admin/return-requests/:id/outcome": {
+          pieces: [{ id: "rpiece_x", outcome: "refund" }],
+        },
         "POST /admin/payment-checks": { payment_id: "pay_Fake000001" },
         "POST /admin/product-codes": { prefix: "SJ-NS" },
         "POST /admin/reconciliation-runs": { hours: 1 },

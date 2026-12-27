@@ -108,6 +108,21 @@ R2 stores product photos, invoices and backups. Each bucket gets its own key, wh
 
 To go back: `FILE_STORAGE=local`, then `pnpm dev:up`.
 
+**A fifth bucket, for photos of parcels and returns (Task 7.4).** Not needed on your computer: there they lie in a folder. Claude tells you when to make it (Task 2B.2):
+`shiva-jewel-uploads`, public access **never** on, used from the production server (`S3_UPLOADS_BUCKET`). Phones send their photos straight to it with a link that ends after 15 minutes, so it needs one rule that lets the shop's pages do that:
+**Settings** → **CORS policy** → **Add**, with the real address of the shop and of the admin instead of the two examples:
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://www.example.com", "https://admin.example.com"],
+    "AllowedMethods": ["PUT"],
+    "AllowedHeaders": ["Content-Type"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
 **Check:** four buckets listed, all private except `shiva-jewel-dev`; one token, limited to `shiva-jewel-dev`; secrets in Bitwarden.
 
 ---

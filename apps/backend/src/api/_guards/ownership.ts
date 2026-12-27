@@ -21,14 +21,16 @@ type Answer = "yours" | "foreign" | "unknown"
 
 /** A customer's cart needs their login. A guest has no login: the random id in their cookie is the key. */
 async function checkCart({ sql, customerId }: Visitor, id: string): Promise<Answer> {
-  const [cart] = await sql<{ owner: string | null; closed: boolean }>(
+  const [cart] = await sql<{ owner: string | null; closed: boolean; over: boolean }>(
     `select case when u.has_account then u.id end as owner,
-       coalesce(c.completed_at < now() - interval '${BOUGHT_CART_MINUTES} minutes', false) as closed
+       coalesce(c.completed_at < now() - interval '${BOUGHT_CART_MINUTES} minutes', false) as closed,
+       exists (select 1 from return_exchange x where x.cart_id = c.id and x.status = 'ended') as over
      from cart c left join customer u on u.id = c.customer_id
      where c.id = ? and c.deleted_at is null`,
     [id],
   )
-  if (!cart) return "unknown"
+  // The cart of an exchange whose time is over can't be bought any more
+  if (!cart || cart.over) return "unknown"
   if (cart.owner) return cart.owner === customerId ? "yours" : "foreign"
   return cart.closed ? "unknown" : "yours"
 }
