@@ -13,7 +13,15 @@
   T25 runs again with invoices: after "Delete my data" the person is found in the invoice only.
 - **There is no CA yet.** What was chosen without one stands in `docs/later.md` under Task 14.4 (18 points) and must be looked at before the first real order, because an invoice can't be changed.
 - **The owner's computer crashed on 28 Dec 2026 at about 2:00 (blue screen) while the tests ran.** Nothing was lost. Since then the big tests run on GitHub only.
-- Next: review (C.5) and gate (C.4) of Phase 8.
+- **Review C.5 (28 Dec 2026):** 15 findings, none critical (`docs/reviews/phase-8-review.md`): 3 major, 12 small ones. 16 new tests on the branch `claude/phase-8-review`; 11 pass, 5 show a finding. Nothing is corrected yet, the owner decides.
+- **Gate C.4 (28 Dec 2026): FAILED** (`docs/reviews/phase-8-gate.md`). First: refunds from Razorpay's dashboard in the accountant's list, the e-way bill shown to the staff, one browser test, and the open debts written down. Then the gate runs again. Pull request 25 isn't merged before that.
+- Milestone checklist (from the Prompt Book):
+  - [x] Gap-free invoice numbering per financial year (April–March), at most 16 characters, assigned in the confirm transaction; a concurrency test proves no gaps or duplicates
+  - [~] Invoice PDF: seller details, GSTIN, buyer, place of supply, HSN, taxable value, CGST/SGST or IGST, totals in words; generated in the queue, stored in R2, emailed, downloadable by the owner of the order only *(R2: 2B.2, email: 10.1)*
+  - [x] Credit notes with their own gap-free series for refunds and returns, linked to the invoice
+  - [~] Monthly GST export (B2C summary by state and rate, HSN summary, credit notes) and an invoice register CSV *(right; the extra sheet "refunds" isn't)*
+  - [ ] E-way bill flag above ₹50,000; COD and PAN data on the invoice where needed *(the staff don't see the flag)*
+  - [x] Retention jobs run daily and are logged; anonymised orders keep their invoice copies (T25)
 
 **Phase 7 · Refunds, returns and the money ledger.** Started on 27 Dec 2026. The owner approved the plan for all five tasks in one go (`docs/decisions.md` Part 0, item 11).
 - [x] 7.1 Money ledger (27 Dec 2026): ADR 0034. Every payment is now in the ledger as soon as it is saved, also double, late and unknown ones, and cash that a courier has collected. What a payment still holds is kept next to it, and the

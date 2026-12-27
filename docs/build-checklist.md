@@ -216,11 +216,11 @@ Gate
 - [x] Gap-free invoice numbers per financial year, at most 16 characters, concurrency test
 - [~] Invoice PDF with all GST details, made by a job, private storage, owner-only download. Real R2: 2B.2. By email: 10.1
 - [x] Credit notes with their own gap-free series
-- [x] Monthly GST export and invoice register CSV
-- [x] E-way bill flag above ₹50,000; COD and PAN data where needed
+- [~] Monthly GST export and invoice register CSV. The sheet "refunds" leaves out refunds from Razorpay's dashboard
+- [~] E-way bill flag above ₹50,000 (the staff don't see it yet); COD and PAN data where needed
 - [x] Daily retention jobs; anonymised orders keep invoices (T25)
-- [ ] Review C.5
-- [ ] Gate run C.4
+- [x] Review C.5: 15 findings, none critical, not corrected yet (`docs/reviews/phase-8-review.md`)
+- [ ] Gate run C.4: FAILED on 28 Dec 2026, to be repeated after the corrections (`docs/reviews/phase-8-gate.md`)
 
 ## Phase 9 · Shipping and fulfilment
 
