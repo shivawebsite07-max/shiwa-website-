@@ -3,6 +3,8 @@
  * the database checks it again and writes the history. Every function takes the caller's `sql`, so a status changes together with what
  * caused it, or not at all.
  */
+import type { Snapshot } from "../checkout/snapshot"
+import { LedgerService } from "../ledger/service"
 import type { Sql } from "../lib/db"
 import { letterId } from "../lib/letter-id"
 import type { PayBy } from "../checkout/before-payment"
@@ -102,6 +104,7 @@ export const OrderOpsService = {
     )
     // Refused at the door (Flow C): after some of these there is no more cash on delivery for this customer (CO-07)
     if (to === "rto" && now.method === "cod") await recordRefusal(sql, orderId)
+    if (to === "delivered" && now.method === "cod") await noteCash(sql, orderId)
     return true
   },
 
@@ -120,6 +123,20 @@ export const OrderOpsService = {
     const actor = { type: "user", id: by } as const
     await OrderOpsService.transition(sql, orderId, row.heldFrom, { actor, reason })
   },
+}
+
+/** The courier has collected the money for us (PRD §11). Written in the same step as the status. */
+async function noteCash(sql: Sql, orderId: string): Promise<void> {
+  const [order] = await sql<{ snapshot: Snapshot }>(
+    "select a.snapshot from order_ops s join checkout_attempt a on a.id = s.attempt_id where s.order_id = ?",
+    [orderId],
+  )
+  if (!order) throw new Error(`Cash order ${orderId} has no amount`)
+  await LedgerService.cashCollected(sql, {
+    orderId,
+    amountPaise: order.snapshot.grand_total_paise,
+    occurredAt: new Date(),
+  })
 }
 
 /** Whether the order may take this step now. An order on hold only goes back to where it was, or is cancelled. */

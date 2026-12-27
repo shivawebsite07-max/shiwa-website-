@@ -1,6 +1,7 @@
 /** Orders with our own status, for the staff (Task 6.5; OP-01, AD-17). The pages come in Phase 11. No names or addresses in the list. */
 import type { Snapshot } from "../checkout/snapshot"
 import type { Sql } from "../lib/db"
+import { orderMoney } from "../ledger/queries"
 import { invoiceNumberText } from "./books"
 import { orderNumber } from "./find-for-tracking"
 import type { OrderStatus } from "./moves"
@@ -44,12 +45,13 @@ export async function readOrderOps(sql: Sql, orderId: string) {
     [orderId],
   )
   if (!row) return null
-  const [history, ledger, payments, [invoice], [cancellation]] = await Promise.all([
+  const [history, ledger, money, payments, [invoice], [cancellation]] = await Promise.all([
     historyOf(sql, orderId),
     sql(
-      "select type, amount_paise::float8 as amount_paise, reference, occurred_at from money_ledger where order_id = ? order by created_at, id",
+      "select type, direction, amount_paise::float8 as amount_paise, reference, occurred_at from money_ledger where order_id = ? order by created_at, id",
       [orderId],
     ),
+    orderMoney(sql, orderId),
     sql(
       `select payment_id, method, amount_paise::float8 as amount_paise, outcome, source, created_at from gateway_payment
        where order_id = ? order by created_at, id`,
@@ -68,5 +70,6 @@ export async function readOrderOps(sql: Sql, orderId: string) {
     history,
     payments,
     ledger,
+    money,
   }
 }

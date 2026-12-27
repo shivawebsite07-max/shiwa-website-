@@ -1,6 +1,7 @@
 import type { MedusaContainer } from "@medusajs/framework/types"
 
-import { checkCodRemittance, checkSettlements } from "../reconciliation/later"
+import { checkCodRemittance } from "../reconciliation/cod-remittance"
+import { checkSettlements } from "../reconciliation/later"
 import { reconcilePayments } from "../reconciliation/payments"
 
 /** Every night (Task 6.7): the payments of 7 days, because Razorpay asks the banks for up to 5 days; then cash and settlements (Phase 7). */

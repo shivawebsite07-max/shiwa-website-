@@ -365,6 +365,18 @@ medusaIntegrationTestRunner({
           online_only: false,
         },
         "POST /admin/coupons/:id": { active: false, listed: true, total_limit: 5, ends_at: null },
+        "POST /admin/ledger/adjustments": {
+          key: "abcdefgh1",
+          direction: "+",
+          amount_paise: 100,
+          ...note,
+        },
+        "POST /admin/ledger/cod-remittances": {
+          utr: "UTR000001",
+          received_at: "2026-12-01T00:00:00Z",
+          orders: [{ order_id: "order_1", amount_paise: 100 }],
+        },
+        "POST /admin/ledger/:id/reverse": note,
         "POST /admin/order-ops/:id/cancel": { by: "shop", ...note },
         "POST /admin/order-ops/:id/confirm": note,
         "POST /admin/order-ops/:id/hold": note,
@@ -401,6 +413,8 @@ medusaIntegrationTestRunner({
         "state",
         "price_list_id",
         "to_check",
+        "month",
+        "day",
         "q",
       ]
       const jobs = routes.flatMap((route) => {

@@ -392,7 +392,7 @@ medusaIntegrationTestRunner({
           book !== undefined &&
           ["accepted", "duplicate", "sold_out", "too_late"].includes(book.outcome) &&
           book.back === (kept ? 0 : payment.amount) &&
-          book.ledger === (book.outcome === "accepted" ? payment.amount : 0)
+          book.ledger === payment.amount
         return right ? [] : [{ payment, book }]
       })
       expect(wrong).toEqual([])

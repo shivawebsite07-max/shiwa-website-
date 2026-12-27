@@ -2,9 +2,11 @@
  * What a person must look at in the checkout, and money that must go back (Task 6.6; PRD §10 rows 1 to 3; ADR 0028). The pages come in Phase
  * 11. Until Task 7.2 the owner sends refunds in Razorpay's dashboard and enters them here; Razorpay is asked whether it is true.
  */
+import type { MedusaContainer } from "@medusajs/framework/types"
 import { MedusaError } from "@medusajs/framework/utils"
 
-import type { Sql } from "../lib/db"
+import { LedgerService } from "../ledger/service"
+import { inTransaction, sqlFrom, type Sql } from "../lib/db"
 import type { RazorpayClient } from "../lib/razorpay"
 
 const EXCEPTION = `id, type, reference, order_id, cart_id, amount_paise::float8 as amount_paise, state, resolved_at, resolved_by, note, created_at`
@@ -39,12 +41,19 @@ const refuse = (message: string) => new MedusaError(MedusaError.Types.NOT_ALLOWE
 
 /** The owner has sent the money back in Razorpay's dashboard. Null for an unknown request. */
 export async function markRefundDone(
-  sql: Sql,
+  container: MedusaContainer,
   client: RazorpayClient,
   id: string,
   { by, refundId }: { by: string; refundId: string },
 ) {
-  type Row = { payment_id: string; status: string; gateway_refund_id: string | null }
+  const sql = sqlFrom(container)
+  type Row = {
+    payment_id: string
+    order_id: string | null
+    amount_paise: number
+    status: string
+    gateway_refund_id: string | null
+  }
   const read = async () =>
     (await sql<Row>(`select ${REFUND} from refund_request where id = ?`, [id]))[0]
   const request = await read()
@@ -63,10 +72,23 @@ export async function markRefundDone(
       "Razorpay hasn't sent back the whole amount for this payment. Please refund it in Razorpay's dashboard first.",
     )
   }
-  await sql(
-    `update refund_request set status = 'done', done_at = now(), done_by = ?, gateway_refund_id = ?, updated_at = now()
-     where id = ? and status = 'requested'`,
-    [by, refundId, id],
-  )
+  await inTransaction(container, async (tx) => {
+    const changed = await tx(
+      `update refund_request set status = 'done', done_at = now(), done_by = ?, gateway_refund_id = ?, updated_at = now()
+       where id = ? and status = 'requested' returning id`,
+      [by, refundId, id],
+    )
+    if (changed.length === 0) return
+    await LedgerService.refunded(tx, {
+      paymentId: request.payment_id,
+      orderId: request.order_id,
+      refundId: id,
+      amountPaise: request.amount_paise,
+      reference: refundId,
+      by: { user: by },
+      occurredAt: new Date(),
+      held: false,
+    })
+  })
   return (await read()) ?? null
 }

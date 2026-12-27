@@ -3,6 +3,11 @@
 **New chat? Read `docs/later.md` too:** what earlier tasks left for your task, and what the owner has already answered.
 
 ## Current phase
+**Phase 7 · Refunds, returns and the money ledger.** Started on 27 Dec 2026. The owner approved the plan for all five tasks in one go (`docs/decisions.md` Part 0, item 11).
+- [x] 7.1 Money ledger (27 Dec 2026): ADR 0034. Every payment is now in the ledger as soon as it is saved, also double, late and unknown ones, and cash that a courier has collected. What a payment still holds is kept next to it, and the
+  database refuses to give back more. New for the owner (API, pages in Phase 11): the month's sheet for the accountant, sums per day, adjustments, cash from couriers with an alert after 10 days. What happened before is added once by itself;
+  tried on a copy of the owner's local database.
+
 **Phase 6 · Payments and order integrity.** Started on 24 Dec 2026.
 - [x] 6.1 Design (no code): `docs/adr/0024-checkout-hold-confirmation.md`, accepted. The owner agreed to its three
   questions on 24 Dec 2026 (`docs/decisions.md` Part 0, item 9). The owner skipped the independent review before

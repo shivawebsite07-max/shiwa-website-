@@ -1,33 +1,6 @@
-/** The ledger and the invoice numbers (Task 6.5; PRD §11, §13; rule 5; ADR 0028). Both only ever get new rows. */
+/** The invoice numbers (Task 6.5; PRD §13; rule 5; ADR 0028). They only ever get new rows. The ledger: src/ledger. */
 import type { Sql } from "../lib/db"
 import { letterId } from "../lib/letter-id"
-import { assertPaise, type Paise } from "../lib/money"
-
-export type LedgerEntry = {
-  type: "payment_captured"
-  amountPaise: Paise
-  orderId: string | null
-  /** Counts once per type */
-  reference: string
-  occurredAt: Date
-}
-
-/** Writing the same movement again changes nothing. False: it was there already. */
-export async function writeLedger(sql: Sql, entry: LedgerEntry): Promise<boolean> {
-  const rows = await sql(
-    `insert into money_ledger (id, type, amount_paise, order_id, reference, occurred_at) values (?, ?, ?, ?, ?, ?)
-     on conflict (type, reference) do nothing returning id`,
-    [
-      letterId("mled"),
-      entry.type,
-      assertPaise(entry.amountPaise),
-      entry.orderId,
-      entry.reference,
-      entry.occurredAt,
-    ],
-  )
-  return rows.length > 0
-}
 
 /** India's financial year, April to March, as in the invoice number: "26-27". By the clock in India. */
 export function financialYear(at: Date): string {

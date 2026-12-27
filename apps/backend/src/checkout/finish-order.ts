@@ -9,7 +9,7 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { inTransaction, sqlFrom, type Sql } from "../lib/db"
 import { letterId } from "../lib/letter-id"
 import type { Paise } from "../lib/money"
-import { reserveInvoiceNumber, writeLedger } from "../orders/books"
+import { reserveInvoiceNumber } from "../orders/books"
 import type { Actor } from "../orders/moves"
 import { OrderOpsService } from "../orders/order-ops"
 import { attemptById, type Attempt } from "./attempts"
@@ -33,7 +33,7 @@ import { phoneHash } from "./signals"
 import type { AttemptBuyer, Snapshot } from "./snapshot"
 import { announceOrder, announceRefund } from "./tell"
 
-type Paid = GatewayPayment & { source: string; at: Date }
+type Paid = GatewayPayment & { source: string }
 
 /** What this hold becomes an order from. Null for a hold that nobody has paid or ordered. */
 async function basisOf(
@@ -42,8 +42,8 @@ async function basisOf(
 ): Promise<{ attempt: Attempt; payment: Paid | null } | null> {
   const payment = await acceptedPayment(sql, hold.id)
   if (payment?.attemptId) {
-    const [more] = await sql<Pick<Paid, "source" | "at">>(
-      `select source, created_at as at from gateway_payment where hold_id = ? and outcome = 'accepted'`,
+    const [more] = await sql<Pick<Paid, "source">>(
+      `select source from gateway_payment where hold_id = ? and outcome = 'accepted'`,
       [hold.id],
     )
     const attempt = await attemptById(sql, payment.attemptId)
@@ -149,13 +149,6 @@ async function makeItCount(
     })
   }
   if (!payment) return
-  await writeLedger(sql, {
-    type: "payment_captured",
-    amountPaise: payment.amountPaise,
-    orderId,
-    reference: payment.paymentId,
-    occurredAt: payment.at,
-  })
   // Last, because everybody else who buys waits for it. A cash order gets its number when it is packed (Task 8.1)
   await reserveInvoiceNumber(sql, orderId, new Date())
 }

@@ -30,6 +30,7 @@ const WHERE: Record<string, string[]> = {
   "COD blocked after N refused deliveries": ["cod.cod_max_refusals"],
   "COD confirmation call after": ["cod.cod_confirm_call_after_hours"],
   "COD auto-cancel after": ["cod.cod_auto_cancel_hours"],
+  "Alert when a courier hasn't paid out COD cash after": ["cod.cod_remittance_days"],
   "Prepaid saving": ["payment.prepaid_saving"],
   "E-way bill flag above": ["order_checks.eway_bill_threshold_paise"],
   "Stock hold at payment": ["payment.reservation_minutes"],

@@ -125,6 +125,8 @@ export const SETTINGS = {
       cod_max_refusals: count(20, 2),
       cod_confirm_call_after_hours: count(168, 12),
       cod_auto_cancel_hours: count(168, 24),
+      /** The owner hears of it when a courier hasn't paid out the cash of an order after this time (Task 7.1) */
+      cod_remittance_days: count(60, 10),
     })
     .strict(),
 

@@ -2,6 +2,7 @@
  * What became of each payment (Task 6.5), and what a person must look at (Task 6.6; ADR 0024, 1.1, 3.2 and 3.4; ADR 0028). The database makes
  * sure that one order has at most one payment that counts, and that never more than was paid is asked back.
  */
+import { LedgerService } from "../ledger/service"
 import type { Sql } from "../lib/db"
 import { letterId } from "../lib/letter-id"
 import { assertPaise, type Paise } from "../lib/money"
@@ -52,7 +53,10 @@ export async function acceptedPayment(
   return row
 }
 
-/** The first one who writes a payment decides. False: somebody else has written it already. */
+/**
+ * The first one who writes a payment decides. False: somebody else has written it already. Call it in a transaction: whatever becomes of the
+ * payment, its money has arrived, so it goes into the ledger in the same step (Task 7.1).
+ */
 export async function savePayment(
   sql: Sql,
   payment: RazorpayPayment,
@@ -76,7 +80,17 @@ export async function savePayment(
       about.source,
     ],
   )
-  return rows.length > 0
+  if (rows.length === 0) return false
+  // Another currency can't be added up with ours. Such a payment is an open point for a person (T33)
+  if (payment.currency === "INR" && payment.amount > 0) {
+    await LedgerService.capture(sql, {
+      paymentId: payment.id,
+      orderId: about.orderId,
+      amountPaise: payment.amount,
+      occurredAt: new Date(payment.created_at * 1000),
+    })
+  }
+  return true
 }
 
 export type ExceptionType =

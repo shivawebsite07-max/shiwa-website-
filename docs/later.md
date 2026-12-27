@@ -81,7 +81,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ## 3 · By task
 
 ### Phase 6, whole phase
-- The next free ADR number is 0033. The Prompt Book's "ADR-010" is our 0024 (`docs/adr/0024-checkout-hold-confirmation.md`).
+- The Prompt Book's "ADR-010" is our 0024 (`docs/adr/0024-checkout-hold-confirmation.md`).
 - Where a task text says BullMQ, "Medusa cart completion" or "workflow with compensation", ADR 0024 differs on purpose and wins.
 - Razorpay **test** key: saved as a network secret of the cloud environment "shiwa-website" for `api.razorpay.com`. Don't ask for it again. The code can't read
   it there, the proxy adds it: start with `RAZORPAY_KEY_ID=rzp_test_placeholder`, `RAZORPAY_KEY_SECRET=proxy-injected` and `NODE_USE_ENV_PROXY=1`. So the
@@ -92,15 +92,12 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Scenarios 1 to 10 of `docs/payment-test-script.md` are done, all right (26 Dec 2026, Razorpay's real window, test money): `docs/reviews/phase-6-gate.md`. UPI can't be tried in test mode any more: Task 14.4.
 - C.5 is done (25 Dec 2026). It read the money code of Phase 5 only where payments use it.
 
-### Task 7.1
-- The nightly checks "cash from couriers" and "settlements" run but do nothing (`apps/backend/src/reconciliation/later.ts`): fill them in (ADR 0029).
-- The ledger (`money_ledger`, `apps/backend/src/orders/books.ts`) has only "payment captured" yet, and only for payments that became an order. Missing: money that arrived twice, too late, or
-  that fits no order (`gateway_payment`, outcomes `duplicate`, `sold_out`, `too_late`, `coupon_used`, `mismatch`, `unknown`), and refunds sent by hand (`refund_request`, status `done`). Without them the ledger can't
-  agree with Razorpay's settlements. Its rule `money_ledger_direction` asks for an order id, which `unknown` payments don't have. Also write these rows for what happened before 7.1.
-
+### Phase 7, whole phase
+- The next free ADR number is 0035.
 - On the owner's computer a Postgres 16 service of Windows answers at port 5432, so `pnpm test:integration` is refused there ("password authentication failed"). Start a Postgres of your own from the same image on another port and set
   `DB_PORT`, `DB_PASSWORD`, `DATABASE_URL`, `TEST_DATABASE_URL` and `REDIS_URL` for the run (26 Dec 2026), or ask the owner whether that service may be stopped.
   With all 750 unit tests at once, two slow ones (`telegram.test.ts`, `gst.test.ts`) can pass their limit of 5 seconds there; alone, or with `--testTimeout 60000`, they pass.
+- The owner runs the shop from `~/shiva-jewel` with `pnpm dev:up`, and it reads the files there at once. Work in a separate git worktree, or a half-written file stops the owner's shop (27 Dec 2026).
 
 ### Task 7.2
 - Cancelled orders that were paid online ask for a refund too (reason `order_cancelled`, ADR 0030). T20: then ledger and credit note must be right.
@@ -125,6 +122,9 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
   ADR 0015). Build ours, with a check in `ownership.ts`. Some older notes say "returns in Phase 8"; they mean this task.
 - "Delete my data" waits for open returns already, by our own order status. It must also wait for open refunds: extend `ordersOf()` (`apps/backend/src/privacy/person.ts`).
 - Remind the owner of guest orders that were never closed. They keep the address (ADR 0017).
+
+### Task 7.5
+- The nightly check "settlements" runs but does nothing (`apps/backend/src/reconciliation/later.ts`): compare the ledger with what Razorpay has paid out (ADR 0029, 0034).
 
 ### Task 8.1
 - A paid order that is cancelled before packing keeps its invoice number (ADR 0030): decide with the CA whether it gets an invoice and a credit note.
@@ -154,6 +154,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Pack one order at a time: Medusa locks several pieces in one call (ADR 0024, E8).
 
 ### Task 9.3
+- What Shiprocket has paid out for cash orders goes through `recordRemittance()` (`apps/backend/src/ledger/by-hand.ts`), its own charges as `shipping_charge` and `cod_charge` with `LedgerService.post()` (ADR 0034). The nightly check is there.
 - The hourly check of parcels runs but does nothing (`apps/backend/src/reconciliation/later.ts`): fill it in (ADR 0029).
 - The path is `/hooks/courier`, not `/hooks/shiprocket` as in the task text: Shiprocket is said to refuse addresses with its own name.
   Confirm this on its settings page.
@@ -199,6 +200,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Screens for orders on hold (AD-17; `GET /admin/order-ops?to_check=true`, `release`), open points (`/admin/checkout-exceptions`) and refund requests (`/admin/refund-requests`). The APIs are ready. T41 with cash orders.
 
 ### Task 11.4
+- Pages for the ledger: list, days, the month's sheet, adjustments, cash from couriers, taking a row back. The API is there, `/admin/ledger/...` (ADR 0034).
 - Page for the regular checks and for "look at this payment" (AD-18): `GET`/`POST /admin/reconciliation-runs`, `POST /admin/payment-checks`. Then rewrite step 2 of runbook 4 for the page.
 - Page for payment webhooks (AD-18): the API is `GET /admin/payment-events` with the filters `status`, `type` and `payment_id`; `failed` counts what needs a person.
 - Low-stock alert (AD-02); its limit is a setting. Texts of the category pages (PL-06).
@@ -209,6 +211,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Test alert (`pnpm alert:test`), a Sentry test error and `pnpm tunnel:up` once on the owner's computer.
 
 ### Task 2B.2
+- The shop connects to the database as an administrator, who could switch off the rule that the ledger is never changed. Make a restricted user for the shop, without the rights to change or empty `money_ledger` and
+  `payment_balance` or to switch triggers off; migrations keep the administrator (ADR 0034).
 - No real webhook of Razorpay has ever arrived: `trycloudflare.com` gets none (ADR 0026), and the owner hasn't agreed to a new service (zrok). Prove it on staging with a test payment and a refund,
   **before** live payments are switched on. Does every line of `pnpm razorpay:events` say "event id: yes"? Then correct "Not verified yet" in ADR 0024 and ADR 0026.
 - Record a failed and an authorized payment and real webhooks as fixtures (UPI: Task 14.4) (`apps/backend/tests/fixtures/razorpay/README.md`).

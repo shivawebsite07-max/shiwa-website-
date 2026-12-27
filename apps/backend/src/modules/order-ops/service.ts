@@ -1,6 +1,6 @@
 import { MedusaService } from "@medusajs/framework/utils"
 
-import { InvoiceNumber, InvoiceSeries, MoneyLedger } from "./models/money"
+import { InvoiceNumber, InvoiceSeries, MoneyLedger, PaymentBalance } from "./models/money"
 import { CheckoutException, RefundRequest } from "./models/open-points"
 import { OrderOps, OrderOpsHistory } from "./models/order-ops"
 import { OrderCancellation } from "./models/cancellation"
@@ -12,6 +12,7 @@ class OrderOpsModuleService extends MedusaService({
   OrderOps,
   OrderOpsHistory,
   MoneyLedger,
+  PaymentBalance,
   InvoiceSeries,
   InvoiceNumber,
   CheckoutException,

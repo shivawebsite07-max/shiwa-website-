@@ -103,7 +103,8 @@ medusaIntegrationTestRunner({
       expect(await toldBack()).toHaveLength(2)
       expect(alerts()).toHaveBeenCalledWith(refundAlert(back))
       expect([await orders(), await stateOf(cart)]).toEqual([1, "confirmed"])
-      expect(await sql("select reference from money_ledger")).toHaveLength(1)
+      // Both came in, so both are in the ledger; the refund of one is written when it is sent (Task 7.2)
+      expect(await sql("select reference from money_ledger")).toHaveLength(2)
       // No coupon for a double payment: nothing was sold out
       expect(await sql("select 1 from coupon_terms where given_for is not null")).toEqual([])
     })

@@ -173,6 +173,8 @@ export default defineMiddlewares({
       middlewares: [limitPerMinute(20)],
     },
     { matcher: "/admin/payment-events", middlewares: [ownerOnly] },
+    { matcher: "/admin/ledger", middlewares: [ownerOnly] },
+    { matcher: "/admin/ledger/{*splat}", middlewares: [ownerOnly] },
     { matcher: "/admin/shop-settings", middlewares: [ownerOnly] },
     { matcher: "/admin/shop-settings/{*splat}", middlewares: [ownerOnly] },
     // Privacy (Task 4.5). Many phones in India share one address, so the banner's limit is generous.

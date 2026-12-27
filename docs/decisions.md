@@ -134,6 +134,17 @@ the code** (24 Dec 2026); the review after Phase 6 (Prompt Book C.5) covers the 
 - **Cashback offers in Razorpay's window: not wanted.** "Upto ₹50 cashback on Navi" isn't listed under Offers in test mode, so it isn't the shop's. Before launch Razorpay's
   support is asked to switch it off.
 
+### 11 · Owner answers at the start of Phase 7 (27 Dec 2026)
+The owner approved the plan for Tasks 7.1 to 7.5 in one go ("All five in order"). It contains these choices:
+- **Exchange:** the new piece goes out as an order of its own, paid with the value of the piece that came back. The customer pays a difference, or gets the rest as store credit. The same piece
+  again for a damaged or wrong one is free, also if its price has changed since.
+- **Damaged or wrong piece:** the customer chooses a replacement or the money back. The pickup is free. **Change of mind:** exchange or store credit, and the ₹99 for the pickup is taken off the credit or paid with the exchange.
+- **"Quality issue" counts as damaged:** report within 48 hours, with photos, free pickup. After that, the rules for a change of mind apply.
+- **A second return on the same order is possible** while the 7 days run. New moves for the PRD's status list (section 10): built in Task 7.4.
+- **Cash from couriers:** the owner gets an alert when it hasn't arrived 10 days after the delivery (setting).
+- **Two people for a refund above ₹2,500:** the one who asks can't approve. All refunds of an order count together. A second person needs their own staff login before launch.
+- **Store credit counts as a way of paying, not as a discount** (so GST stays on the full price). Placeholder until the CA confirms it.
+
 ---
 
 ## Part 1 · The 24 decisions
@@ -213,6 +224,7 @@ All defaults below, including the "Suggested" ones, were agreed on 21 Dec 2026. 
 | COD blocked after N refused deliveries | 2 | §21 |
 | COD confirmation call after | 12 hours | OP-05 |
 | COD auto-cancel after | 24 hours | OP-05 |
+| Alert when a courier hasn't paid out COD cash after | 10 days from delivery | Part 0, item 11 |
 | Prepaid saving | ₹50 flat (or 5% with cap ₹____) | Decision 11 |
 | PAN / Form 97 required above | ₹2,00,000 | CO-16 (legal, not editable below) |
 | E-way bill flag above | ₹50,000 | §20 |

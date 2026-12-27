@@ -184,14 +184,14 @@ Gate
 
 ## Phase 7 · Refunds, returns and the money ledger
 
-- [ ] 7.1 The money ledger
+- [x] 7.1 The money ledger
 - [ ] 7.2 Refund engine with approvals and idempotency
 - [ ] 7.3 COD refunds, store credit and payouts
 - [ ] 7.4 Returns, packing record and QC
 - [ ] 7.5 Disputes, settlement import and daily money checks
 
 Gate
-- [ ] Ledger append-only (trigger), balances, monthly CSV
+- [x] Ledger append-only (trigger), balances, monthly CSV
 - [ ] Refunds can never exceed the captured amount, even at the same time (T36)
 - [ ] Refund lifecycle with one idempotency key reused on every retry
 - [ ] Approval rules (single approver up to the limit, two people above; COD refunds by the owner)
