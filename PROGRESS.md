@@ -21,6 +21,8 @@
   that payment can go out, so nobody gets the money twice. One download gives the evidence for the bank: a page with the whole story of the order, and the photos of its parcel. Every night the shop reads what Razorpay has paid into the bank account, writes the
   fees and the GST on them into the ledger, and compares line by line; what doesn't match goes to the list of open points. Built from Razorpay's documentation: the test account has no disputes and no payouts (2B.2, 14.4). The runbook for cash refunds is now
   number 9, because the PRD keeps 1 to 8 for others.
+- **All five tasks are built, and checked together (27 Dec 2026):** `docs/reviews/phase-7-check.md`. The gate of the Prompt Book is still to be run, in a new chat. Not proven yet: a refund that Razorpay really sends (happens with test money when the owner starts
+  this version), real messages, disputes and payouts (2B.2, 14.4), Cloudflare's private bucket (2B.2).
 
 **Phase 6 · Payments and order integrity.** Started on 24 Dec 2026.
 - [x] 6.1 Design (no code): `docs/adr/0024-checkout-hold-confirmation.md`, accepted. The owner agreed to its three

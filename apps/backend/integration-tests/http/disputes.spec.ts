@@ -349,6 +349,9 @@ medusaIntegrationTestRunner({
         "Asha &#38; &#60;b&#62;",
         String(address().postal_code),
         "Out for delivery",
+        "WhatsApp",
+        // What was taken off can't be read as something that was added
+        "<td>-₹50</td>",
         "damaged → refund",
         'src="parcel/photo-2.jpg"',
       ]) {

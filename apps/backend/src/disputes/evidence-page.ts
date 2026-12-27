@@ -11,6 +11,7 @@ const escape = (value: unknown): string =>
   String(value ?? "").replace(/[&<>"']/g, (sign) => `&#${sign.charCodeAt(0)};`)
 /** "return_requested" → "Return requested" */
 const words = (name: string): string => {
+  if (name === "whatsapp") return "WhatsApp"
   const text = name.replaceAll(/[_.]/g, " ")
   return text.charAt(0).toUpperCase() + text.slice(1)
 }
@@ -87,7 +88,11 @@ export function evidencePage(found: Evidence, now: Date): string {
             line.quantity,
             formatINR(line.line_total_paise),
           ]),
-          ["Discounts", null, formatINR(order.discount_total_paise + order.prepaid_saving_paise)],
+          [
+            "Discounts",
+            null,
+            formatINR(0 - order.discount_total_paise - order.prepaid_saving_paise),
+          ],
           [
             "Delivery, gift wrap and cash fee",
             null,
