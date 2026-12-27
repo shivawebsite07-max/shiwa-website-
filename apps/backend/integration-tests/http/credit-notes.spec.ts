@@ -205,11 +205,19 @@ medusaIntegrationTestRunner({
         taxable_paise: 58_25,
         tax_paise: 1_75,
       })
-      // Everything else goes back too: more than what is left of the invoice is never credited
+      // Everything else goes back too. The last note takes in the ₹50 that left the GST alone (ADR 0043, 2)
       await cancel(orderId)
       await workOnRefunds(getContainer())
       const { invoice, notes: all } = await notesOf(orderId)
-      expect(added(all).total_paise).toBe(invoice.total_paise)
+      expect(all.map((note) => note.goodwill_before_paise)).toEqual([0, 0, 50_00])
+      // As money: never more than the invoice, each rupee once
+      expect(added(all).total_paise - 50_00).toBe(invoice.total_paise)
+      // For the GST: exactly the invoice, nothing of its tax stays declared
+      const forGst = added(all.filter((note) => note.reduces_gst))
+      expect([forGst.total_paise, forGst.tax_paise]).toEqual([
+        invoice.total_paise,
+        invoice.tax_paise,
+      ])
     })
 
     it("RX-03, T20: a piece that wasn't liked: what goes back, without the pickup fee", async () => {

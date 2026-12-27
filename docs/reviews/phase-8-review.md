@@ -50,7 +50,9 @@ Paths are below `apps/backend/src`, lines are those of `dfefb4e`.
 | 14 | Decisions, tracker and `docs/later.md` corrected | `check_trace.py`, `check_later.py` |
 | 15 | Long amounts are printed smaller and stay on one line | `pdf.test.ts` "long amounts stay on one line …" |
 
-Two expectations of the old tests were wrong for the new behaviour and were changed on purpose: R6 now expects a last credit note over the whole invoice (before: only the money that goes back with it), and R13 is a race instead of two given times. No test was made weaker.
+Three expectations changed on purpose, because they described the old behaviour. None became weaker:
+- R6 and `credit-notes.spec.ts` "goodwill gets a credit note but leaves the GST alone …": the last credit note is now worth the whole rest of the invoice with the goodwill. Both tests check the money (never more than the invoice) and the GST (exactly the invoice's) separately now.
+- R13 is a real race instead of two given times.
 
 ## Tried, and right
 
