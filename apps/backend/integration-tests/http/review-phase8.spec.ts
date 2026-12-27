@@ -13,6 +13,7 @@ import { cancelOrder, confirmCashOrder } from "../../src/orders/cancel"
 import { checkRefunds, workOnRefunds } from "../../src/refunds/due"
 import { workOnReturns } from "../../src/returns/settle"
 import { createCoupon, newCouponSchema } from "../../src/offers/coupons"
+import { SETTINGS, saveSetting } from "../../src/settings"
 import { runConcurrently } from "../../tests/helpers/concurrency"
 import { giveCredit } from "../helpers/credit"
 import { payableCart, setStock } from "../helpers/holds"
@@ -181,7 +182,7 @@ medusaIntegrationTestRunner({
         "select id from refund_request where status = 'requested' and part_of is null",
       )
       for (const { id } of open) {
-        const { status, data } = await send(`POST /admin/refund-requests/${id}/approve`, second, {})
+        const { status, data } = await send(`POST /admin/refund-requests/${id}/approve`, owner, {})
         expect([status, data.message]).toEqual([200, undefined])
       }
       await workOnRefunds(getContainer())
@@ -516,6 +517,8 @@ medusaIntegrationTestRunner({
     it("R15 T08, RX-05: coupon, gift wrap and store credit in one order, then two returns and goodwill; and the same as a refused cash parcel", async () => {
       const container = getContainer()
       const cheap = await other("SJ-NS-0953", 777_77)
+      const wrap = { ...SETTINGS.gift_wrap.parse({}), gift_wrap_price_paise: 49_50 }
+      await saveSetting(container, "gift_wrap", wrap as never, "test")
       await createCoupon(
         container,
         newCouponSchema.parse({
