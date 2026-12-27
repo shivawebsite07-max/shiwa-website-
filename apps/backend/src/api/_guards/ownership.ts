@@ -8,7 +8,7 @@ import type { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusaj
 import { opensOrder } from "../../auth/order-access"
 import { sqlFrom, type Sql } from "../../lib/db"
 import { reportBlocked } from "../../lib/security-log"
-import { clientIp } from "../_lib"
+import { clientIp, customerId as customerOf } from "../_lib"
 import { findAccess, type FoundAccess, type Kind, type OwnedId } from "./access"
 
 /** The pass a guest gets for one order (src/auth/order-access.ts) */
@@ -18,11 +18,6 @@ export const BOUGHT_CART_MINUTES = 30
 
 type Visitor = { sql: Sql; customerId: string | null; orderToken: string | undefined }
 type Answer = "yours" | "foreign" | "unknown"
-
-const customerOf = (req: MedusaRequest): string | null => {
-  const login = (req as { auth_context?: { actor_type?: string; actor_id?: string } }).auth_context
-  return login?.actor_type === "customer" ? (login.actor_id ?? null) : null
-}
 
 /** A customer's cart needs their login. A guest has no login: the random id in their cookie is the key. */
 async function checkCart({ sql, customerId }: Visitor, id: string): Promise<Answer> {

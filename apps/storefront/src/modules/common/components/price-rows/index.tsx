@@ -9,6 +9,9 @@ export type PriceParts = {
   gift_wrap_paise: number
   cod_fee_paise: number
   grand_total_paise: number
+  /** Only for an order: the part that store credit paid, and what was left */
+  store_credit_paise?: number
+  to_pay_paise?: number
 }
 type Row = [label: string, paise: number, testId: string]
 
@@ -49,6 +52,18 @@ const PriceRows = ({ price, delivery }: { price: PriceParts; delivery: string })
           {showPaise(price.grand_total_paise)}
         </dd>
       </div>
+      {!!price.store_credit_paise && (
+        <>
+          <div className="flex items-center justify-between">
+            <dt>Paid with store credit</dt>
+            <dd data-testid="order-store-credit">{showPaise(price.store_credit_paise)}</dd>
+          </div>
+          <div className="flex items-center justify-between">
+            <dt>Left to pay online or in cash</dt>
+            <dd data-testid="order-to-pay">{showPaise(price.to_pay_paise ?? 0)}</dd>
+          </div>
+        </>
+      )}
     </dl>
   )
 }

@@ -17,7 +17,7 @@ export const MoneyLedger = model.define(
     amount_paise: model.number(),
     currency: model.text().default("INR"),
     order_id: model.text().nullable(),
-    /** Razorpay's payment id, or "cod:<order id>" for cash from the courier */
+    /** Razorpay's payment id, "cod:<order id>" for cash from the courier, or "credit:<order id>" for store credit */
     payment_id: model.text().nullable(),
     /** Our own refund request */
     refund_id: model.text().nullable(),
@@ -34,6 +34,8 @@ export const MoneyLedger = model.define(
     /** The row that this one takes back */
     reverses: model.text().nullable(),
     occurred_at: model.dateTime(),
+    /** Only for issued store credit: what is left of it then ends. Null: never */
+    expires_at: model.dateTime().nullable(),
   },
 )
 

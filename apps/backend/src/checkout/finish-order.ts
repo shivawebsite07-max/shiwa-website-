@@ -28,9 +28,10 @@ import {
   linesOfHold,
   type Hold,
 } from "./holds"
-import { linkToCart, makeOrder, recordPayment, type ToOrder } from "./make-order"
+import { linkToCart, makeOrder, recordCredit, recordPayment, type ToOrder } from "./make-order"
 import { phoneHash } from "./signals"
-import type { AttemptBuyer, Snapshot } from "./snapshot"
+import { creditIn, type AttemptBuyer, type Snapshot } from "./snapshot"
+import { releaseCredit, spendCredit } from "./store-credit"
 import { announceOrder, announceRefund } from "./tell"
 
 type Paid = GatewayPayment & { source: string }
@@ -50,8 +51,9 @@ async function basisOf(
     if (!more || !attempt) throw new Error(`Payment of hold ${hold.id} has no attempt`)
     return { attempt, payment: { ...payment, ...more } }
   }
+  // Cash on delivery, or store credit that pays for everything
   const [cash] = await sql<{ id: string }>(
-    "select id from checkout_attempt where hold_id = ? and status = 'accepted' and method = 'cod'",
+    "select id from checkout_attempt where hold_id = ? and status = 'accepted' and provider is null",
     [hold.id],
   )
   const attempt = cash && (await attemptById(sql, cash.id))
@@ -84,7 +86,7 @@ export async function finishHold(
   const stock = buyer ? await keepHoldForPayment(container, holdId) : "sold_out"
   if (stock === "closed") throw new Error(`Hold ${holdId} is closed, but it was paid`)
   if (stock === "sold_out" || !buyer) {
-    if (!payment) throw new Error(`Cash order of hold ${holdId} lost its pieces`)
+    if (!payment) throw new Error(`The order of hold ${holdId} lost its pieces`)
     await giveMoneyBack(container, hold, payment)
     return "sold_out"
   }
@@ -98,6 +100,7 @@ export async function finishHold(
   }
   const total = await makeOrder(container, sql, wanted)
   if (payment) await recordPayment(container, sql, wanted)
+  await recordCredit(container, sql, wanted)
   await linkToCart(container, wanted)
   await inTransaction(container, (tx) => makeItCount(tx, wanted, payment, total))
   await announceOrder(container, holdId)
@@ -121,19 +124,26 @@ async function makeItCount(
   const { orderId, cartId } = hold
   const review = snapshot.decision.reviewReasons
   const actor: Actor = { type: payment ? (ACTORS[payment.source] ?? "system") : "customer" }
-  await OrderOpsService.transition(sql, orderId, payment ? "paid" : "cod_placed", {
+  const paid = attempt.method === "online"
+  await OrderOpsService.transition(sql, orderId, paid ? "paid" : "cod_placed", {
     actor,
-    reason: payment ? `Payment ${payment.paymentId}` : "Cash on delivery",
+    reason: payment
+      ? `Payment ${payment.paymentId}`
+      : paid
+        ? "Paid with store credit"
+        : "Cash on delivery",
     review,
   })
   // A cash order waits for its confirmation first: there is no move from "COD placed" to "On hold" (ADR 0024, section 5)
-  if (payment && review.length > 0) {
+  if (paid && review.length > 0) {
     await OrderOpsService.transition(sql, orderId, "on_hold", {
       actor: { type: "system" },
       reason: `To check: ${review.join(", ")}`,
     })
   }
   await fixExtras(sql, cartId, orderId, snapshot, buyer)
+  const amountPaise = creditIn(snapshot)
+  await spendCredit(sql, { cartId, orderId, customerId: buyer.customer_id, amountPaise })
   // The order has the address and the gift card now
   await sql(
     "update checkout_attempt set buyer = null, updated_at = now() where buyer is not null and (id = ? or hold_id = ?)",
@@ -148,7 +158,7 @@ async function makeItCount(
       amountPaise: medusaTotal,
     })
   }
-  if (!payment) return
+  if (!paid) return
   // Last, because everybody else who buys waits for it. A cash order gets its number when it is packed (Task 8.1)
   await reserveInvoiceNumber(sql, orderId, new Date())
 }
@@ -213,6 +223,7 @@ async function giveMoneyBack(
       { actor: { type: "system" }, reason: "The payment came too late" },
       ["opening", "active", "expired", "confirming"],
     )
+    await releaseCredit(sql, hold.cartId)
   })
   await giveBack(container, hold.id)
   await announceRefund(container, paymentId)

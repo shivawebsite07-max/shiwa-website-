@@ -94,7 +94,6 @@ medusaIntegrationTestRunner({
           key: `test-refund-${(keys += 1)}`,
           type: "auto_cancel",
           reason: "order_cancelled",
-          provider: "razorpay",
           amountPaise: 100_00,
           computedPaise: 100_00,
           requestedBy: null,

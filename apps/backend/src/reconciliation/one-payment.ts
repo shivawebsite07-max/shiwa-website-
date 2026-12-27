@@ -24,6 +24,8 @@ const MEANING: Record<ConfirmResult | "later", string> = {
     "The payment was started after its order had closed. There is no order, and a request to send the money back.",
   coupon_used:
     "The payment came after its 15 minutes, and its coupon was used up in another order by then. There is no order, and a request to send the money back.",
+  credit_used:
+    "The payment came after its 15 minutes, and its store credit was used up in another order by then. There is no order, and a request to send the money back.",
   mismatch:
     "The amount or currency isn't what the shop asked for, or a part was sent back already. A person must decide.",
   unknown: "The shop doesn't know this payment. It may be from a payment link or another shop.",

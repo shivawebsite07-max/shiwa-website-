@@ -14,12 +14,13 @@ import { RAZORPAY } from "./attempts"
 export type Source = "webhook" | "client_callback" | "reconciliation" | "timer"
 /**
  * `too_late`: started after the time at which the unpaid order closes (decision 9). `sold_out`: on time or a little late, but the pieces are
- * gone. `coupon_used`: likewise, but its coupon was used up elsewhere since (ADR 0033). The money of these and of a `duplicate` goes back.
+ * gone. `coupon_used` and `credit_used`: likewise, but its coupon or store credit was used up elsewhere since (ADR 0033, 0036). The money of
+ * these and of a `duplicate` goes back.
  */
-export type Returned = "duplicate" | "sold_out" | "too_late" | "coupon_used"
+export type Returned = "duplicate" | "sold_out" | "too_late" | "coupon_used" | "credit_used"
 export type Outcome = "accepted" | Returned | "mismatch" | "unknown"
 /** For "outcome in …" */
-export const RETURNED = "('duplicate', 'sold_out', 'too_late', 'coupon_used')"
+export const RETURNED = "('duplicate', 'sold_out', 'too_late', 'coupon_used', 'credit_used')"
 export type GatewayPayment = {
   paymentId: string
   attemptId: string | null
@@ -100,6 +101,7 @@ export type ExceptionType =
   | "paid_but_sold"
   | "paid_too_late"
   | "paid_coupon_used"
+  | "paid_credit_used"
   | "payment_mismatch"
   | "unknown_payment"
   | "order_total_differs"
@@ -131,25 +133,32 @@ export async function noteException(
 }
 
 type AutoReason =
-  "duplicate_payment" | "paid_but_sold" | "paid_too_late" | "paid_coupon_used" | "order_cancelled"
+  | "duplicate_payment"
+  | "paid_but_sold"
+  | "paid_too_late"
+  | "paid_coupon_used"
+  | "paid_credit_used"
+  | "order_cancelled"
 const AUTO: Record<AutoReason, { key: string; type: RefundType }> = {
   duplicate_payment: { key: "double", type: "auto_double_payment" },
   paid_but_sold: { key: "late", type: "auto_late_payment" },
   paid_too_late: { key: "late", type: "auto_late_payment" },
   paid_coupon_used: { key: "late", type: "auto_late_payment" },
+  paid_credit_used: { key: "late", type: "auto_late_payment" },
   order_cancelled: { key: "cancel", type: "auto_cancel" },
 }
 
 /**
- * Asks for the whole payment back, once, by the shop's own rules: nobody has to approve it, and the minute job sends it (src/refunds). Was a
- * part given back before, then the rest.
+ * Asks for the whole payment back, once, by the shop's own rules: nobody has to approve it, and the minute job sends it (src/refunds). Store
+ * credit is back at once. Was a part given back before, then the rest.
  */
 export async function requestRefund(
   sql: Sql,
   { reason, paymentId, orderId }: { reason: AutoReason; paymentId: string; orderId: string | null },
 ): Promise<void> {
   const { key, type } = AUTO[reason]
-  const wanted = `${key}-${paymentId}`
+  // Razorpay takes only letters, digits, - and _ in a key
+  const wanted = `${key}-${paymentId.replace(":", "-")}`
   const [known] = await sql("select 1 from refund_request where key = ?", [wanted])
   if (known) return
   const left = await leftToRefund(sql, paymentId)
@@ -158,7 +167,6 @@ export async function requestRefund(
     key: wanted,
     type,
     reason,
-    provider: RAZORPAY,
     paymentId,
     orderId,
     amountPaise: left,

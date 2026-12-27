@@ -23,6 +23,7 @@ import { decideCheckout, type Decided } from "./facts"
 import { giftWrapOf } from "./gift-wrap"
 import { cartBusy } from "./refusal"
 import { priceOrder, type OrderAmounts, type Payment, type PricedLine } from "./price-order"
+import { creditOfCart, type CreditOfCart } from "./store-credit"
 
 type SavedLine = {
   id: string
@@ -228,6 +229,10 @@ export type CheckoutTotals = Omit<OrderAmounts, "lines"> &
     shipping_is_estimate: boolean
     gift_wrap: { price_paise: Paise; chosen: boolean; message: string | null } | null
     online_saving_text: string | null
+    /** A way of paying, not a discount (Task 7.3). Null for a guest */
+    store_credit: CreditOfCart | null
+    /** What is left for Razorpay or the courier */
+    to_pay_paise: Paise
     warnings: Warning[]
     can_pay: boolean
     /** For the snapshot of a payment, never for the browser */
@@ -356,7 +361,19 @@ async function readTotals(
   if (payment === "cod" && decided.decision.codReason) {
     warn("cod", decided.decision.codReason.text, true)
   }
-  if (payment === "online" && !onlinePaymentPossible(switches)) {
+  const credit = await creditOfCart(
+    sql,
+    cartId,
+    buyer?.customer_id ?? null,
+    amounts.grand_total_paise,
+  )
+  const toPay = amounts.grand_total_paise - (credit?.used_paise ?? 0)
+  if (payment === "cod" && toPay === 0 && amounts.grand_total_paise > 0) {
+    const text =
+      "Your store credit pays for the whole order. Please choose online payment: you won't be charged anything."
+    warn("cod", text, true)
+  }
+  if (payment === "online" && toPay > 0 && !onlinePaymentPossible(switches)) {
     warn("online_payment", "Online payment isn't available right now.", true)
   }
   if (switches.checkout_paused) warn("checkout_paused", switches.checkout_paused_message, true)
@@ -377,6 +394,7 @@ async function readTotals(
       wrap?.message,
       couponId,
       placesHash(buyer),
+      credit?.used_paise ?? 0,
     ),
     currency: "INR",
     payment,
@@ -396,6 +414,8 @@ async function readTotals(
         ? null
         : { price_paise: wrapPrice, chosen: wrap !== null, message: wrap?.message ?? null },
     online_saving_text: onlineSavingText(saving, onlineSaving(afterCoupon, saving)),
+    store_credit: credit,
+    to_pay_paise: toPay,
     warnings,
     can_pay: lines.length > 0 && !warnings.some(({ blocking }) => blocking),
     coupon_id: couponId,

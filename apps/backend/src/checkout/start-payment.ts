@@ -60,6 +60,7 @@ import {
   withStockLocks,
   type StockLook,
 } from "./stock"
+import { holdCredit, keepCredit, releaseCredit } from "./store-credit"
 import type { CheckoutTotals } from "./totals"
 
 /** Medusa's name for our provider: <identifier>_<id in medusa-config.ts> */
@@ -94,7 +95,7 @@ export async function startPayment(
   { method, seen, ip, now = new Date() }: Wish,
 ): Promise<StartedPayment | null> {
   try {
-    await refuseWhileSwitchedOff(container, method)
+    await refuseWhileSwitchedOff(container, method, cartId)
     return await withCartLock(container, cartId, async () => {
       const sql = sqlFrom(container)
       const before = await holdOfCart(sql, cartId)
@@ -102,8 +103,8 @@ export async function startPayment(
         await finishOrLeave(container, before.id)
       }
       // "Place order" tapped twice: the same order again
-      const placed = method === "cod" ? await cashOrderOf(sql, cartId) : null
-      if (placed) return placed
+      const placed = await placedOrderOf(sql, cartId)
+      if (placed?.attempt.method === method) return placed
       await refuseSecondOrder(sql, await holdOfCart(sql, cartId))
       let started
       try {
@@ -112,13 +113,14 @@ export async function startPayment(
         if (!totals) return null
         started = await setAside(container, sql, cartId, totals, { method, seen, ip, now })
       } catch (error) {
-        // Nothing is held for this cart, so the coupon isn't either
+        // Nothing is held for this cart, so coupon and store credit aren't either
         await releaseCoupon(sql, cartId)
+        await releaseCredit(sql, cartId)
         throw error
       }
       await holdCouponUntil(sql, cartId, started.hold.expiresAt)
       await noteOrderSignals(sql, cartId, ip)
-      if (method === "cod") return await placeCashOrder(container, sql, started)
+      if (!started.attempt.provider) return await placeOrder(container, sql, started)
       return await withRazorpay(container, started, now)
     })
   } catch (error) {
@@ -145,13 +147,13 @@ async function refuseSecondOrder(sql: Sql, hold: Hold | undefined): Promise<void
   if (await acceptedPayment(sql, hold.id)) throw alreadyPaid()
 }
 
-/** What was started, with the order as far as it is made. Null when this cart has no cash order. */
-async function cashOrderOf(sql: Sql, cartId: string): Promise<StartedPayment | null> {
+/** What was started, with the order as far as it is made. Null when this cart has no order that was placed without Razorpay. */
+async function placedOrderOf(sql: Sql, cartId: string): Promise<StartedPayment | null> {
   const hold = await holdOfCart(sql, cartId)
   if (hold?.status !== "confirming" && hold?.status !== "converted") return null
   const [accepted] = await sql<{ id: string; display_id: number | null }>(
     `select a.id, o.display_id from checkout_attempt a
-     left join "order" o on o.id = ? and not o.is_draft_order where a.hold_id = ? and a.status = 'accepted' and a.method = 'cod'`,
+     left join "order" o on o.id = ? and not o.is_draft_order where a.hold_id = ? and a.status = 'accepted' and a.provider is null`,
     [hold.orderId, hold.id],
   )
   const attempt = accepted && (await attemptById(sql, accepted.id))
@@ -162,10 +164,10 @@ async function cashOrderOf(sql: Sql, cartId: string): Promise<StartedPayment | n
 }
 
 /**
- * Cash on delivery (Task 6.8; Flow C, CO-07): the tap itself is the order. `checkedTotals` has just checked the rules for cash once more. From
+ * Cash on delivery (Task 6.8; Flow C, CO-07), or store credit that pays for everything (Task 7.3): the tap itself is the order. `checkedTotals` has just checked the rules for cash once more. From
  * "accepted" on it is finished like a paid one, by us or by the minute job.
  */
-async function placeCashOrder(
+async function placeOrder(
   container: MedusaContainer,
   sql: Sql,
   { hold, attempt }: { hold: Hold; attempt: Attempt },
@@ -176,10 +178,12 @@ async function placeCashOrder(
       [attempt.id],
     )
     if (!(await moveHold(tx, hold.id, ["active"], "confirming"))) throw tryAgain()
+    // The minute job may have to finish it: until then nobody else gets the credit
+    await keepCredit(tx, hold.cartId)
   })
   await finishOrLeave(container, hold.id)
-  const placed = await cashOrderOf(sql, hold.cartId)
-  if (!placed) throw new Error(`Cash order of hold ${hold.id} is gone`)
+  const placed = await placedOrderOf(sql, hold.cartId)
+  if (!placed) throw new Error(`The order of hold ${hold.id} is gone`)
   return placed
 }
 
@@ -269,7 +273,7 @@ async function setAside(
             holdId: current.hold.id,
             cartId,
             method,
-            amountPaise: totals.grand_total_paise,
+            amountPaise: totals.to_pay_paise,
             version: totals.version,
             ...takeSnapshot(totals, current.lines, details),
             replacedUntil: old?.expiresAt ?? null,
@@ -281,6 +285,14 @@ async function setAside(
             attemptId: attempt.id,
             method,
           })
+          const credit = {
+            cartId,
+            customerId: person.customerId,
+            amountPaise: totals.store_credit?.used_paise ?? 0,
+            until: current.hold.expiresAt,
+          }
+          // Used in another cart since the total was worked out: the next tap shows the new total
+          if (!(await holdCredit(tx, credit))) throw tryAgain()
           return { ...current, attempt }
         })
         if (goesOn) return made

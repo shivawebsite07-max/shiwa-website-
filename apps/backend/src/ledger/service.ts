@@ -7,7 +7,14 @@ import { MedusaError } from "@medusajs/framework/utils"
 import type { Sql } from "../lib/db"
 import { letterId } from "../lib/letter-id"
 import { assertPaise, type Paise } from "../lib/money"
-import { cashPayment, DIRECTIONS, REVERSIBLE, type Direction, type LedgerType } from "./types"
+import {
+  cashPayment,
+  creditPayment,
+  DIRECTIONS,
+  REVERSIBLE,
+  type Direction,
+  type LedgerType,
+} from "./types"
 
 /** Who caused the row. A webhook, a job and a customer count as the system */
 export type By = { user: string } | "system"
@@ -27,6 +34,8 @@ export type Entry = {
   reason?: string | null
   correlationId?: string | null
   occurredAt: Date
+  /** Only for issued store credit */
+  expiresAt?: Date | null
 }
 
 /** More would go back than came in. Nothing was changed. */
@@ -34,6 +43,14 @@ export class TooMuchBack extends Error {
   override name = "TooMuchBack"
   constructor(readonly paymentId: string) {
     super(`More than was paid can't go back (payment ${paymentId})`)
+  }
+}
+
+/** The customer hasn't got so much store credit. Nothing was changed. */
+export class TooMuchCredit extends Error {
+  override name = "TooMuchCredit"
+  constructor() {
+    super("More store credit than there is can't be used")
   }
 }
 
@@ -50,7 +67,7 @@ async function add(
   const direction = entry.opposite ? (usual === "+" ? "-" : "+") : usual
   const rows = await sql(
     `insert into money_ledger (id, type, direction, amount_paise, order_id, payment_id, refund_id, customer_id, reference, created_by,
-       created_by_id, reason, correlation_id, reverses, occurred_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       created_by_id, reason, correlation_id, reverses, occurred_at, expires_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      on conflict (type, reference) do nothing returning id`,
     [
       letterId("mled"),
@@ -68,6 +85,7 @@ async function add(
       entry.correlationId ?? null,
       entry.reverses ?? null,
       entry.occurredAt,
+      entry.expiresAt ?? null,
     ],
   )
   return rows.length > 0
@@ -104,11 +122,41 @@ async function open(
 
 type Plain = Exclude<
   LedgerType,
-  "payment_captured" | "cod_receivable" | "refund" | "store_credit_issued"
+  "payment_captured" | "cod_receivable" | "refund" | "store_credit_issued" | "store_credit_used"
 >
 
+/** Changes what a customer has as credit. The database refuses to use more than there is, whoever asks at the same moment. */
+async function changeCredit(
+  sql: Sql,
+  customerId: string,
+  amountPaise: Paise,
+  what: "issued" | "used",
+): Promise<void> {
+  const amount = assertPaise(amountPaise)
+  try {
+    if (what === "issued") {
+      await sql(
+        `insert into store_credit_account (customer_id, issued_paise) values (?, ?)
+         on conflict (customer_id) do update set issued_paise = store_credit_account.issued_paise + excluded.issued_paise, updated_at = now()`,
+        [customerId, amount],
+      )
+      return
+    }
+    const rows = await sql(
+      "update store_credit_account set used_paise = used_paise + ?, updated_at = now() where customer_id = ? returning customer_id",
+      [amount, customerId],
+    )
+    if (rows.length === 0) throw new TooMuchCredit()
+  } catch (error) {
+    if ((error as { constraint?: string }).constraint === "store_credit_account_not_more") {
+      throw new TooMuchCredit()
+    }
+    throw error
+  }
+}
+
 export const LedgerService = {
-  /** Fees, charges, remittances, disputes, used credit, adjustments: everything that doesn't touch the balance of a payment */
+  /** Fees, charges, remittances, disputes, adjustments: everything that doesn't touch the balance of a payment */
   post: (sql: Sql, entry: Entry & { type: Plain }): Promise<boolean> => add(sql, entry),
 
   /** Money has arrived at the gateway, for an order or not. */
@@ -175,7 +223,36 @@ export const LedgerService = {
     if (paymentId) {
       await change(sql, { paymentId, amountPaise }, "credited_paise = credited_paise + ?")
     }
+    await changeCredit(sql, entry.customerId, amountPaise, "issued")
     return true
+  },
+
+  /** An order is paid with store credit. From then on it is a payment like any other: what goes back is limited to it. */
+  async useCredit(
+    sql: Sql,
+    entry: { customerId: string; orderId: string; amountPaise: Paise; occurredAt: Date },
+  ): Promise<boolean> {
+    const paymentId = creditPayment(entry.orderId)
+    const added = await add(sql, {
+      ...entry,
+      type: "store_credit_used",
+      paymentId,
+      reference: entry.orderId,
+    })
+    if (!added) return false
+    await changeCredit(sql, entry.customerId, entry.amountPaise, "used")
+    await open(sql, { ...entry, paymentId }, entry.orderId)
+    return true
+  },
+
+  /** Credit that nobody can use any more: it has expired, or the account was deleted */
+  async endCredit(
+    sql: Sql,
+    entry: { customerId: string; amountPaise: Paise; reference: string; reason: string },
+  ): Promise<boolean> {
+    const added = await add(sql, { ...entry, type: "store_credit_used", occurredAt: new Date() })
+    if (added) await changeCredit(sql, entry.customerId, entry.amountPaise, "used")
+    return added
   },
 
   /** Takes back a wrong row with one the other way. Null for an unknown row, false when it was done before. */

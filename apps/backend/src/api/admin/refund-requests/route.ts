@@ -1,6 +1,6 @@
 /**
  * GET /admin/refund-requests?status=open&order_id=: money that must go back, or has gone back (Tasks 6.6, 7.2; AD-16).
- * POST { key, order_id, type, pieces | amount_paise | undelivered, note }: staff ask for a refund. It is sent only after somebody has approved
+ * POST { key, order_id, type, pieces | amount_paise | undelivered, as_store_credit, note }: staff ask for a refund. It is sent only after somebody has approved
  * it. The same `key` again gives the same refund, so a double tap asks once.
  */
 import type { MedusaRequest, MedusaResponse } from "@medusajs/framework/http"
@@ -36,12 +36,22 @@ const bodySchema = z.strictObject({
     .max(100)
     .optional(),
   amount_paise: z.number().int().min(100, "is at least ₹1").max(1_000_000_000).optional(),
+  as_store_credit: z.boolean().optional(),
   note,
 })
 
 export async function POST(req: MedusaRequest, res: MedusaResponse): Promise<void> {
-  const { order_id: orderId, amount_paise: amountPaise, ...body } = parse(bodySchema, req.body)
+  const {
+    order_id: orderId,
+    amount_paise: amountPaise,
+    as_store_credit: asCredit,
+    ...body
+  } = parse(bodySchema, req.body)
   const who = { by: adminId(req) ?? "staff", isOwner: isOwner(req) }
-  const { id: made } = await requestByStaff(req.scope, { ...body, orderId, amountPaise }, who)
+  const { id: made } = await requestByStaff(
+    req.scope,
+    { ...body, orderId, amountPaise, asCredit },
+    who,
+  )
   res.json({ refund_request: await showRefund(sqlFrom(req.scope), made) })
 }

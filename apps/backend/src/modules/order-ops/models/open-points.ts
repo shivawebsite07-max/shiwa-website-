@@ -1,6 +1,6 @@
 import { model } from "@medusajs/framework/utils"
 
-import { REFUND_STATUSES, REFUND_TYPES } from "../../../refunds/rules"
+import { REFUND_STATUSES, REFUND_TYPES, REFUND_WAYS } from "../../../refunds/rules"
 
 /**
  * Something in the checkout that a person should know or decide (Task 6.6; ADR 0024, 1.1). Holds ids only, nothing about a person.
@@ -14,6 +14,7 @@ export const CheckoutException = model.define(
       "paid_but_sold",
       "paid_too_late",
       "paid_coupon_used",
+      "paid_credit_used",
       "payment_mismatch",
       "unknown_payment",
       "order_total_differs",
@@ -47,13 +48,21 @@ export const RefundRequest = model.define(
       "paid_but_sold",
       "paid_too_late",
       "paid_coupon_used",
+      "paid_credit_used",
       "order_cancelled",
       "returned",
       "undelivered",
       "goodwill",
     ]),
     note: model.text().nullable(),
+    /** Who holds the money: "razorpay", "cash" (it came from the courier) or "store_credit" */
     provider: model.text(),
+    /** How it goes back. Null: the customer of a cash order hasn't chosen yet */
+    way: model.enum([...REFUND_WAYS]).nullable(),
+    /** An order that was paid in two ways goes back in two. This row belongs to that one, which is approved for both */
+    part_of: model.text().nullable(),
+    /** Whose store credit it becomes */
+    credit_customer_id: model.text().nullable(),
     /** As in the ledger */
     payment_id: model.text(),
     order_id: model.text().nullable(),
@@ -90,6 +99,9 @@ export const RefundRequest = model.define(
     failed_refund_ids: model.json(),
     /** The bank's number */
     utr: model.text().nullable(),
+    /** For a cash order: who has compared the name of the account with the buyer's */
+    payout_checked_by: model.text().nullable(),
+    payout_checked_at: model.dateTime().nullable(),
     last_error: model.text().nullable(),
   },
 )

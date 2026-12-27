@@ -10,6 +10,9 @@
 - [x] 7.2 Refunds (27 Dec 2026): ADR 0035, runbook 5. The shop now sends money back itself: paid twice, too late or cancelled without asking anybody, everything else after an approval (two people above ₹2,500, for goodwill and own amounts).
   A refund can't go out twice: one key, Razorpay is asked first, and the database refuses more than was paid. Failed ones are tried again after 30 minutes and 6 hours. Every hour the shop compares its refunds with Razorpay's and finds
   those that somebody made in the dashboard. The owner gets a list every morning, the customer a message when the money is on its way. Pages for the staff come in Phase 11, the credit note in 8.1.
+- [x] 7.3 Money back for cash orders, and store credit (27 Dec 2026): ADR 0036, runbook 6. A customer who paid in cash chooses store credit (there at once), UPI or a bank account in our own form. The account is encrypted, only the owner can open it, and it is
+  deleted in the same step in which the owner enters the bank's number. Store credit pays for all or a part of the next order, online or in cash; it can't be used twice, never expires (a setting), and ends with the account. An order that was paid in two ways gives
+  the credit back first. Pages: customers in Phase 13, staff in Phase 11.
 
 **Phase 6 · Payments and order integrity.** Started on 24 Dec 2026.
 - [x] 6.1 Design (no code): `docs/adr/0024-checkout-hold-confirmation.md`, accepted. The owner agreed to its three

@@ -22,8 +22,11 @@ In the shop's list of refunds, choose "Try again" (`POST /admin/refund-requests/
 
 ## Step 3: It still fails
 The customer's account may be closed. Then:
-1. Ask the customer what they would like: store credit, or a transfer to another account (Task 7.3). Never let them send account numbers by chat.
-2. Refuse the failed refund with the reason ("account closed, paid as …"). Only then is the money free for the other way.
+1. Ask the customer whether they want store credit instead. It needs an account in the shop. Never let them send account numbers by chat.
+2. Refuse the failed refund with the reason ("account closed, given as store credit"). Only then is the money free for the other way.
+3. Ask for a new refund with `as_store_credit: true`. Once it is approved, the customer has the credit at once.
+
+No store credit wanted? Then ask Razorpay's support what is possible for this payment.
 
 ## Sent by hand after all?
 If you have made the refund in Razorpay's dashboard, tell the shop its id (`rfnd_…`): `POST /admin/refund-requests/:id/done`. The shop asks Razorpay whether it is true.

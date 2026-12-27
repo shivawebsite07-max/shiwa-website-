@@ -39,3 +39,10 @@ export const REVERSIBLE = [
 /** Cash that the courier collects is a "payment" too, so the same rules protect it */
 export const cashPayment = (orderId: string): string => `cod:${orderId}`
 export const isCash = (paymentId: string): boolean => paymentId.startsWith("cod:")
+/** So is store credit that was used for an order (Task 7.3) */
+export const creditPayment = (orderId: string): string => `credit:${orderId}`
+export const isCredit = (paymentId: string): boolean => paymentId.startsWith("credit:")
+
+/** From when on new credit ends. Fixed when it is given, so a changed setting never shortens what somebody has already. 0 days: never. */
+export const creditEnds = (days: number, from: Date): Date | null =>
+  days === 0 ? null : new Date(from.getTime() + days * 24 * 60 * 60 * 1000)

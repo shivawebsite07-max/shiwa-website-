@@ -209,6 +209,14 @@ medusaIntegrationTestRunner({
           promo_codes: ["X"],
           region_id: "reg_x",
         },
+        "POST /store/carts/:id/store-credit": { use: true },
+        "POST /store/orders/:id/money-back": {
+          refund_id: "rreq_x",
+          way: "bank",
+          name: "Asha Kumari",
+          account_number: "001234567890",
+          ifsc: "HDFC0001234",
+        },
         "POST /store/carts/:id/line-items": {
           variant_id: shop().variantId,
           quantity: 1,

@@ -43,7 +43,7 @@ type Claimed = RefundRow | "none" | "too_much"
 const claim = (container: MedusaContainer, id: string | null): Promise<Claimed> =>
   inTransaction(container, async (sql) => {
     const [due] = await sql<{ id: string; paymentId: string }>(
-      `select id, payment_id as "paymentId" from refund_request where provider = ? and status in ('approved', 'failed', 'started')
+      `select id, payment_id as "paymentId" from refund_request where provider = ? and way = 'original' and status in ('approved', 'failed', 'started')
          and next_try_at <= now() and id = coalesce(?, id) order by next_try_at, id limit 1 for update skip locked`,
       [RAZORPAY, id],
     )
@@ -292,7 +292,7 @@ async function requestOf(
   requestId: string | null,
 ): Promise<RefundRow | undefined> {
   const [found] = await sql<{ id: string }>(
-    `select id from refund_request where payment_id = ? and provider = ? and (id = ? or gateway_refund_id = ?
+    `select id from refund_request where payment_id = ? and provider = ? and way = 'original' and (id = ? or gateway_refund_id = ?
        or (?::text is null and sent_at is null and gateway_refund_id is null and status in ('approved', 'started', 'failed')
          and amount_paise = ? and ? <> 'failed'
          and not exists (select 1 from money_ledger l where l.type = 'refund' and l.reference = ?)))

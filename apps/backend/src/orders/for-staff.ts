@@ -18,7 +18,7 @@ export type StaffFilter = {
 
 const FROM = `from order_ops s left join "order" o on o.id = s.order_id left join checkout_attempt a on a.id = s.attempt_id`
 const COLUMNS = `s.order_id, o.display_id, s.status, s.payment_method, s.review_reasons, s.review_cleared_at, s.review_cleared_by,
-  s.placed_at, s.created_at, (a.snapshot->>'grand_total_paise')::float8 as total_paise`
+  s.placed_at, s.created_at, (a.snapshot->>'grand_total_paise')::float8 as total_paise, a.amount_paise::float8 as to_pay_paise`
 type Row = { order_id: string; display_id: number | null; status: OrderStatus }
 const named = <T extends Row>({ display_id, ...row }: T) => ({
   ...row,

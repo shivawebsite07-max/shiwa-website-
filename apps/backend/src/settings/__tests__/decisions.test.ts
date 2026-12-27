@@ -44,6 +44,7 @@ const WHERE: Record<string, string[]> = {
   "Return window": ["returns.return_window_days"],
   "Damage / wrong-item report window": ["returns.damage_report_hours"],
   "Change-of-mind reverse-pickup fee": ["returns.reverse_pickup_fee_paise"],
+  "Store credit ends after": ["returns.store_credit_valid_days"],
   "QC weight tolerance": ["order_checks.qc_weight_tolerance_dg"],
   "Single-approver refund limit": ["returns.refund_single_approver_limit_paise"],
   "Packing video required above": ["returns.packing_video_above_paise"],

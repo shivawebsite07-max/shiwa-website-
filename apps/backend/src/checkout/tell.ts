@@ -19,7 +19,7 @@ import { orderNumber } from "../orders/find-for-tracking"
 import { showDay } from "../shipping/dates"
 import { paymentById, RETURNED, type Returned } from "./gateway-payments"
 import { showOrder } from "./make-order"
-import type { Snapshot } from "./snapshot"
+import { toPayIn, type Snapshot } from "./snapshot"
 
 /** Emitted when an order counts, with { id }. Subscribers must bear it twice. */
 export const ORDER_CONFIRMED = "order.confirmed"
@@ -116,7 +116,8 @@ export async function announceOrder(container: MedusaContainer, holdId: string):
     params: {
       name: callName(contact.name),
       number: contact.number,
-      amount_paise: snapshot.grand_total_paise,
+      // What was paid in all, or what the courier will ask for
+      amount_paise: method === "online" ? snapshot.grand_total_paise : toPayIn(snapshot),
       delivery: deliveryText(snapshot),
     },
     // The hold has only letters in its id. A key may not have ten digits in a row
@@ -255,6 +256,7 @@ const SEND_BACK: Record<Returned, string> = {
   sold_out: "A payment came too late and the piece is sold: the money goes back",
   too_late: "A payment was started after its order had closed: the money goes back",
   coupon_used: "A payment came late and its coupon was used up by then: the money goes back",
+  credit_used: "A payment came late and its store credit was used up by then: the money goes back",
 }
 
 export const refundHint = (paymentId: string, amount: Paise): string =>

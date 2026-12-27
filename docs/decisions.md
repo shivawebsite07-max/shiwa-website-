@@ -143,6 +143,8 @@ The owner approved the plan for Tasks 7.1 to 7.5 in one go ("All five in order")
 - **A second return on the same order is possible** while the 7 days run. New moves for the PRD's status list (section 10): built in Task 7.4.
 - **Cash from couriers:** the owner gets an alert when it hasn't arrived 10 days after the delivery (setting).
 - **Two people for a refund above ₹2,500:** the one who asks can't approve. All refunds of an order count together. A second person needs their own staff login before launch.
+- **An order paid with store credit and money** (built in 7.3, ADR 0036): when a piece comes back, first the credit part comes back as credit, the rest as money the way it was paid. An own rule of the build, not asked; the owner can change it.
+- **Store credit ends with the account:** whoever deletes their account loses what is left. The page must say so before they confirm.
 - **Store credit counts as a way of paying, not as a discount** (so GST stays on the full price). Placeholder until the CA confirms it.
 
 ---
@@ -239,6 +241,7 @@ All defaults below, including the "Suggested" ones, were agreed on 21 Dec 2026. 
 | Return window | 7 days from delivery | Decision 12 |
 | Damage / wrong-item report window | 48 hours from delivery | §21 |
 | Change-of-mind reverse-pickup fee | ₹99 | §21 / C9 |
+| Store credit ends after | never (0 days). A change counts only for credit given afterwards | Q3 |
 | QC weight tolerance | ±0.5 g | §11 |
 | Single-approver refund limit | ₹2,500 | Decision 13 |
 | Packing video required above | ₹2,000 | Decision 14 |
@@ -270,7 +273,7 @@ The draft answers were agreed on 21 Dec 2026. The blanks (Q6, Q7, Q10) still nee
 |---|---|---|---|
 | Q1 | Is the free-shipping threshold checked before or after coupon discounts? | After discounts. The saving for paying online isn't counted (ADR 0020) | Built (5.3, 5.5) |
 | Q2 | Can a coupon be combined with the prepaid saving? | Yes, one coupon + prepaid saving; no coupon stacking (owner approved the plan of Task 5.5, 23 Dec 2026) | Built (5.5) |
-| Q3 | Does store credit expire? | No expiry | Phase 7 |
+| Q3 | Does store credit expire? | No expiry (a setting, ADR 0036) | Built (7.3) |
 | Q4 | How is shipping, the COD fee and gift wrap taxed (HSN/SAC and rate)? | Same rate as the jewellery (3%) until the CA says otherwise | Before Phase 8 (CA) |
 | Q5 | Invoice number format | `SJ/26-27/000001` (16 characters max) | Phase 8 (CA) |
 | Q6 | GSTIN, legal business name and entity type | GSTIN 07AHFPM2872A1ZM (check digit verified; PAN type P = individual), name "Shiva Jewel's", Proprietorship; address 324, Ground Floor, Nawada Bazar, Najafgarh, New Delhi 110043 (owner, 22 Dec 2026). Owner confirmed the GST certificate's "Legal Name" is the same | Phase 2A (policy pages, payment KYC) |

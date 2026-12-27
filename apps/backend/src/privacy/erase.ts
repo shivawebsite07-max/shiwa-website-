@@ -11,7 +11,8 @@ import { endHoldsOf } from "../checkout/expire-holds"
 import { forgetGiftWraps } from "../checkout/gift-wrap"
 import { forgetHoldsOf } from "../checkout/holds"
 import { forgetChecksOf, phoneHash } from "../checkout/signals"
-import { sqlFrom } from "../lib/db"
+import { forgetCreditOf } from "../checkout/store-credit"
+import { inTransaction, sqlFrom } from "../lib/db"
 import { requireEnv } from "../lib/env"
 import { errorNote } from "../lib/error-note"
 import { alertOwner } from "../lib/owner-alerts"
@@ -84,6 +85,7 @@ async function work(container: MedusaContainer, request: ErasureRow): Promise<vo
   await forgetChecksOf(sqlFrom(container), customerIds, person?.contacts ?? [])
   await forgetCouponsOf(sqlFrom(container), customerIds, person?.contacts ?? [])
   await forgetGiftWraps(sqlFrom(container), { customerIds })
+  await inTransaction(container, (sql) => forgetCreditOf(sql, customerIds))
   const carts = await eraseCarts(container, customerIds)
   // Nothing new can be bought from here on. An order that slipped in keeps its address: the nightly job tries again
   // until it is delivered, and the owner hears of it.

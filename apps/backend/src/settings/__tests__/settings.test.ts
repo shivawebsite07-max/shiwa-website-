@@ -42,6 +42,7 @@ describe("settings (Task 5.1, AD-13, AD-22)", () => {
       return_window_days: 7,
       damage_report_hours: 48,
       reverse_pickup_fee_paise: 9_900,
+      store_credit_valid_days: 0,
       refund_single_approver_limit_paise: 250_000,
       packing_video_above_paise: 200_000,
     })

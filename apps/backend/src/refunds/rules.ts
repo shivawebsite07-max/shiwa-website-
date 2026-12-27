@@ -21,6 +21,10 @@ export const REFUND_STATUSES = [
 ] as const
 export type RefundStatus = (typeof REFUND_STATUSES)[number]
 
+/** `original`: the way it was paid online. A cash customer chooses one of the others (Task 7.3) */
+export const REFUND_WAYS = ["original", "store_credit", "upi", "bank"] as const
+export type RefundWay = (typeof REFUND_WAYS)[number]
+
 /**
  * - `none`: the shop's own rules say so. The owner sees them in a daily list
  * - `one`: one person who may approve, also the one who asked
@@ -56,6 +60,10 @@ export function approvalFor(
       return "two"
   }
 }
+
+const STRICT: readonly Approval[] = ["none", "one", "two"]
+export const strictest = (a: Approval, b: Approval): Approval =>
+  STRICT.indexOf(a) > STRICT.indexOf(b) ? a : b
 
 /** Why this person can't approve, or null */
 export function refuseApprover(

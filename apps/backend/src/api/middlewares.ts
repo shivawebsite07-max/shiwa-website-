@@ -174,6 +174,10 @@ export default defineMiddlewares({
     },
     { matcher: "/admin/payment-events", middlewares: [ownerOnly] },
     { matcher: "/admin/ledger", middlewares: [ownerOnly] },
+    // Bank details of customers, and money that the owner sends by hand (Task 7.3)
+    { matcher: "/admin/refund-requests/:id/account", middlewares: [ownerOnly] },
+    { matcher: "/admin/refund-requests/:id/account/check", middlewares: [ownerOnly] },
+    { matcher: "/admin/refund-requests/:id/paid-out", middlewares: [ownerOnly] },
     { matcher: "/admin/ledger/{*splat}", middlewares: [ownerOnly] },
     { matcher: "/admin/shop-settings", middlewares: [ownerOnly] },
     { matcher: "/admin/shop-settings/{*splat}", middlewares: [ownerOnly] },

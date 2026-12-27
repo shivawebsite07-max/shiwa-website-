@@ -194,6 +194,9 @@ export type CheckoutTotals = {
   grand_total_paise: number
   coupon: { code: string; label: string; free_delivery: boolean } | null
   online_saving_text: string | null
+  /** Null for a guest. The checkout of Phase 13 offers it; it is a way of paying, not a discount */
+  store_credit: { available_paise: number; chosen: boolean; used_paise: number } | null
+  to_pay_paise: number
   warnings: { code: string; text: string; blocking: boolean; line_id?: string }[]
   can_pay: boolean
 }

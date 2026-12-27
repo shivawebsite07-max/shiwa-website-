@@ -195,6 +195,12 @@ export const GROUPS: Group[] = [
         hint: "Normally 2500. Above it, two people",
       },
       {
+        name: "store_credit_valid_days",
+        label: "Store credit ends after (days)",
+        kind: "number",
+        hint: "0: never. A change counts only for credit that is given afterwards",
+      },
+      {
         name: "packing_video_above_paise",
         label: "Packing video for orders above (₹)",
         kind: "rupees",

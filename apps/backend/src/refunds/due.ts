@@ -10,6 +10,7 @@ import { alertOwner } from "../lib/owner-alerts"
 import { razorpayFrom } from "../lib/razorpay"
 import { orderNumber } from "../orders/find-for-tracking"
 import { recordRun, type Found } from "../reconciliation/runs"
+import type { RefundWay } from "./rules"
 import { sendRefund, takeRefund } from "./send"
 
 /** Emitted when the money is on its way for good, with { id }. Task 8.1 writes the credit note. Subscribers must bear it twice. */
@@ -48,9 +49,10 @@ async function tellRefund(container: MedusaContainer, id: string): Promise<void>
     amountPaise: Paise
     reference: string | null
     number: number | null
+    way: RefundWay
   }>(
     `select r.order_id as "orderId", p.attempt_id as "attemptId", r.amount_paise::float8 as "amountPaise",
-       coalesce(r.utr, r.gateway_refund_id) as reference, o.display_id as number from refund_request r
+       coalesce(r.utr, r.gateway_refund_id) as reference, r.way, o.display_id as number from refund_request r
      left join gateway_payment p on p.payment_id = r.payment_id
      left join "order" o on o.id = r.order_id and not o.is_draft_order where r.id = ?`,
     [id],
@@ -65,7 +67,7 @@ async function tellRefund(container: MedusaContainer, id: string): Promise<void>
         name: callName(contact.name),
         amount_paise: row.amountPaise,
         number: row.number === null ? null : orderNumber(row.number),
-        to: "original",
+        to: row.way,
         reference: row.reference ?? id,
       },
       key: `refund-processed:${id}`,
@@ -128,10 +130,13 @@ export async function tellOwnerAboutRefunds(
     status: string
     amountPaise: Paise
     automatic: boolean
+    /** A cash customer has given an account and waits for the money */
+    toSend: boolean
   }>(
-    `select id, reason, status, amount_paise::float8 as "amountPaise", approval = 'none' as automatic from refund_request
-     where (approval = 'none' and created_at >= ?::timestamptz - interval '1 day') or status = 'requested'
-       or (status = 'failed' and next_try_at is null) order by created_at`,
+    `select r.id, r.reason, r.status, r.amount_paise::float8 as "amountPaise", r.approval = 'none' as automatic, p.id is not null as "toSend"
+     from refund_request r left join payout_account p on p.refund_request_id = r.id
+     where (r.approval = 'none' and r.created_at >= ?::timestamptz - interval '1 day') or r.status = 'requested'
+       or (r.status = 'failed' and r.next_try_at is null) or p.id is not null order by r.created_at`,
     [now],
   )
   if (rows.length === 0) return
@@ -158,6 +163,10 @@ export async function tellOwnerAboutRefunds(
         rows.filter(({ status }) => status === "requested"),
       ),
       ...lines(
+        "Cash orders: please send the money by UPI or bank transfer, runbook 6",
+        rows.filter(({ toSend }) => toSend),
+      ),
+      ...lines(
         "Failed, runbook 5",
         rows.filter(({ status }) => status === "failed"),
       ),
@@ -170,6 +179,7 @@ const WHY: Record<string, string> = {
   paid_but_sold: "paid late, piece sold",
   paid_too_late: "paid too late",
   paid_coupon_used: "paid late, coupon used up",
+  paid_credit_used: "paid late, store credit used up",
   order_cancelled: "order cancelled",
   returned: "piece returned",
   undelivered: "parcel came back",

@@ -315,7 +315,7 @@ medusaIntegrationTestRunner({
       const before = calls.length
       await expect(
         payments().refundPayment({ payment_id: done.id, amount: 1 } as never),
-      ).rejects.toThrow("aren't possible yet")
+      ).rejects.toThrow("own list of refunds")
       await payments().cancelPayment(done.id)
       expect(calls).toHaveLength(before)
     })

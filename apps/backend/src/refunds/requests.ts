@@ -6,8 +6,9 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 
 import type { Snapshot } from "../checkout/snapshot"
-import { balanceOf } from "../ledger/service"
-import { inTransaction, type Sql } from "../lib/db"
+import { balanceOf, LedgerService, TooMuchBack } from "../ledger/service"
+import { creditEnds, isCash, isCredit } from "../ledger/types"
+import { inTransaction, sqlFrom, type Sql } from "../lib/db"
 import { letterId } from "../lib/letter-id"
 import { assertPaise, formatINR, type Paise } from "../lib/money"
 import { alertOwner } from "../lib/owner-alerts"
@@ -17,8 +18,10 @@ import {
   approvalFor,
   refuseApprover,
   type Approval,
+  strictest,
   type RefundStatus,
   type RefundType,
+  type RefundWay,
 } from "./rules"
 
 export type RefundReason =
@@ -26,17 +29,28 @@ export type RefundReason =
   | "paid_but_sold"
   | "paid_too_late"
   | "paid_coupon_used"
+  | "paid_credit_used"
   | "order_cancelled"
   | "returned"
   | "undelivered"
   | "goodwill"
+
+/** Who has the money. It follows from the id of the payment (src/ledger/types.ts) */
+export type Provider = "razorpay" | "cash" | "store_credit"
+export const providerOf = (paymentId: string): Provider =>
+  isCredit(paymentId) ? "store_credit" : isCash(paymentId) ? "cash" : "razorpay"
 
 export type RefundRow = {
   id: string
   key: string
   type: RefundType
   reason: RefundReason
-  provider: string
+  provider: Provider
+  /** Null: the customer of a cash order hasn't chosen yet */
+  way: RefundWay | null
+  /** The other part of the same refund, for an order that was paid in two ways */
+  partOf: string | null
+  creditCustomerId: string | null
   paymentId: string
   orderId: string | null
   amountPaise: Paise
@@ -54,7 +68,7 @@ export type RefundRow = {
   startedAt: Date | null
   pieces: Piece[]
 }
-const COLUMNS = `id, key, type, reason, provider, payment_id as "paymentId", order_id as "orderId", amount_paise::float8 as "amountPaise",
+const COLUMNS = `id, key, type, reason, provider, way, part_of as "partOf", credit_customer_id as "creditCustomerId", payment_id as "paymentId", order_id as "orderId", amount_paise::float8 as "amountPaise",
   computed_amount_paise::float8 as "computedPaise", approval, status, requested_by as "requestedBy", approved_by as "approvedBy", failures,
   attempts, gateway_refund_id as "gatewayRefundId", failed_refund_ids as "failedRefundIds", sent_at as "sentAt", started_at as "startedAt", pieces`
 
@@ -86,10 +100,11 @@ export type NewRequest = {
   key: string
   type: RefundType
   reason: RefundReason
-  provider: string
   paymentId: string
   orderId: string | null
   amountPaise: Paise
+  /** Whose store credit it becomes, instead of going back the way it was paid (Task 7.4: the customer's choice for a return) */
+  creditTo?: string | null
   /** What the shop worked out. Null: there is nothing to work out (goodwill) */
   computedPaise: Paise | null
   pieces?: readonly Piece[]
@@ -97,11 +112,14 @@ export type NewRequest = {
   /** Null: the shop itself */
   requestedBy: string | null
 }
+/** For a part of a refund: the first one, and what the whole refund needs */
+type PartOf = { partOf: string | null; approval: Approval }
 
 /** Writes the request down, in the caller's transaction. The database refuses more than was paid. */
 export async function addRequest(
   sql: Sql,
   request: NewRequest,
+  part?: PartOf,
 ): Promise<{ row: RefundRow; isNew: boolean }> {
   // One after the other for each payment, so two requests can't both see enough money
   await balanceOf(sql, request.paymentId, { lock: true })
@@ -116,28 +134,33 @@ export async function addRequest(
     if (!same) throw refuse("This key was used before, for another refund.")
     return { row: known, isNew: false }
   }
-  const { refund_single_approver_limit_paise: limitPaise } = await readSetting(sql, "returns")
-  const before = await asked(
-    sql,
-    request.orderId ? "order_id" : "payment_id",
-    request.orderId ?? request.paymentId,
-  )
-  const approval = approvalFor(request.type, {
-    orderSumPaise: before + request.amountPaise,
-    limitPaise,
-    ownAmount: request.computedPaise !== null && request.computedPaise !== request.amountPaise,
-  })
+  const approval =
+    part?.approval ??
+    (await neededApproval(sql, {
+      ...request,
+      ownAmount: request.computedPaise !== null && request.computedPaise !== request.amountPaise,
+    }))
+  const provider = providerOf(request.paymentId)
+  const creditTo =
+    provider === "store_credit"
+      ? await creditUserOf(sql, request.paymentId)
+      : (request.creditTo ?? null)
+  const way = creditTo ? "store_credit" : provider === "razorpay" ? "original" : null
   const ready = approval === "none"
   const id = letterId("rreq")
   await sql(
-    `insert into refund_request (id, key, type, reason, provider, payment_id, order_id, amount_paise, computed_amount_paise, pieces, note,
-       approval, status, requested_by, next_try_at) values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?)`,
+    `insert into refund_request (id, key, type, reason, provider, way, part_of, credit_customer_id, payment_id, order_id, amount_paise,
+       computed_amount_paise, pieces, note, approval, status, requested_by, next_try_at)
+     values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ?, ?)`,
     [
       id,
       request.key,
       request.type,
       request.reason,
-      request.provider,
+      provider,
+      way,
+      part?.partOf ?? null,
+      creditTo,
       request.paymentId,
       request.orderId,
       assertPaise(request.amountPaise),
@@ -147,10 +170,147 @@ export async function addRequest(
       approval,
       ready ? "approved" : "requested",
       request.requestedBy,
-      ready ? new Date() : null,
+      ready && way === "original" ? new Date() : null,
     ],
   )
-  return { row: (await refundById(sql, id)) as RefundRow, isNew: true }
+  const row = (await refundById(sql, id)) as RefundRow
+  return { row: ready ? await settleCredit(sql, row) : row, isNew: true }
+}
+
+const neededApproval = async (
+  sql: Sql,
+  {
+    type,
+    orderId,
+    paymentId,
+    amountPaise,
+    ownAmount,
+  }: Pick<NewRequest, "type" | "orderId" | "paymentId" | "amountPaise"> & { ownAmount: boolean },
+): Promise<Approval> => {
+  const { refund_single_approver_limit_paise: limitPaise } = await readSetting(sql, "returns")
+  const before = await asked(sql, orderId ? "order_id" : "payment_id", orderId ?? paymentId)
+  return approvalFor(type, { orderSumPaise: before + amountPaise, limitPaise, ownAmount })
+}
+
+/** Whose credit has paid this order */
+async function creditUserOf(sql: Sql, paymentId: string): Promise<string> {
+  const [row] = await sql<{ id: string }>(
+    "select customer_id as id from money_ledger where type = 'store_credit_used' and payment_id = ?",
+    [paymentId],
+  )
+  if (!row) throw new Error(`${paymentId} isn't in the ledger`)
+  return row.id
+}
+
+/** Store credit needs no bank: once it is approved, the customer has it. Other refunds stay as they are. */
+export async function settleCredit(sql: Sql, row: RefundRow): Promise<RefundRow> {
+  if (row.status !== "approved" || row.way !== "store_credit" || !row.creditCustomerId) return row
+  const { store_credit_valid_days } = await readSetting(sql, "returns")
+  const now = new Date()
+  try {
+    await LedgerService.issueCredit(sql, {
+      customerId: row.creditCustomerId,
+      paymentId: row.paymentId,
+      orderId: row.orderId,
+      refundId: row.id,
+      amountPaise: row.amountPaise,
+      reference: row.id,
+      reason: row.reason,
+      occurredAt: now,
+      expiresAt: creditEnds(store_credit_valid_days, now),
+    })
+  } catch (error) {
+    if (error instanceof TooMuchBack) throw refuse("There isn't enough left of this payment.")
+    throw error
+  }
+  await sql(
+    "update refund_request set status = 'completed', done_at = now(), next_try_at = null, updated_at = now() where id = ?",
+    [row.id],
+  )
+  return (await refundById(sql, row.id)) as RefundRow
+}
+
+type Part = { paymentId: string; leftPaise: Paise }
+/** What the order was paid with, and how much of it can still go back. Store credit first: that is how a refund is shared out (ADR 0036). */
+async function partsOf(sql: Sql, orderId: string): Promise<Part[]> {
+  const rows = await sql<{ paymentId: string }>(
+    `select b.payment_id as "paymentId" from payment_balance b where b.order_id = ? and (b.payment_id like 'credit:%' or b.payment_id like 'cod:%'
+       or exists (select 1 from gateway_payment p where p.payment_id = b.payment_id and p.outcome = 'accepted'))
+     order by b.payment_id like 'credit:%' desc, b.payment_id`,
+    [orderId],
+  )
+  const parts: Part[] = []
+  for (const { paymentId } of rows) {
+    parts.push({ paymentId, leftPaise: await leftToRefund(sql, paymentId) })
+  }
+  return parts
+}
+
+export type OrderRefund = Omit<NewRequest, "paymentId" | "orderId"> & { orderId: string }
+
+/**
+ * A refund for an order, whatever it was paid with. Was it paid in two ways, it becomes two requests that are approved together: first the store
+ * credit comes back as credit, the rest goes back as money. Returns the first of them.
+ */
+export async function addOrderRefund(
+  sql: Sql,
+  request: OrderRefund,
+): Promise<{ row: RefundRow; isNew: boolean }> {
+  // One after the other for each order: `partsOf` locks its payments
+  const parts = await partsOf(sql, request.orderId)
+  const [known] = await sql<RefundRow>(`select ${COLUMNS} from refund_request where key = ?`, [
+    request.key,
+  ])
+  if (known) {
+    const [all] = await sql<{ paise: Paise }>(
+      "select sum(amount_paise)::float8 as paise from refund_request where id = ? or part_of = ?",
+      [known.id, known.id],
+    )
+    if (
+      all?.paise !== request.amountPaise ||
+      known.type !== request.type ||
+      known.orderId !== request.orderId
+    ) {
+      throw refuse("This key was used before, for another refund.")
+    }
+    return { row: known, isNew: false }
+  }
+  let open = request.amountPaise
+  const shares = parts.flatMap(({ paymentId, leftPaise }) => {
+    const amountPaise = Math.min(open, leftPaise)
+    open -= amountPaise
+    return amountPaise > 0 ? [{ paymentId, amountPaise }] : []
+  })
+  if (open > 0) throw refuse("That is more than what is left of this payment.")
+  const own = request.computedPaise !== null && request.computedPaise !== request.amountPaise
+  const [first, ...others] = shares
+  if (!first) throw wrong("Please enter the amount.")
+  const approval = await neededApproval(sql, {
+    ...request,
+    ...first,
+    amountPaise: request.amountPaise,
+    ownAmount: own,
+  })
+  // Which part of the amount the shop worked out can't be said for each share, so a share says itself what it is
+  const worked = (paise: Paise) => (own || request.computedPaise === null ? null : paise)
+  const one = await addRequest(
+    sql,
+    {
+      ...request,
+      ...first,
+      computedPaise: own ? request.computedPaise : worked(first.amountPaise),
+    },
+    { partOf: null, approval },
+  )
+  for (const [index, share] of others.entries()) {
+    const more = { ...share, computedPaise: worked(share.amountPaise), pieces: [] }
+    await addRequest(
+      sql,
+      { ...request, ...more, key: `${request.key}-${index + 2}` },
+      { partOf: one.row.id, approval },
+    )
+  }
+  return one
 }
 
 /** What can still be asked back from a payment */
@@ -181,6 +341,8 @@ export type StaffRequest = {
   pieces?: readonly Piece[] | undefined
   /** Only for goodwill, or when the owner wants another amount than the shop works out */
   amountPaise?: Paise | undefined
+  /** The customer wants store credit instead, for example because their bank account is closed */
+  asCredit?: boolean | undefined
   note: string
 }
 
@@ -191,37 +353,31 @@ export async function requestByStaff(
   { by, isOwner }: { by: string; isOwner: boolean },
 ): Promise<RefundRow> {
   const { row, isNew } = await inTransaction(container, async (sql) => {
-    const [order] = await sql<{ snapshot: Snapshot; paymentId: string | null; status: string }>(
-      `select a.snapshot, s.status, (select p.payment_id from gateway_payment p where p.order_id = s.order_id and p.outcome = 'accepted') as "paymentId"
-       from order_ops s join checkout_attempt a on a.id = s.attempt_id where s.order_id = ?`,
+    const [order] = await sql<{ snapshot: Snapshot; status: string }>(
+      `select a.snapshot, s.status from order_ops s join checkout_attempt a on a.id = s.attempt_id where s.order_id = ?`,
       [request.orderId],
     )
     if (!order) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Order was not found")
-    if (!order.paymentId) {
-      throw refuse("This order wasn't paid online, so nothing can go back through Razorpay.")
-    }
     if (request.undelivered && order.status !== "rto_received") {
       throw refuse("This parcel hasn't come back to us yet.")
     }
-    const computed = await compute(sql, order.snapshot, order.paymentId, request)
+    const [paid] = await sql("select 1 from payment_balance where order_id = ?", [request.orderId])
+    if (!paid) throw refuse("Nothing has been paid for this order yet, so nothing can go back.")
+    const computed = await compute(sql, order.snapshot, request)
     const amount = request.amountPaise ?? computed
     if (amount === null) throw wrong("Please enter the amount.")
     if (computed !== null && amount !== computed && !isOwner) {
       throw refuse("Only the owner can enter another amount than the shop works out.")
     }
-    if (amount > (await leftToRefund(sql, order.paymentId)) && !(await known(sql, request.key))) {
-      throw refuse("That is more than what is left of this payment.")
-    }
-    return addRequest(sql, {
+    return addOrderRefund(sql, {
       key: `staff-${request.key}`,
       type: request.type,
       reason: request.undelivered ? "undelivered" : "goodwill",
-      provider: "razorpay",
-      paymentId: order.paymentId,
       orderId: request.orderId,
       amountPaise: amount,
       computedPaise: computed,
       pieces: request.pieces ?? [],
+      creditTo: request.asCredit ? await accountOfOrder(sql, request.orderId) : null,
       note: request.note,
       requestedBy: by,
     })
@@ -230,31 +386,39 @@ export async function requestByStaff(
   return row
 }
 
-const known = async (sql: Sql, key: string): Promise<boolean> =>
-  (await sql("select 1 from refund_request where key = ?", [`staff-${key}`])).length > 0
-
 async function compute(
   sql: Sql,
   snapshot: Snapshot,
-  paymentId: string,
-  { undelivered, pieces, key }: StaffRequest,
+  { orderId, undelivered, pieces, key }: StaffRequest,
 ): Promise<Paise | null> {
   if (undelivered) {
-    const [again] = await sql<{ paise: Paise }>(
-      "select computed_amount_paise::float8 as paise from refund_request where key = ?",
-      [`staff-${key}`],
+    const [again] = await sql<{ paise: Paise | null }>(
+      `select sum(amount_paise)::float8 as paise from refund_request r where key = ? or part_of = (select id from refund_request where key = ?)`,
+      [`staff-${key}`, `staff-${key}`],
     )
-    return again?.paise ?? leftToRefund(sql, paymentId)
+    if (again?.paise) return again.paise
+    const parts = await partsOf(sql, orderId)
+    return parts.reduce((sum, { leftPaise }) => sum + leftPaise, 0)
   }
   if (!pieces?.length) return null
-  return valueOfPieces(snapshot, pieces, await piecesBack(sql, paymentId, `staff-${key}`))
+  return valueOfPieces(snapshot, pieces, await piecesBack(sql, orderId, `staff-${key}`))
+}
+
+/** Store credit belongs to an account, so a guest's order has nobody to give it to */
+export async function accountOfOrder(sql: Sql, orderId: string): Promise<string> {
+  const [row] = await sql<{ id: string }>(
+    `select c.id from "order" o join customer c on c.id = o.customer_id and c.has_account and c.deleted_at is null where o.id = ?`,
+    [orderId],
+  )
+  if (!row) throw refuse("This order has no account, so it can't have store credit.")
+  return row.id
 }
 
 /** Pieces whose money was asked back before, without the request with this key */
-export async function piecesBack(sql: Sql, paymentId: string, key: string): Promise<Piece[]> {
+export async function piecesBack(sql: Sql, orderId: string, key: string): Promise<Piece[]> {
   const rows = await sql<{ pieces: Piece[] }>(
-    "select pieces from refund_request where payment_id = ? and status <> 'rejected' and key <> ?",
-    [paymentId, key],
+    "select pieces from refund_request where order_id = ? and status <> 'rejected' and key <> ?",
+    [orderId, key],
   )
   return rows.flatMap(({ pieces }) => pieces)
 }
@@ -262,6 +426,10 @@ export async function piecesBack(sql: Sql, paymentId: string, key: string): Prom
 /** Tells the owner that a refund waits. Without names: it is a chat message. */
 export async function askForApproval(container: MedusaContainer, row: RefundRow): Promise<void> {
   if (row.status !== "requested") return
+  const [whole] = await sqlFrom(container)<{ paise: Paise }>(
+    "select sum(amount_paise)::float8 as paise from refund_request where id = ? or part_of = ?",
+    [row.id, row.id],
+  )
   const who = {
     none: "",
     one: "One person must approve it.",
@@ -270,43 +438,51 @@ export async function askForApproval(container: MedusaContainer, row: RefundRow)
   await alertOwner(container.resolve(ContainerRegistrationKeys.LOGGER), {
     severity: "info",
     key: `refund:asked:${row.id}`,
-    title: `A refund of ${formatINR(row.amountPaise)} waits for approval`,
+    title: `A refund of ${formatINR(whole?.paise ?? row.amountPaise)} waits for approval`,
     details: `Refund ${row.id}, order ${row.orderId ?? "none"}. ${who}`,
   })
 }
 
 type Decision = { by: string; isOwner: boolean }
 
-/** Null for an unknown one. Approving twice is the same as once. */
+/** Both parts of an order that was paid in two ways are decided together, with the first one */
+const onlyFirst = (row: RefundRow) => {
+  if (row.partOf) throw refuse(`This is a part of refund ${row.partOf}. Please decide that one.`)
+}
+const otherParts = (sql: Sql, id: string) =>
+  sql<{ id: string }>("select id from refund_request where part_of = ? order by id", [id])
+
+/** Null for an unknown one. Approving twice is the same as once. Store credit is there at once, money is sent by the minute job. */
 export const approveRefund = (container: MedusaContainer, id: string, { by, isOwner }: Decision) =>
   inTransaction(container, async (sql) => {
     const seen = await refundById(sql, id)
     if (!seen) return null
-    // First the payment, as everywhere, so two people can't wait for each other
+    onlyFirst(seen)
+    // First the payments, as everywhere, so two people can't wait for each other
+    if (seen.orderId) await partsOf(sql, seen.orderId)
     await balanceOf(sql, seen.paymentId, { lock: true })
     const row = (await refundById(sql, id, { lock: true })) as RefundRow
     if (row.status !== "requested") {
       if (row.approvedBy === by && row.status !== "rejected") return row
       throw refuse(`This refund is already ${row.status}.`)
     }
-    // Others may have been asked for since, and the limit counts them together
-    const { refund_single_approver_limit_paise: limitPaise } = await readSetting(sql, "returns")
-    const approval = approvalFor(row.type, {
-      orderSumPaise: await asked(
-        sql,
-        row.orderId ? "order_id" : "payment_id",
-        row.orderId ?? row.paymentId,
-      ),
-      limitPaise,
+    // Others may have been asked for since, and the limit counts them together. It never becomes less strict
+    const now = await neededApproval(sql, {
+      ...row,
+      amountPaise: 0,
       ownAmount: row.computedPaise !== null && row.computedPaise !== row.amountPaise,
     })
+    const approval = strictest(row.approval, now)
     const no = refuseApprover(approval, { by, requestedBy: row.requestedBy, isOwner })
     if (no) throw refuse(no)
-    await sql(
-      `update refund_request set status = 'approved', approval = ?, approved_by = ?, approved_at = now(), next_try_at = now(), updated_at = now()
-       where id = ?`,
-      [approval, by, id],
-    )
+    for (const part of [row, ...(await otherParts(sql, id))]) {
+      await sql(
+        `update refund_request set status = 'approved', approval = ?, approved_by = ?, approved_at = now(),
+           next_try_at = case when way = 'original' then now() end, updated_at = now() where id = ?`,
+        [approval, by, part.id],
+      )
+      await settleCredit(sql, (await refundById(sql, part.id)) as RefundRow)
+    }
     return (await refundById(sql, id)) as RefundRow
   })
 
@@ -323,11 +499,15 @@ export const rejectRefund = (
     if (!["requested", "failed"].includes(row.status)) {
       throw refuse(`This refund is already ${row.status}.`)
     }
-    await sql(
-      `update refund_request set status = 'rejected', rejected_by = ?, rejected_at = now(), reject_reason = ?, next_try_at = null, updated_at = now()
-       where id = ?`,
-      [by, reason, id],
-    )
+    if (row.status === "requested") onlyFirst(row)
+    const parts = row.status === "requested" ? await otherParts(sql, id) : []
+    for (const part of [row, ...parts]) {
+      await sql(
+        `update refund_request set status = 'rejected', rejected_by = ?, rejected_at = now(), reject_reason = ?, next_try_at = null, updated_at = now()
+         where id = ?`,
+        [by, reason, part.id],
+      )
+    }
     return (await refundById(sql, id)) as RefundRow
   })
 
@@ -343,9 +523,9 @@ export const retryRefund = (container: MedusaContainer, id: string) =>
     return row
   })
 
-const SHOWN = `id, type, reason, note, payment_id, order_id, amount_paise::float8 as amount_paise,
+const SHOWN = `id, type, reason, note, provider, way, part_of, payment_id, order_id, amount_paise::float8 as amount_paise,
   computed_amount_paise::float8 as computed_amount_paise, pieces, approval, status, requested_by, approved_by, approved_at, rejected_by,
-  rejected_at, reject_reason, attempts, failures, next_try_at, started_at, done_at, done_by, gateway_refund_id, utr, last_error, created_at`
+  rejected_at, reject_reason, attempts, failures, next_try_at, started_at, done_at, done_by, gateway_refund_id, utr, last_error, payout_checked_by, payout_checked_at, created_at`
 
 /** `open`: everything that isn't finished yet */
 export const listRefunds = (

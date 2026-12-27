@@ -93,19 +93,16 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - C.5 is done (25 Dec 2026). It read the money code of Phase 5 only where payments use it.
 
 ### Phase 7, whole phase
-- The next free ADR number is 0036.
+- The next free ADR number is 0037.
 - On the owner's computer a Postgres 16 service of Windows answers at port 5432, so `pnpm test:integration` is refused there ("password authentication failed"). Start a Postgres of your own from the same image on another port and set
   `DB_PORT`, `DB_PASSWORD`, `DATABASE_URL`, `TEST_DATABASE_URL` and `REDIS_URL` for the run (26 Dec 2026), or ask the owner whether that service may be stopped.
   With all 750 unit tests at once, two slow ones (`telegram.test.ts`, `gst.test.ts`) can pass their limit of 5 seconds there; alone, or with `--testTimeout 60000`, they pass.
 - The owner runs the shop from `~/shiva-jewel` with `pnpm dev:up`, and it reads the files there at once. Work in a separate git worktree, or a half-written file stops the owner's shop (27 Dec 2026).
 
-### Task 7.3
-- Fill in the waiting rule in `apps/backend/src/privacy/retention.ts`: bank details go when the refund is paid.
-
 ### Task 7.4
 - Medusa's own returns are switched off on purpose: there the browser sets the price (`apps/backend/src/api/_guards/access.ts`,
   ADR 0015). Build ours, with a check in `ownership.ts`. Some older notes say "returns in Phase 8"; they mean this task.
-- "Delete my data" waits for open returns already, by our own order status. It must also wait for open refunds: extend `ordersOf()` (`apps/backend/src/privacy/person.ts`).
+- "Delete my data" waits for open returns already, by our own order status. Open refunds are counted since Task 7.3 (`OPEN` in `apps/backend/src/privacy/person.ts`); returns that have a table of their own aren't.
 - Remind the owner of guest orders that were never closed. They keep the address (ADR 0017).
 
 ### Task 7.5
@@ -136,6 +133,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Check the courier's own limits for the length of an address (`apps/backend/src/lib/address.ts`).
 
 ### Task 9.2
+- What the courier must collect is `checkout_attempt.amount_paise`, not the order's total: store credit may have paid a part (ADR 0036).
 - Bookings through our delivery provider (`apps/backend/src/modules/delivery/index.ts`). Medusa's manual provider stays for returns.
 - Packing a made-to-order piece first books the finished piece into the stock, otherwise the stock ends below zero (ADR 0024, 2.4).
 - Pack one order at a time: Medusa locks several pieces in one call (ADR 0024, E8).
@@ -174,6 +172,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - One line gives roles to all our admin routes: `apps/backend/src/api/_guards/owner-only.ts` lets every staff login through today.
 - Only the owner may import, export, and change prices, settings, coupons, COD blocks and login limits. Also: mark refunds as sent and close open points (`/admin/refund-requests/:id/done`,
   `/admin/checkout-exceptions/:id/resolve`), which every login may do today. Releasing an order on hold has `ownerOnly` already. Decide who may cancel an order that was paid.
+- Opening a customer's bank account, checking it and entering a payout (`/admin/refund-requests/:id/account` and `/paid-out`) are for the owner alone. They go through `ownerOnly` already (ADR 0036); the page mustn't keep the account in the browser.
 - A checked way for customers who lost their only email or phone (ADR 0014).
 - Addresses typed by staff in the admin aren't checked (ADR 0016).
 - Staff login has no limit for wrong passwords (audit of 25 Dec 2026, finding 8). Registering needs an open invitation for the address (`src/auth/staff-invite.ts`).
@@ -277,7 +276,12 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - The test page goes on showing "Cancel order" and "Keep order" after an order is cancelled. The real page mustn't.
 - Cancelling (OP-04) works in the account. A guest with the pass may do it too, but the page has no button for guests yet.
 
+- Store credit (ADR 0036): a box "Use my store credit (₹…)", never ticked before (`POST /store/carts/:id/store-credit { use }`). `totals.store_credit` is null for guests. When `to_pay_paise` is 0, `pay` gives an order and no Razorpay.
+
 ### Task 13.4
+- Store credit in the account: balance and list (`GET /store/customers/me/store-credit`). Order page: the refunds, and for a cash order the choice (`GET` and `POST /store/orders/:id/money-back`), store credit first. The answer 401 `login_needed` means: ask a guest to log in or register.
+- "Delete my account" must say how much store credit will be lost, before the customer confirms (`store_credit_paise` in the answer of `GET /store/customers/me/delete-request`).
+- Name the UPI ID and bank account for refunds in the privacy notice, with the date in `notice.ts`.
 - Old product addresses answer with a 301 from our redirect list (T26).
 - Cookie banner: the API exists (GL-06). Decide when a choice of an anonymous visitor ends.
 

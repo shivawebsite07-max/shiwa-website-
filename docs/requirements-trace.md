@@ -116,7 +116,7 @@ Last updated: 26 Dec 2026 (Phase 6, fourth gate run). Paths without a folder are
 | RX-02 | Select item(s) and a reason (damaged, wrong item, quality issue, didn't like it). (§14.11) | Must | P1 | 7 | todo | | |
 | RX-03 | Choose the outcome allowed by policy: exchange (same or another item), store credit, or refund. (§14.11) | Must | P1 | 7 | todo | | |
 | RX-04 | Admin approves or rejects with a reason. (§14.11) | Must | P1 | 7 | todo | | |
-| RX-05 | Refund to the original payment method for prepaid orders. (§14.11) | Must | P1 | 7 | todo | | |
+| RX-05 | Refund to the original payment method for prepaid orders. (§14.11) | Must | P1 | 7 | done + tested (API; cash orders: store credit, UPI or bank; screens in 11 and 13) | `src/refunds/`, `src/checkout/store-credit.ts`, ADR 0035, 0036 | `refunds.spec.ts`, `money-back.spec.ts`, `store-credit.spec.ts` |
 | RX-06 | Every returned piece is checked against its packing record (tag number, weight, photos) before any refund or … (§14.11) | Must | P1 | 7 | todo | | |
 | RV-01 | Automatic review request 3 days after delivery (WhatsApp and email) with a one-tap link. (§14.12) | Should | P2 | 16 | todo | | |
 | RV-02 | Star rating, text, up to 5 photos. (§14.12) | Should | P2 | 16 | todo | | |

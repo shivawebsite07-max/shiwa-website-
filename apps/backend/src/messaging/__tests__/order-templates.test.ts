@@ -84,7 +84,10 @@ describe("messages about orders", () => {
   it("a cancelled order says whether money comes back", () => {
     const params = { name: "Asha", number: "SJ10482", reason: "by_you" as const }
     const { email } = ORDER_TEMPLATES.order_cancelled
-    expect(email({ ...params, refund_paise: 0 }).text).toContain("No payment was taken")
-    expect(email({ ...params, refund_paise: 10_050 }).text).toContain("refund of ₹100.50")
+    const none = { refund_paise: 0, credit_paise: 0 }
+    expect(email({ ...params, ...none }).text).toContain("No payment was taken")
+    expect(email({ ...params, ...none, refund_paise: 10_050 }).text).toContain("refund of ₹100.50")
+    const both = email({ ...params, refund_paise: 10_050, credit_paise: 20_000 }).text
+    expect(both).toMatch(/refund of ₹100\.50 .*₹200 is back in your store credit/)
   })
 })

@@ -26,6 +26,7 @@ export const GatewayPayment = model.define(
       "sold_out",
       "too_late",
       "coupon_used",
+      "credit_used",
       "mismatch",
       "unknown",
     ]),

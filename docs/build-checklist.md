@@ -186,7 +186,7 @@ Gate
 
 - [x] 7.1 The money ledger
 - [x] 7.2 Refund engine with approvals and idempotency
-- [ ] 7.3 COD refunds, store credit and payouts
+- [x] 7.3 COD refunds, store credit and payouts
 - [ ] 7.4 Returns, packing record and QC
 - [ ] 7.5 Disputes, settlement import and daily money checks
 
@@ -194,10 +194,10 @@ Gate
 - [x] Ledger append-only (trigger), balances, monthly CSV
 - [x] Refunds can never exceed the captured amount, even at the same time (T36)
 - [x] Refund lifecycle with one idempotency key reused on every retry
-- [~] Approval rules (single approver up to the limit, two people above; COD refunds by the owner: 7.3)
+- [x] Approval rules (single approver up to the limit, two people above; COD refunds by the owner). Which login is the owner's: Task 11.1
 - [x] Razorpay refunds, refund webhooks, hourly stuck-refund job
-- [ ] COD refunds: store credit first; UPI/bank payout recorded with UTR; bank details encrypted then deleted
-- [ ] Store credit issued and redeemed through the ledger
+- [x] COD refunds: store credit first; UPI/bank payout recorded with UTR; bank details encrypted then deleted
+- [x] Store credit issued and redeemed through the ledger
 - [ ] Returns within the window (T18), photos/video, exchange / credit / refund
 - [ ] Packing record and QC check (T19)
 - [ ] Cancel-before-dispatch refund end to end (T20); dispute evidence pack

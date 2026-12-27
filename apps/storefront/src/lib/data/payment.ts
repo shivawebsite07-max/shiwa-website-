@@ -34,7 +34,7 @@ export type StartedPayment = {
   method: PayMethod
   held_until: string
   razorpay: RazorpayStart | null
-  /** The order of a cash customer. Null: it is still being made, so ask `getPaymentState()` */
+  /** The order of a cash customer, or of one whose store credit pays for everything. Null: it is still being made, so ask `getPaymentState()` */
   order: { id: string; number: string } | null
 }
 export type PaymentState = {

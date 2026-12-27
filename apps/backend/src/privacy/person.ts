@@ -59,8 +59,9 @@ export type OrderOfPerson = {
   id: string
   number: string
   /**
-   * Still needs the buyer's name and address (AC-05), by our own order status: not delivered, cancelled or closed yet, or on its way back.
-   * TODO(Task 7.4): also open refunds.
+   * Still needs the buyer's name and address (AC-05), by our own order status: not delivered, cancelled or closed yet, or on its way back. Or
+   * its money isn't back yet (Task 7.3).
+   * TODO(Task 7.4): also open returns.
    */
   open: boolean
   /**
@@ -70,7 +71,8 @@ export type OrderOfPerson = {
   proven: boolean
 }
 
-const OPEN = `exists (select 1 from order_ops s where s.order_id = o.id and s.status not in (${DONE.map((status) => `'${status}'`).join(", ")}))`
+const OPEN = `(exists (select 1 from order_ops s where s.order_id = o.id and s.status not in (${DONE.map((status) => `'${status}'`).join(", ")}))
+  or exists (select 1 from refund_request r where r.order_id = o.id and r.status not in ('completed', 'rejected')))`
 
 export async function ordersOf(
   container: MedusaContainer,

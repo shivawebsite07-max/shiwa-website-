@@ -6,6 +6,7 @@ import { forgetOldCartExtras } from "../checkout/gift-wrap"
 import { forgetOldHolds } from "../checkout/holds"
 import { forgetOldEvents } from "../checkout/payment-events"
 import { forgetOldChecks } from "../checkout/signals"
+import { forgetOldCartCredit } from "../checkout/store-credit"
 import { sqlFrom } from "../lib/db"
 import { errorNote } from "../lib/error-note"
 import { alertOwner } from "../lib/owner-alerts"
@@ -13,6 +14,7 @@ import { forgetOldCartCoupons } from "../offers/cart-coupon"
 import { MESSAGES_MODULE } from "../modules/messages"
 import type MessagesModuleService from "../modules/messages/service"
 import { forgetOldRuns } from "../reconciliation/runs"
+import { forgetPaidAccounts } from "../refunds/payout-account"
 import { privacyOf } from "./consent"
 import { eraseClosedGuestOrders } from "./erase"
 
@@ -60,6 +62,11 @@ export const RETENTION_RULES: RetentionRule[] = [
     run: (container) => forgetOldCartExtras(sqlFrom(container)),
   },
   {
+    name: "cart_store_credit",
+    about: "The wish to pay a cart with store credit, if it was never ordered: after 30 days",
+    run: (container) => forgetOldCartCredit(sqlFrom(container)),
+  },
+  {
     name: "checkout_holds",
     about: "Address, email and card text of payments that ended without an order: after 7 days",
     run: (container) => forgetOldHolds(sqlFrom(container)),
@@ -92,7 +99,7 @@ export const RETENTION_RULES: RetentionRule[] = [
   {
     name: "cod_bank_details",
     about: "UPI ID or bank account for refunds of cash orders: as soon as the refund is paid",
-    waitsFor: "Phase 7: these refunds don't exist yet",
+    run: (container) => forgetPaidAccounts(sqlFrom(container)),
   },
 ]
 

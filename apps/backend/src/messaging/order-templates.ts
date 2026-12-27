@@ -107,7 +107,7 @@ export const ORDER_TEMPLATES = {
       .object({
         name,
         amount_paise: paise,
-        why: z.enum(["duplicate", "sold_out", "too_late", "coupon_used"]),
+        why: z.enum(["duplicate", "sold_out", "too_late", "coupon_used", "credit_used"]),
         coupon: z
           .object({ code: z.string().regex(/^[A-Z0-9]{4,30}$/), value_paise: paise })
           .strict()
@@ -143,18 +143,21 @@ export const ORDER_TEMPLATES = {
         amount_paise: paise,
         /** Null: a payment that never became an order */
         number: number.nullable(),
-        to: z.enum(["original", "upi", "bank"]),
+        to: z.enum(["original", "store_credit", "upi", "bank"]),
         /** With this number the bank finds the money */
         reference: z.string().regex(/^[A-Za-z0-9_/-]{4,40}$/),
       })
       .strict(),
     (params) => ({
-      subject: "Your refund is on its way",
+      subject:
+        params.to === "store_credit" ? "Your store credit is ready" : "Your refund is on its way",
       lines: [
         `Hi ${params.name}, a refund of ${formatINR(params.amount_paise)}${
           params.number ? ` for your Shiva Jewel order ${params.number}` : ""
         } has been processed to your ${REFUND_TO[params.to]}.`,
-        `Reference: ${params.reference}. It may take a few working days to appear in your account.`,
+        params.to === "store_credit"
+          ? "You can use it right away for your next order: log in, and choose store credit at the checkout."
+          : `Reference: ${params.reference}. It may take a few working days to appear in your account.`,
       ],
     }),
     (params) => [
@@ -173,26 +176,24 @@ export const ORDER_TEMPLATES = {
         number,
         reason: z.enum(["by_you", "not_confirmed", "by_shop"]),
         refund_paise: paise,
+        /** The part that is store credit again (Task 7.3) */
+        credit_paise: paise.default(0),
       })
       .strict(),
     (params) => ({
       subject: `Your order ${params.number} is cancelled`,
       lines: [
         `Hi ${params.name}, your Shiva Jewel order ${params.number} has been cancelled. Reason: ${REASONS[params.reason]}.`,
-        refundText(params.refund_paise),
+        refundText(params),
       ],
     }),
-    (params) => [
-      params.name,
-      params.number,
-      REASONS[params.reason],
-      refundText(params.refund_paise),
-    ],
+    (params) => [params.name, params.number, REASONS[params.reason], refundText(params)],
   ),
 }
 
 const REFUND_TO = {
   original: "original payment method",
+  store_credit: "store credit with us, ready to use",
   upi: "UPI ID",
   bank: "bank account",
 }
@@ -201,21 +202,37 @@ const REASONS = {
   not_confirmed: "The order was not confirmed in time",
   by_shop: "Cancelled by Shiva Jewel",
 }
-const refundText = (paise: number): string =>
-  paise > 0
-    ? `Your refund of ${formatINR(paise)} will reach your original payment method within 5 to 7 working days.`
-    : "No payment was taken."
+const refundText = ({
+  refund_paise,
+  credit_paise,
+}: {
+  refund_paise: number
+  credit_paise: number
+}): string => {
+  const parts = [
+    ...(refund_paise > 0
+      ? [
+          `Your refund of ${formatINR(refund_paise)} will reach your original payment method within 5 to 7 working days.`,
+        ]
+      : []),
+    ...(credit_paise > 0
+      ? [`${formatINR(credit_paise)} is back in your store credit, ready to use.`]
+      : []),
+  ]
+  return parts.join(" ") || "No payment was taken."
+}
 
 const returned = ({
   amount_paise,
   why,
 }: {
   amount_paise: number
-  why: "duplicate" | "sold_out" | "too_late" | "coupon_used"
+  why: "duplicate" | "sold_out" | "too_late" | "coupon_used" | "credit_used"
 }) =>
   ({
     duplicate: `we received ${formatINR(amount_paise)} from you a second time for the same order. We are sending this second payment back in full. Your order isn't affected.`,
     sold_out: `your payment of ${formatINR(amount_paise)} reached us after the time for paying was over, and by then the piece was sold. There is no order, and we are sending your money back in full.`,
     too_late: `you started your payment of ${formatINR(amount_paise)} after the time for paying was over, and the order was closed by then. There is no order, and we are sending your money back in full. If you still want the pieces, please order them again.`,
     coupon_used: `your payment of ${formatINR(amount_paise)} reached us after the time for paying was over, and by then its coupon had been used in another order. There is no order, and we are sending your money back in full. If you still want the pieces, please order them again.`,
+    credit_used: `your payment of ${formatINR(amount_paise)} reached us after the time for paying was over, and by then its store credit had been used in another order. There is no order, and we are sending your money back in full. If you still want the pieces, please order them again.`,
   })[why]
