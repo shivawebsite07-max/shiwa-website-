@@ -169,7 +169,26 @@ medusaIntegrationTestRunner({
       expect([asked.status, asked.data.message]).toEqual([201, undefined])
       const id = await newest(orderId)
       await tools.arrived(id)
-      expect((await tools.check(orderId, id, (one) => one)).status).toBe(200)
+      // Every piece has its own tag, and the shop takes each tag back only once
+      const seen = await sql<{ tag: string }>(
+        "select tag_seen as tag from return_piece where order_id = ? and result = 'passed'",
+        [orderId],
+      )
+      const used = new Set(seen.map(({ tag }) => tag))
+      const back = await sql<{ line: string }>(
+        "select order_line_id as line from return_piece where return_id = ? order by order_line_id, id",
+        [id],
+      )
+      const checked = await tools.check(orderId, id, (one, at) => {
+        const packed = lines.find((line) => line.id === back[at]?.line)?.tags
+        const next = packed?.find(({ tag }) => !used.has(tag))
+        if (next) used.add(next.tag)
+        return { ...one, tag_number: next?.tag ?? null, weight_dg: next?.weight ?? null }
+      })
+      expect([checked.status, checked.data.message]).toEqual([200, undefined])
+      expect(
+        await sql("select 1 from return_piece where return_id = ? and result <> 'passed'", [id]),
+      ).toEqual([])
       for (let round = 0; round < 3; round += 1) {
         await workOnRefunds(container)
         await workOnReturns(container)
