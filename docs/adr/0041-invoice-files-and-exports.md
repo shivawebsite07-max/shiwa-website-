@@ -15,7 +15,7 @@ Customers and the accountant need files. The live server has little memory and a
 5. **Nobody gets a lasting address.** Customers ask `GET /store/orders/:id/tax-documents/:document_id`, which checks that the document belongs to an order of theirs (or of their guest's pass) and gives a link that ends after 10 minutes. Staff use `/admin/tax-documents/:id/file`.
 6. **Seven sheets a month** (CSV): invoices, credit notes, sales by state and rate, sales above ₹1 lakh to other states, HSN summary, documents issued, refunds. They follow the parts of the return GSTR-1. **No names, addresses or phone numbers:** the return doesn't ask for them for sales to people. Text that a
    spreadsheet would run as a formula is made harmless.
-7. **The accountant's email** on the 2nd of the month is built and switched off (Shop settings → GST invoices). It is tried again every hour, later and later, and never sent twice.
+7. **The accountant's email** on the 2nd of the month is built and switched off (Shop settings → GST invoices). It is tried again every hour, later and later. Normally it comes once; if the server stops right after sending, it comes twice (ADR 0043).
 8. **Evidence for a bank** (ADR 0038) now has the invoice, too.
 
 ## Alternatives

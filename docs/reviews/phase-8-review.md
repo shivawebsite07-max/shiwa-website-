@@ -1,13 +1,12 @@
 # Phase 8: review of invoices, credit notes and old data (Prompt Book C.5)
 
-28 Dec 2026, code of commit `dfefb4e`. **Nothing is corrected yet:** C.5 asks for an audit only, and the owner decides what is done.
+28 Dec 2026, code of commit `dfefb4e`. C.5 asks for an audit only, so nothing was corrected during it. **The owner then decided to correct all 15 findings. That is done** (ADR 0043); see "Corrections" below.
 
 **Not an independent reviewer:** the chat that built Phase 8 did this review too. Another chat may still find more. The shop isn't live and has only test keys.
 
-How it was done: every file of the phase was read again with the questions of C.5, then 16 new tests tried what the older tests leave out. They are on the branch `claude/phase-8-review` (`review-phase8.spec.ts`, never to be merged as it is) and run against a real Postgres and Redis on GitHub
-(run 52180915771): **11 pass, 5 fail.** Each of the 5 shows one finding below.
+How it was done: every file of the phase was read again with the questions of C.5, then 16 new tests tried what the older tests leave out. They ran against a real Postgres and Redis on GitHub (run 52180915771, on a branch only for the review): **11 passed, 5 failed.** Each of the 5 showed one finding below. Since the corrections all of them are in the branch of the phase, `apps/backend/integration-tests/http/review-phase8.spec.ts`.
 
-**No blocker and no critical finding.** Nobody can pay less, get an order without paying, get money twice, or see somebody else's invoice. No number is missing or double. Every invoice and credit note that was tried has the right amounts and the right GST, except finding 5.
+**No blocker and no critical finding.** Nobody can pay less, get an order without paying, get money twice, or see somebody else's invoice. No number is missing or double. Every invoice and credit note that was tried had the right amounts and the right GST, except finding 5.
 
 ## Findings
 
@@ -31,6 +30,28 @@ Paths are below `apps/backend/src`, lines are those of `dfefb4e`.
 | 14 | Minor | Records: PRD §15 has the invoice of a cash order at "Confirmed", ours comes when it is packed. That stands in ADR 0040, not in `docs/decisions.md`. T09, T34 and TR-01 in the tracker still speak of the invoice as future. `docs/later.md` says that the next free ADR is 0040; it is 0043 | `docs/` | read only | Correct them |
 | 15 | Look only | On invoices with one line above about ₹6.9 lakh, or a discount above ₹1 lakh, an amount goes onto a second line in its column. Everything can be read | `invoicing/pdf.ts` | 180 PDFs drawn | Smaller print for long amounts |
 
+## Corrections
+
+| # | What was done | Proof |
+|---|---|---|
+| 1 | The sheet "refunds" takes refunds from the dashboard out of the ledger, with their credit note and Razorpay's number | R7 |
+| 2 | The order, the list of orders, the answer for packing and the top of Medusa's order page show the flag, also for a cash order that has no invoice yet. The owner gets a message when the order comes in. Packing isn't stopped, because the shop can't check a bill that is made on a website of the government | R9 |
+| 3 | The browser test releases the held order as the staff would. The shop's check wasn't touched | `invoice.spec.ts` in the run with browser tests |
+| 4 | The second job waits for the first, sees the invoice and says nothing | R2 |
+| 5 | The last credit note takes the goodwill in, so no GST stays declared. The PDF shows what had been paid before. **A CA must confirm it** (14.4, point 19) | R6, R14, `pdf.test.ts` |
+| 6 | The time is taken when the number is given. R13 was written anew as a real race: the second order waits for its number over midnight | R13 |
+| 7 | The owner's message says that the refund counts as goodwill, and what to do if a piece came back. **The rule itself stays:** nobody but a person knows why the button in the dashboard was pressed | R7 |
+| 8 | A month that failed until the next one is due is sent first. ADR 0041 no longer promises "never twice", because nobody can | `tax-documents.spec.ts` "AD-05: the accountant gets last month once …" |
+| 9 | The page and its export go through `ownerOnly`. **That refuses nobody yet:** every staff login counts as the owner until Task 11.1 | read only |
+| 10 | Runbook 12 corrected | none |
+| 11 | `pnpm invoices:continue`, runbook 13, and a column "Missing" in the sheet of document numbers. **Not tried with a real backup:** there is no server yet (2B.5) | R18 |
+| 12 | After the third failure a document rests, at most an hour, and the others go on | R17, `rest-list.test.ts` |
+| 13 | The saved PDF is taken; a new one is drawn only when there is none or the storage doesn't answer | R19 |
+| 14 | Decisions, tracker and `docs/later.md` corrected | `check_trace.py`, `check_later.py` |
+| 15 | Long amounts are printed smaller and stay on one line | `pdf.test.ts` "long amounts stay on one line …" |
+
+Two expectations of the old tests were wrong for the new behaviour and were changed on purpose: R6 now expects a last credit note over the whole invoice (before: only the money that goes back with it), and R13 is a race instead of two given times. No test was made weaker.
+
 ## Tried, and right
 
 - **Numbers:** 30 real payments at the same moment, each told to the shop twice: numbers 1 to 30, one invoice for each, with the right amount (R1). Older tests: 100 at once with some that fail; the change of the financial year at midnight in India.
@@ -50,4 +71,4 @@ Paths are below `apps/backend/src`, lines are those of `dfefb4e`.
 ## Weak tests
 
 - The older test with 100 confirmations uses copies of an order, not real payments. R1 closes that.
-- No older test had exchanges, a cash order that was paid back, or coupon, gift wrap and store credit together with invoices. R3, R4 and R15 close that. The 16 tests should move into the branch of the phase together with the corrections.
+- No older test had exchanges, a cash order that was paid back, or coupon, gift wrap and store credit together with invoices. R3, R4 and R15 close that. The 16 tests are in the branch of the phase now, with three more (R17 to R19).

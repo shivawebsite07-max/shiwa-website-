@@ -382,7 +382,8 @@ export async function creditNotePdf(note: CreditNote): Promise<Buffer> {
       : []),
   ])
   notes(doc, [
-    `Amount in words: ${note.total_in_words}`,
+    // With goodwill, "Paid back now" stands right above
+    `${note.goodwill_before_paise > 0 ? "Credit total" : "Amount"} in words: ${note.total_in_words}`,
     ...(note.reduces_gst ? [] : ["The GST of the invoice stays as it was."]),
     "This credit note was made by computer.",
   ])

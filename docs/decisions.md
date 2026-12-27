@@ -157,6 +157,11 @@ The owner approved the plan for Tasks 7.1 to 7.5 in one go ("All five in order")
 - **There is no CA yet.** The invoice format, the number series, the HSN codes and the rates for delivery, COD fee and gift wrap are chosen by Claude for now. What a CA must look at is on the list for the launch gate (`docs/later.md`, Task 14.4),
   to be done just before the shop goes live. This replaces "before Phase 8" for Q4, Q5 and Q13.
 - **The two test refunds of ₹478 and ₹949 went through at Razorpay** on 28 December.
+- **After the review of Phase 8** (28 Dec 2026) the owner decided: all 15 findings are corrected, the new tests stay, the gate runs again, and pull request 25 isn't merged before the owner says so (ADR 0043).
+- Own rules, not asked; the owner can change them:
+  - **A cash order gets its invoice when it is packed,** not when it is confirmed as PRD §15 says. Many cash orders are cancelled between the two, and each would need an invoice and a credit note (ADR 0040).
+  - **E-way bill:** the staff see the flag and the owner gets a message, but packing isn't stopped (ADR 0043).
+  - **Goodwill was paid, and later everything comes back:** then the last credit note lowers the GST of the goodwill too (ADR 0043; a CA must confirm it).
 
 ---
 

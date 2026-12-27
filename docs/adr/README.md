@@ -48,6 +48,7 @@ number, keep it to one page. Never rewrite an accepted ADR: write a new one that
 | [0040](0040-invoices-and-credit-notes.md) | GST invoices and credit notes that never change | accepted (Task 8.1) |
 | [0041](0041-invoice-files-and-exports.md) | PDFs of invoices, who may open them, and the monthly files | accepted (Task 8.2) |
 | [0042](0042-retention.md) | What goes by itself, and what stays 72 months | accepted (Task 8.3) |
+| [0043](0043-corrections-after-phase-8-review.md) | Corrections after the review of Phase 8 | accepted |
 
 Note: the Prompt Book names these "ADR-001 stack" and "ADR-002 money". Because 0001 was already used in Phase 0,
 the stack ADR is 0002 and the money ADR (Task 1.4) will be 0003 and the test-runner ADR 0004.

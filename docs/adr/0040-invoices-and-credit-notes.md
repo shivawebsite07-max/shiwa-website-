@@ -1,7 +1,7 @@
 # ADR 0040: GST invoices and credit notes that never change
 
 Date: 28 Dec 2026 · Status: accepted · Phase 8 (Task 8.1)
-PRD: AD-05, OP-03, §18, §20 (GST), T15, T20; CLAUDE.md rules 1, 4, 5. Extends ADR 0019, 0023, 0028, 0030, 0035 to 0039.
+PRD: AD-05, OP-03, §18, §20 (GST), T15, T20; CLAUDE.md rules 1, 4, 5. Extends ADR 0019, 0023, 0028, 0030, 0035 to 0039. Changed in points 5 and 8 by ADR 0043.
 
 ## Context
 GST law asks for an invoice for every sale and a credit note when a sale is taken back in full or in part. Numbers must follow each other without a gap in each financial year, with at most 16 characters (rule 46 of the CGST Rules). Since Phase 6 every confirmed order takes a number in the

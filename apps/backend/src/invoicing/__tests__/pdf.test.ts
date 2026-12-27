@@ -155,6 +155,7 @@ it("AD-05: a credit note names its invoice; goodwill says that the GST stays", a
   })
   const [all = ""] = await read(await creditNotePdf(last), "all-back")
   expect(all).toContain("Goodwill paid before -₹50.00")
+  expect(all).toContain("Credit total in words: Rupees Two Thousand Nine Hundred Forty-Eight Only")
   expect(all).toMatch(/Credit total ₹2,948\.00 .*Paid back now ₹2,898\.00/)
 })
 
