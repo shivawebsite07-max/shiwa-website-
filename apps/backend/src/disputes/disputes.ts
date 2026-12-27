@@ -60,6 +60,16 @@ export const isDisputed = async (sql: Sql, paymentId: string): Promise<boolean> 
     )
   ).length > 0
 
+/** The same for everything that an order was paid with */
+export const isOrderDisputed = async (sql: Sql, orderId: string): Promise<boolean> =>
+  (
+    await sql(
+      `select 1 from payment_dispute d join payment_balance b on b.payment_id = d.payment_id
+       where b.order_id = ? and d.status in (${UNDECIDED_SQL}) and d.phase not in (${inSql(ONLY_ASKED)}) limit 1`,
+      [orderId],
+    )
+  ).length > 0
+
 /** What the banks have taken back of a payment. It can't be refunded any more. */
 export const takenByBank = async (sql: Sql, paymentId: string): Promise<Paise> =>
   (
@@ -120,13 +130,7 @@ async function save(sql: Sql, dispute: RazorpayDispute): Promise<void> {
   if (row.currency === "INR") {
     // Won: whatever was taken on the first day comes back
     await book(sql, row, row.status === "won" ? 0 : dispute.amount_deducted)
-    if (balance) {
-      const isGone =
-        row.status === "lost" || (row.status === "closed" && dispute.amount_deducted > 0)
-      const isWaiting = undecided && !ONLY_ASKED.includes(row.phase)
-      const wanted = isWaiting || isGone ? row.amountPaise : 0
-      await setAside(sql, row, Math.min(wanted, row.heldPaise + leftOf(balance)))
-    }
+    await holdFor(sql, (await rowOf(sql, dispute.id)) as DisputeRow)
   }
   await sql(
     `update payment_dispute set ended_at = case when ? then null else coalesce(ended_at, now()) end where id = ?`,
@@ -161,6 +165,39 @@ async function book(sql: Sql, row: DisputeRow, deducted: Paise): Promise<void> {
     occurredAt: new Date(),
   })
   await sql("update payment_dispute set deducted_paise = ? where id = ?", [deducted, row.id])
+}
+
+/** Sets aside what the bank wants back or has taken, as far as it is still there */
+async function holdFor(sql: Sql, row: DisputeRow): Promise<void> {
+  const balance = await balanceOf(sql, row.paymentId, { lock: true })
+  if (!balance) return
+  const isGone = row.status === "lost" || (row.status === "closed" && row.deductedPaise > 0)
+  const isWaiting = UNDECIDED.includes(row.status) && !ONLY_ASKED.includes(row.phase)
+  const wanted = isWaiting || isGone ? row.amountPaise : 0
+  await setAside(sql, row, Math.min(wanted, row.heldPaise + leftOf(balance)))
+}
+
+const disputesOf = (sql: Sql, paymentId: string): Promise<DisputeRow[]> =>
+  sql<DisputeRow>(
+    `${SELECT} where d.payment_id = ? and d.currency = 'INR' order by d.opened_at, d.id`,
+    [paymentId],
+  )
+
+/** A refund that was on its way has failed, so its money is free again. What a bank wants or has taken must not be sent in its place. */
+export async function holdAgain(sql: Sql, paymentId: string): Promise<void> {
+  for (const row of await disputesOf(sql, paymentId)) await holdFor(sql, row)
+}
+
+/** The other way round: a refund that Razorpay has already sent is a fact. The disputes let go of as much as it needs. */
+export async function makeRoom(sql: Sql, paymentId: string, amountPaise: Paise): Promise<void> {
+  const balance = await balanceOf(sql, paymentId, { lock: true })
+  if (!balance) return
+  let short = amountPaise - leftOf(balance)
+  for (const row of await disputesOf(sql, paymentId)) {
+    const less = Math.min(Math.max(short, 0), row.heldPaise)
+    await setAside(sql, row, row.heldPaise - less)
+    short -= less
+  }
 }
 
 async function setAside(sql: Sql, row: DisputeRow, held: Paise): Promise<void> {

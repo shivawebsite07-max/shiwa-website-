@@ -2,14 +2,16 @@
 import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 
+import { requestRefund } from "../checkout/gateway-payments"
 import { callName, contactOfRefund, tellCustomer } from "../checkout/tell"
-import { sqlFrom } from "../lib/db"
+import { inTransaction, sqlFrom } from "../lib/db"
 import { errorNote } from "../lib/error-note"
 import { formatINR, type Paise } from "../lib/money"
 import { alertOwner } from "../lib/owner-alerts"
 import { razorpayFrom } from "../lib/razorpay"
 import { orderNumber } from "../orders/find-for-tracking"
 import { recordRun, type Found } from "../reconciliation/runs"
+import { leftOfCancelled } from "./requests"
 import type { RefundWay } from "./rules"
 import { sendRefund, takeRefund } from "./send"
 
@@ -84,7 +86,10 @@ const DAY = 24 * 60 * 60 * 1000
 /** Normally a refund is through within a day; after this time a person should ask Razorpay */
 const STUCK_DAYS = 5
 
-/** Every hour: Razorpay's refunds against ours, in both directions (PRD §10 "Refunds started vs refunds processed"). */
+/**
+ * Every hour: Razorpay's refunds against ours, in both directions (PRD §10 "Refunds started vs refunds processed"). And cancelled orders whose money
+ * could not go back at that moment, because a bank had it.
+ */
 export const checkRefunds = (container: MedusaContainer, now = new Date()): Promise<Found | null> =>
   recordRun(container, "refunds", async () => {
     const client = razorpayFrom(process.env)
@@ -94,9 +99,27 @@ export const checkRefunds = (container: MedusaContainer, now = new Date()): Prom
     const note = (what: string, id: string) => (results[what] = [...(results[what] ?? []), id])
     const listed = await client.refundsBetween(new Date(now.getTime() - DAYS_BACK * DAY), now)
     for (const refund of listed) {
-      const taken = await takeRefund(container, refund)
-      if (taken !== "nothing" && taken !== "not_ours") note(taken, refund.id)
+      try {
+        const taken = await takeRefund(container, refund)
+        if (taken !== "nothing" && taken !== "not_ours") note(taken, refund.id)
+      } catch (error) {
+        // One that doesn't fit our books mustn't hide the others
+        note("not_taken", refund.id)
+        loggerOf(container).error(`Refund ${refund.id}: ${errorNote(error)}`)
+        await alertOwner(loggerOf(container), {
+          severity: "critical",
+          key: `refund:not-taken:${refund.id}`,
+          title: `A refund of ${formatINR(refund.amount)} at Razorpay doesn't fit the shop's books`,
+          details: `Refund ${refund.id}, payment ${refund.payment_id}. Please follow runbook 5.`,
+        })
+      }
     }
+    for (const { paymentId, orderId } of await leftOfCancelled(sql)) {
+      await inTransaction(container, (tx) =>
+        requestRefund(tx, { reason: "order_cancelled", paymentId, orderId }),
+      )
+    }
+    for (const { orderId } of await leftOfCancelled(sql)) note("cancelled_not_all_back", orderId)
     const stuck = await sql<{ id: string; amountPaise: Paise }>(
       `select id, amount_paise::float8 as "amountPaise" from refund_request where provider = 'razorpay' and status = 'started'
          and started_at < ?::timestamptz - make_interval(days => ?) order by started_at`,
@@ -114,7 +137,10 @@ export const checkRefunds = (container: MedusaContainer, now = new Date()): Prom
     return {
       checked: listed.length,
       fixed: (results.completed ?? []).length + (results.failed ?? []).length,
-      mismatches: (results.foreign ?? []).length + stuck.length,
+      mismatches: ["foreign", "not_taken", "cancelled_not_all_back"].reduce(
+        (sum, what) => sum + (results[what] ?? []).length,
+        stuck.length,
+      ),
       ...(Object.keys(results).length > 0 ? { details: results } : {}),
     }
   })
@@ -139,8 +165,9 @@ export async function tellOwnerAboutRefunds(
        or (r.status = 'failed' and r.next_try_at is null) or p.id is not null order by r.created_at`,
     [now],
   )
-  if (rows.length === 0) return
-  const lines = (title: string, list: typeof rows) =>
+  const left = await leftOfCancelled(sqlFrom(container))
+  if (rows.length + left.length === 0) return
+  const lines = (title: string, list: { amountPaise: Paise; reason: string }[]) =>
     list.length === 0
       ? []
       : [
@@ -169,6 +196,10 @@ export async function tellOwnerAboutRefunds(
       ...lines(
         "Failed, runbook 5",
         rows.filter(({ status }) => status === "failed"),
+      ),
+      ...lines(
+        "Cancelled orders whose money hasn't all gone back: please make a refund for the rest",
+        left.map(({ orderId, leftPaise }) => ({ amountPaise: leftPaise, reason: orderId })),
       ),
     ].join("\n"),
   })

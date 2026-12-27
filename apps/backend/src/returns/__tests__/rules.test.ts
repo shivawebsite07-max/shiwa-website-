@@ -12,6 +12,7 @@ import {
   windowOf,
   type PackedPiece,
 } from "../rules"
+import { valueOfPieces, type Piece } from "../../refunds/amount"
 import { shareReturn } from "../settle"
 
 const SETTINGS = { return_window_days: 7, damage_report_hours: 48 }
@@ -149,8 +150,19 @@ describe("what a return is worth", () => {
   const share = (
     pieces: ReturnType<typeof piece>[],
     feePaise = 0,
-    before: { order_line_id: string; quantity: number }[] = [],
-  ) => shareReturn(snapshot, pieces, { before, feePaise })
+    before: Piece[] = [],
+    leftPaise = snapshot.grand_total_paise,
+  ) => {
+    // As the server works it out when the customer asks for the return: one piece after the other
+    const sofar = [...before]
+    const priced = pieces.map((one) => {
+      const single = { order_line_id: one.order_line_id, quantity: 1 }
+      const value_paise = valueOfPieces(snapshot, [single], sofar)
+      sofar.push(single)
+      return { ...one, value_paise }
+    })
+    return shareReturn(snapshot, priced, { feePaise, leftPaise })
+  }
 
   it("one piece: its share of the line, and both together exactly the line", () => {
     const first = share([piece("a", "refund")])
@@ -183,5 +195,32 @@ describe("what a return is worth", () => {
     const both = share([piece("b", "store_credit", false), piece("a", "exchange", false)], 99_00)
     expect(both.exchange).toBeGreaterThan(1500_00 - 1)
     expect(both.credit - both.exchange).toBe(401_00)
+  })
+
+  it("every piece brings what the customer was told, whatever the order of their wishes", () => {
+    // The first piece of line "a" is worth one paisa more, and it is the one that is replaced
+    expect(share([piece("a", "exchange"), piece("a", "refund")])).toEqual({
+      money: 1500_00,
+      credit: 1500_01,
+      exchange: 1500_01,
+    })
+  })
+
+  it("a part of the money went back before: the pieces share what is left, and never more", () => {
+    const all = [piece("a", "refund"), piece("a", "exchange"), piece("b", "store_credit")]
+    const some = share(all, 0, [], 3000_00)
+    expect(some.money + some.credit).toBe(3000_00)
+    expect(some.exchange).toBeLessThan(1500_01)
+    expect(share(all, 0, [], 0)).toEqual({ money: 0, credit: 0, exchange: 0 })
+    // Enough is left: nothing changes
+    expect(share(all, 0, [], 3500_01)).toEqual(share(all))
+  })
+
+  it("the pickup costs more than the piece is worth: nothing is left, and never less than nothing", () => {
+    expect(share([piece("b", "store_credit", false)], 600_00)).toEqual({
+      money: 0,
+      credit: 0,
+      exchange: 0,
+    })
   })
 })

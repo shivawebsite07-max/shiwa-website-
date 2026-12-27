@@ -101,7 +101,8 @@ export async function chooseMoneyBack(
   if (tell) {
     await alertOwner(loggerOf(container), {
       severity: "info",
-      key: `refund:account:${refundId}:${Date.now()}`,
+      // One message, however often the customer corrects it. The owner sees the newest one, and must have seen it before paying
+      key: `refund:account:${refundId}`,
       title: `Please send ${formatINR(tell.amountPaise)} back to a customer who paid in cash`,
       details: `Refund ${refundId}. The customer has given an account. Please compare its name with the buyer's, send the money and enter the bank's number (runbook 9).`,
     })
@@ -137,6 +138,12 @@ export const checkAccount = (
     const account = await accountState(sql, refundId)
     if (!account || row.status !== "approved") throw refuse("There is no account to check.")
     if (matches) {
+      const [seen] = await sql<{ by: string | null }>(
+        "select shown_by as by from payout_account where refund_request_id = ?",
+        [refundId],
+      )
+      // The customer may have entered another account since somebody has looked
+      if (seen?.by !== by) throw refuse("Please open the account first and compare the names.")
       await sql(
         `update payout_account set checked_by = coalesce(checked_by, ?), checked_at = coalesce(checked_at, now()), updated_at = now()
          where refund_request_id = ?`,

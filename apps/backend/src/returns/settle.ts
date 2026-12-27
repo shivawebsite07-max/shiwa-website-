@@ -6,9 +6,10 @@ import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError, Modules } from "@medusajs/framework/utils"
 
 import type { Snapshot } from "../checkout/snapshot"
+import { isOrderDisputed } from "../disputes/disputes"
 import { inTransaction, sqlFrom, type Sql } from "../lib/db"
 import { errorNote } from "../lib/error-note"
-import type { Paise } from "../lib/money"
+import { formatINR, shareOut, type Paise } from "../lib/money"
 import { alertOwner } from "../lib/owner-alerts"
 import { SYSTEM, type OrderStatus } from "../orders/moves"
 import { OrderOpsService } from "../orders/order-ops"
@@ -17,11 +18,19 @@ import {
   addOrderRefund,
   approveRefund,
   askForApproval,
+  leftOfOrder,
   piecesBack,
   type RefundRow,
 } from "../refunds/requests"
-import type { RefundStatus } from "../refunds/rules"
-import { piecesOf, refuseStep, returnById, type Return, type ReturnedPiece } from "./decide"
+import type { Approval, RefundStatus } from "../refunds/rules"
+import {
+  piecesOf,
+  refuseStep,
+  returnById,
+  tellResult,
+  type Return,
+  type ReturnedPiece,
+} from "./decide"
 import { exchangeOf, openExchange, workOnExchange } from "./exchange"
 import { shortReplacements } from "./request"
 import type { Outcome } from "./rules"
@@ -45,38 +54,51 @@ const grouped = (pieces: readonly { order_line_id: string }[]): Piece[] => {
 const keyOf = ({ id, round }: Pick<Return, "id" | "round">, part: "money" | "credit") =>
   `return-${id}-${round}-${part}`
 
-type Asked = { id: string; key: string; status: RefundStatus; part_of: string | null }
+type Asked = {
+  id: string
+  key: string
+  status: RefundStatus
+  part_of: string | null
+  approval: Approval
+}
 const askedFor = (sql: Sql, { id, round }: Pick<Return, "id" | "round">): Promise<Asked[]> =>
   sql<Asked>(
-    "select id, key, status, part_of from refund_request where key like 'return-' || ? || '-' || ? || '-%' order by key",
+    "select id, key, status, part_of, approval from refund_request where key like 'return-' || ? || '-' || ? || '-%' order by key",
     [id, String(round)],
   )
 
 export type Shares = { money: Paise; credit: Paise; exchange: Paise }
+const sum = (amounts: readonly Paise[]): Paise => amounts.reduce((a, b) => a + b, 0)
+
+/** Delivery, gift wrap and COD fee go back too when the whole order was damaged or wrong and nothing is replaced. */
+const chargesToo = (
+  snapshot: Snapshot,
+  pieces: readonly Pick<ReturnedPiece, "order_line_id" | "outcome" | "at_fault">[],
+): Paise =>
+  pieces.every(({ at_fault, outcome }) => at_fault && outcome !== "exchange") &&
+  isWholeOrder(snapshot, grouped(pieces))
+    ? chargesOf(snapshot)
+    : 0
+
 /**
- * How much is money, how much is store credit, and which part of that credit pays the replacement. Delivery, gift wrap and COD fee go back too when
- * the whole order was damaged or wrong and nothing is replaced. The pickup fee is taken off the store credit first.
+ * How much is money, how much is store credit, and which part of that credit pays the replacement. Every piece brings what the customer was told when
+ * they asked for the return, to the paisa. Did a part of the order's money go back before (goodwill), then all of them share what is left. The
+ * pickup fee is taken off the store credit first.
  */
 export function shareReturn(
   snapshot: Snapshot,
-  pieces: readonly Pick<ReturnedPiece, "order_line_id" | "outcome" | "at_fault">[],
-  { before, feePaise }: { before: readonly Piece[]; feePaise: Paise },
+  pieces: readonly Pick<ReturnedPiece, "order_line_id" | "outcome" | "at_fault" | "value_paise">[],
+  { feePaise, leftPaise }: { feePaise: Paise; leftPaise: Paise },
 ): Shares {
-  const of = (...outcomes: Outcome[]) =>
-    grouped(pieces.filter(({ outcome }) => outcomes.includes(outcome)))
-  const refund = of("refund")
-  const credit = of("store_credit")
-  const exchange = of("exchange")
-  const worth = (list: Piece[], ...earlier: Piece[][]) =>
-    list.length > 0 ? valueOfPieces(snapshot, list, [...before, ...earlier.flat()]) : 0
-  const whole =
-    exchange.length === 0 &&
-    pieces.every(({ at_fault }) => at_fault) &&
-    isWholeOrder(snapshot, grouped(pieces))
-  const extra = whole ? chargesOf(snapshot) : 0
-  const money = worth(refund) + (refund.length > 0 ? extra : 0)
-  const kept = worth(credit, refund) + (refund.length === 0 && credit.length > 0 ? extra : 0)
-  const swapped = worth(exchange, refund, credit)
+  const full = [...pieces.map(({ value_paise }) => value_paise), chargesToo(snapshot, pieces)]
+  const values = sum(full) > leftPaise ? shareOut(leftPaise, full) : full
+  const charges = values[pieces.length] ?? 0
+  const worth = (wanted: Outcome) =>
+    sum(pieces.map(({ outcome }, at) => (outcome === wanted ? (values[at] ?? 0) : 0)))
+  const hasRefund = pieces.some(({ outcome }) => outcome === "refund")
+  const money = worth("refund") + (hasRefund ? charges : 0)
+  const kept = worth("store_credit") + (hasRefund ? 0 : charges)
+  const swapped = worth("exchange")
   const feeOnKept = Math.min(feePaise, kept)
   const forExchange = Math.max(0, swapped - (feePaise - feeOnKept))
   return { money, credit: kept - feeOnKept + forExchange, exchange: forExchange }
@@ -100,6 +122,7 @@ async function settle(container: MedusaContainer, id: string): Promise<void> {
   if ((await askedFor(sql, found)).length === 0) {
     if (!(await ask(container, found, pieces))) return
   }
+  await approveCredit(container, found, await askedFor(sql, found))
   const asked = await askedFor(sql, found)
   if (asked.some(({ status }) => status === "rejected")) {
     await stuck(container, found, "refund_refused")
@@ -113,7 +136,27 @@ async function settle(container: MedusaContainer, id: string): Promise<void> {
   await finish(container, id)
 }
 
-/** Asks for the money. False: something must be decided first */
+/**
+ * Store credit up to the limit needs one person, and that is the one who has checked the piece (PRD §11). Money always waits for a decision. Looked at
+ * every time, so it also happens when the server stopped right after the check.
+ */
+async function approveCredit(
+  container: MedusaContainer,
+  found: Return,
+  asked: readonly Asked[],
+): Promise<void> {
+  const row = asked.find(({ key }) => key === keyOf(found, "credit"))
+  if (row?.status !== "requested" || row.approval !== "one" || !found.checkedBy) return
+  try {
+    await approveRefund(container, row.id, { by: found.checkedBy, isOwner: false })
+  } catch (error) {
+    if (!(error instanceof MedusaError)) throw error
+    // Others were asked for since, so a second person must agree. It is in the owner's daily list
+    loggerOf(container).warn(`Return ${found.id}: ${error.message}`)
+  }
+}
+
+/** Asks for the money. False: nothing more can be done now */
 async function ask(
   container: MedusaContainer,
   found: Return,
@@ -122,19 +165,26 @@ async function ask(
   const sql = sqlFrom(container)
   const { id, orderId } = found
   const snapshot = await snapshotOf(sql, orderId)
+  // The bank decides first who gets this money. It goes on by itself, and the owner knows about the dispute
+  if (await isOrderDisputed(sql, orderId)) return false
   // Before the value of the piece becomes credit: a damaged piece that can't be replaced may still be paid back in money
   if ((await shortReplacements(sql, snapshot, pieces)).length > 0) {
     await stuck(container, found, "sold_out")
     return false
   }
-  let rows: RefundRow[]
+  let rows: RefundRow[] | Nothing
   try {
     rows = await inTransaction(container, async (tx) => {
       await tx("select 1 from order_ops where order_id = ? for update", [orderId])
       const now = await returnById(tx, id, { lock: true })
       if (now?.status !== "checked" || now.round !== found.round) return []
-      const before = await piecesBack(tx, orderId, "")
-      const shares = shareReturn(snapshot, pieces, { before, feePaise: found.feePaise })
+      // Throws when somebody has paid for these pieces already
+      valueOfPieces(snapshot, grouped(pieces), await piecesBack(tx, orderId, ""))
+      const leftPaise = await leftOfOrder(tx, orderId)
+      const shares = shareReturn(snapshot, pieces, { feePaise: found.feePaise, leftPaise })
+      if (shares.money + shares.credit === 0) return { leftPaise }
+      const worthPaise =
+        sum(pieces.map(({ value_paise }) => value_paise)) + chargesToo(snapshot, pieces)
       const made: RefundRow[] = []
       for (const part of ["money", "credit"] as const) {
         const amountPaise = shares[part]
@@ -148,6 +198,10 @@ async function ask(
           amountPaise,
           computedPaise: amountPaise,
           pieces: grouped(mine),
+          note:
+            worthPaise > leftPaise
+              ? `Only ${formatINR(leftPaise)} of this order was left: the rest had gone back before`
+              : null,
           creditTo: part === "credit" ? found.creditCustomerId : null,
           requestedBy: found.checkedBy,
         })
@@ -164,13 +218,62 @@ async function ask(
     await stuck(container, found, "pieces_paid_back")
     return false
   }
+  if ("leftPaise" in rows) {
+    await endWithNothing(container, found, pieces, rows)
+    return false
+  }
   for (const row of rows) {
-    // Store credit up to the limit needs one person, and that is the one who has checked the piece (PRD §11). Money always waits for a decision
-    if (row.key === keyOf(found, "credit") && row.approval === "one" && found.checkedBy) {
-      await approveRefund(container, row.id, { by: found.checkedBy, isOwner: false })
-    } else await askForApproval(container, row)
+    if (row.key !== keyOf(found, "credit") || row.approval !== "one") {
+      await askForApproval(container, row)
+    }
   }
   return true
+}
+
+type Nothing = { leftPaise: Paise }
+/** The pickup costs as much as the pieces were worth, or the money of this order has gone back before. The customer hears why. */
+async function endWithNothing(
+  container: MedusaContainer,
+  found: Return,
+  pieces: readonly ReturnedPiece[],
+  { leftPaise }: Nothing,
+): Promise<void> {
+  const worth = formatINR(sum(pieces.map(({ value_paise }) => value_paise)))
+  // First the message, which is sent once: if we stop in between, the next minute goes on here
+  await tellResult(container, found, {
+    key: `return-nothing:${found.id}`,
+    result: "what you sent back has passed our check",
+    next:
+      leftPaise === 0
+        ? "the money for this order has gone back to you before, so nothing more is due"
+        : `it was worth ${worth}, and the pickup costs ${formatINR(found.feePaise)}, so nothing is left to pay back`,
+  })
+  await inTransaction(container, async (sql) => {
+    await sql("select 1 from order_ops where order_id = ? for update", [found.orderId])
+    const now = await returnById(sql, found.id, { lock: true })
+    if (now?.status !== "checked" || (await askedFor(sql, now)).length > 0) return
+    await end(
+      sql,
+      now,
+      pieces.every(({ outcome }) => outcome === "refund") ? "refunded" : "store_credit",
+      {
+        reason: "The return is finished. Nothing was left to pay back",
+      },
+    )
+  })
+}
+
+async function end(
+  sql: Sql,
+  { id, orderId }: Return,
+  to: OrderStatus,
+  { reason }: { reason: string },
+): Promise<void> {
+  await sql(
+    "update return_request set status = 'settled', settled_at = now(), problem = null, updated_at = now() where id = ?",
+    [id],
+  )
+  await OrderOpsService.transition(sql, orderId, to, { actor: SYSTEM, reason })
 }
 
 const STUCK = {
@@ -217,14 +320,7 @@ async function finish(container: MedusaContainer, id: string): Promise<void> {
       : exchange?.status === "ordered"
         ? "exchanged"
         : "store_credit"
-    await sql(
-      "update return_request set status = 'settled', settled_at = now(), problem = null, updated_at = now() where id = ?",
-      [id],
-    )
-    await OrderOpsService.transition(sql, found.orderId, to, {
-      actor: SYSTEM,
-      reason: "The return is finished",
-    })
+    await end(sql, found, to, { reason: "The return is finished" })
   })
 }
 

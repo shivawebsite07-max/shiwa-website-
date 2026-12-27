@@ -16,6 +16,7 @@ import { lockExchangeCarts } from "./_guards/exchange-carts"
 import { refuseOddInput } from "./_guards/odd-input"
 import { guardOwnership } from "./_guards/ownership"
 import { ownerOnly } from "./_guards/owner-only"
+import { peopleOnly } from "./_guards/people-only"
 import {
   checkCartAddresses,
   checkPriceListPrices,
@@ -70,6 +71,8 @@ export default defineMiddlewares({
       matcher,
       middlewares: [refuseOddInput],
     })),
+    // Every change by the staff names a person (Phase 7 review, ADR 0039)
+    { matcher: "/admin/{*splat}", middlewares: [peopleOnly] },
     // Logins and ownership (Tasks 4.2 and 4.3, ADRs 0014 and 0015). The first two run before everything else on these paths.
     {
       matcher: "/store/{*splat}",
@@ -165,6 +168,17 @@ export default defineMiddlewares({
       method: ["POST"],
       matcher: "/store/orders/:id/return-files",
       middlewares: [limitPerMinute(40)],
+    },
+    // Every new account is a message to the owner
+    {
+      method: ["POST"],
+      matcher: "/store/orders/:id/money-back",
+      middlewares: [limitPerMinute(10)],
+    },
+    {
+      method: ["POST"],
+      matcher: "/store/carts/:id/store-credit",
+      middlewares: [limitPerMinute(30)],
     },
     { method: ["POST"], matcher: "/store/carts/:id/coupon", middlewares: [limitPerMinute(30)] },
     { method: ["POST"], matcher: "/store/carts/:id/gift-wrap", middlewares: [limitPerMinute(30)] },

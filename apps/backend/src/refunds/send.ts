@@ -11,8 +11,8 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 
 import { RAZORPAY } from "../checkout/attempts"
 import { noteException } from "../checkout/gateway-payments"
-import { isDisputed, WAITS_FOR_BANK } from "../disputes/disputes"
-import { LedgerService, TooMuchBack } from "../ledger/service"
+import { holdAgain, isDisputed, makeRoom, WAITS_FOR_BANK } from "../disputes/disputes"
+import { balanceOf, LedgerService, TooMuchBack } from "../ledger/service"
 import { inTransaction, sqlFrom, type Sql } from "../lib/db"
 import { errorNote } from "../lib/error-note"
 import { formatINR } from "../lib/money"
@@ -38,17 +38,24 @@ const PENDING_MINUTES = 60
 /** After so many tries without an answer the owner hears of it */
 const TRIES_TO_ALERT = 3
 
-type Claimed = RefundRow | "none" | "too_much" | "waits"
+type Claimed = RefundRow | "none" | "taken" | "too_much" | "waits"
 
 /** Takes one refund that is due and sets its money aside. */
 const claim = (container: MedusaContainer, id: string | null): Promise<Claimed> =>
   inTransaction(container, async (sql) => {
+    const isDue = `provider = ? and way = 'original' and status in ('approved', 'failed', 'started') and next_try_at <= now() and id = coalesce(?, id)`
     const [due] = await sql<{ id: string; paymentId: string }>(
-      `select id, payment_id as "paymentId" from refund_request where provider = ? and way = 'original' and status in ('approved', 'failed', 'started')
-         and next_try_at <= now() and id = coalesce(?, id) order by next_try_at, id limit 1 for update skip locked`,
+      `select id, payment_id as "paymentId" from refund_request where ${isDue} order by next_try_at, id limit 1`,
       [RAZORPAY, id],
     )
     if (!due) return "none"
+    // First the payment, then the refund, as everywhere: so nobody waits for each other, and a dispute can't come in between
+    await balanceOf(sql, due.paymentId, { lock: true })
+    const [mine] = await sql(`select 1 from refund_request where ${isDue} for update`, [
+      RAZORPAY,
+      due.id,
+    ])
+    if (!mine) return "taken"
     const row = (await refundById(sql, due.id)) as RefundRow
     // Otherwise the customer could get the money twice, from the bank and from us. `syncDispute` lets it go on
     if (row.status !== "started" && (await isDisputed(sql, row.paymentId))) {
@@ -89,8 +96,10 @@ export async function sendRefund(
 ): Promise<boolean> {
   const client = razorpayFrom(process.env)
   if (!client) return false
-  const row = await claim(container, id)
-  if (row === "none") return false
+  let row = await claim(container, id)
+  // Another worker was faster. Is there one for us?
+  while (row === "taken" && id === null) row = await claim(container, id)
+  if (row === "none" || row === "taken") return false
   if (row === "waits") return true
   const logger = loggerOf(container)
   if (row === "too_much") {
@@ -149,6 +158,7 @@ const isOurs = (row: RefundRow, refund: RazorpayRefund): boolean =>
 /** Razorpay said no, so nothing was sent: the money is free again, and we try later */
 async function refused(container: MedusaContainer, row: RefundRow, text: string): Promise<void> {
   const failures = await inTransaction(container, async (sql) => {
+    await balanceOf(sql, row.paymentId, { lock: true })
     const now = await refundById(sql, row.id, { lock: true })
     if (now?.status !== "started") return null
     return fail(sql, now, text)
@@ -160,6 +170,7 @@ async function refused(container: MedusaContainer, row: RefundRow, text: string)
 async function fail(sql: Sql, row: RefundRow, text: string, last = false): Promise<number> {
   const failures = row.failures + 1
   await LedgerService.releaseRefund(sql, row)
+  await holdAgain(sql, row.paymentId)
   await sql(
     `update refund_request set status = 'failed', failures = ?, next_try_at = ?, last_error = ?, updated_at = now() where id = ?`,
     [failures, last ? null : nextTry(failures, new Date()), text.slice(0, 200), row.id],
@@ -259,6 +270,7 @@ export async function takeRefund(
     }
     if (row.status !== "started") {
       // We had given it up, but it is on its way
+      await makeRoom(sql, row.paymentId, row.amountPaise)
       await LedgerService.holdRefund(sql, row)
     }
     await setRefundId(sql, row.id, refund.id)
@@ -279,11 +291,19 @@ export async function takeRefund(
     )
   }
   if (result === "foreign") {
+    const [same] = await sqlFrom(container)<{ id: string }>(
+      "select id from refund_request where payment_id = ? and status = 'requested' and amount_paise = ? order by created_at limit 1",
+      [refund.payment_id, refund.amount],
+    )
     await alertOwner(loggerOf(container), {
       severity: "warning",
       key: `refund:foreign:${refund.id}`,
       title: `A refund of ${formatINR(refund.amount)} was made outside the shop`,
-      details: `Refund ${refund.id}, payment ${refund.payment_id}. Somebody made it in Razorpay's dashboard. It is in the ledger now. Please check that it is right.`,
+      details: `Refund ${refund.id}, payment ${refund.payment_id}. Somebody made it in Razorpay's dashboard. It is in the ledger now. Please check that it is right.${
+        same
+          ? ` Refund ${same.id} over the same amount still waits for approval: if it is the same one, please refuse it, or the customer gets the money twice.`
+          : ""
+      }`,
     })
   }
   return result
@@ -325,6 +345,7 @@ async function requestOf(
 
 async function complete(sql: Sql, row: RefundRow, refund: RazorpayRefund): Promise<Taken> {
   const held = row.status === "started"
+  if (!held) await makeRoom(sql, row.paymentId, row.amountPaise)
   const added = await LedgerService.refunded(sql, {
     paymentId: row.paymentId,
     orderId: row.orderId,
@@ -338,7 +359,10 @@ async function complete(sql: Sql, row: RefundRow, refund: RazorpayRefund): Promi
     held,
   })
   // It is in the ledger already, as one made by hand: then only the part that was set aside is free again
-  if (!added && held) await LedgerService.releaseRefund(sql, row)
+  if (!added) {
+    if (held) await LedgerService.releaseRefund(sql, row)
+    await holdAgain(sql, row.paymentId)
+  }
   await sql(
     `update refund_request set status = 'completed', done_at = now(), gateway_refund_id = ?, utr = coalesce(?, utr), next_try_at = null,
        last_error = null, updated_at = now() where id = ?`,
@@ -365,6 +389,7 @@ async function takeForeign(
   })
   await sql("savepoint foreign_refund")
   try {
+    await makeRoom(sql, refund.payment_id, refund.amount)
     await LedgerService.refunded(sql, {
       paymentId: refund.payment_id,
       orderId,

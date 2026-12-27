@@ -45,6 +45,8 @@ export type ReturnableOrder = {
   /** One return after the other */
   open: boolean
   count: number
+  /** Pieces whose money went back without a return */
+  paidBack: number
 }
 
 /** Null for an unknown order */
@@ -103,8 +105,12 @@ export async function returnableOrder(
     })),
     open: returns.some(({ status }) => !["rejected", "settled"].includes(status)),
     count: returns.length,
+    paidBack: countAll(paidBack),
   }
 }
+
+const countAll = (list: readonly { count: number }[]) =>
+  list.reduce((sum, { count }) => sum + count, 0)
 
 /** Pieces whose money went back without a return, for example by a refund of the staff */
 async function paidBackOtherwise(sql: Sql, orderId: string) {
@@ -191,6 +197,9 @@ export async function askForReturn(
       reason: "Return requested",
     })
     if (!isFirst) throw refuse("not_possible", ONE_AT_A_TIME)
+    if (countAll(await paidBackOtherwise(tx, orderId)) !== seen.paidBack) {
+      throw refuse("busy", "This order was being changed at this moment. Please try again.")
+    }
     await tx(
       `insert into return_request (id, order_id, number, at_fault, fee_paise, credit_customer_id, note)
        values (?, ?, (select count(*) + 1 from return_request where order_id = ?), ?, ?, ?, ?)`,

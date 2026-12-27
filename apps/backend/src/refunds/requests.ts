@@ -321,19 +321,44 @@ export async function addOrderRefund(
 export async function leftToRefund(sql: Sql, paymentId: string): Promise<Paise> {
   const balance = await balanceOf(sql, paymentId, { lock: true })
   if (!balance) return 0
-  // Money that went back without a request of ours counts too
+  // Money that went back without a request of ours counts too. What has a request is counted there, also when it became store credit
   const [foreign] = await sql<{ paise: Paise }>(
-    "select coalesce(sum(amount_paise), 0)::float8 as paise from money_ledger where type = 'refund' and payment_id = ? and refund_id is null",
+    `select coalesce(sum(amount_paise), 0)::float8 as paise from money_ledger
+     where type in ('refund', 'store_credit_issued') and payment_id = ? and refund_id is null`,
     [paymentId],
   )
   return Math.max(
     0,
     balance.captured -
-      balance.credited -
       (foreign?.paise ?? 0) -
       (await takenByBank(sql, paymentId)) -
       (await asked(sql, "payment_id", paymentId)),
   )
+}
+
+/** What can still be asked back for an order, however it was paid */
+export const leftOfOrder = async (sql: Sql, orderId: string): Promise<Paise> =>
+  (await partsOf(sql, orderId)).reduce((sum, { leftPaise }) => sum + leftPaise, 0)
+
+export type CancelledLeft = { orderId: string; paymentId: string; leftPaise: Paise }
+/**
+ * Cancelled orders where money is left that nobody has asked back: a bank has disputed the payment and we have won, or another refund was given up.
+ * What a person has refused with a reason isn't listed.
+ */
+export async function leftOfCancelled(sql: Sql): Promise<CancelledLeft[]> {
+  const rows = await sql<Omit<CancelledLeft, "leftPaise">>(
+    `select b.order_id as "orderId", b.payment_id as "paymentId" from payment_balance b join order_ops s on s.order_id = b.order_id
+     where s.status = 'cancelled' and b.captured_paise > b.refunded_paise + b.credited_paise + b.refund_pending_paise
+       and not exists (select 1 from payment_dispute d where d.payment_id = b.payment_id and d.ended_at is null)
+       and not exists (select 1 from refund_request r where r.payment_id = b.payment_id and r.status = 'rejected' and r.type like 'auto\\_%')
+     order by b.order_id, b.payment_id`,
+  )
+  const left: CancelledLeft[] = []
+  for (const row of rows) {
+    const leftPaise = await leftToRefund(sql, row.paymentId)
+    if (leftPaise > 0) left.push({ ...row, leftPaise })
+  }
+  return left
 }
 
 export type StaffRequest = {
@@ -359,7 +384,8 @@ export async function requestByStaff(
 ): Promise<RefundRow> {
   const { row, isNew } = await inTransaction(container, async (sql) => {
     const [order] = await sql<{ snapshot: Snapshot; status: string }>(
-      `select a.snapshot, s.status from order_ops s join checkout_attempt a on a.id = s.attempt_id where s.order_id = ?`,
+      // One after the other for each order, so two people can't ask for the same piece
+      `select a.snapshot, s.status from order_ops s join checkout_attempt a on a.id = s.attempt_id where s.order_id = ? for update of s`,
       [request.orderId],
     )
     if (!order) throw new MedusaError(MedusaError.Types.NOT_FOUND, "Order was not found")
@@ -402,10 +428,17 @@ async function compute(
       [`staff-${key}`, `staff-${key}`],
     )
     if (again?.paise) return again.paise
-    const parts = await partsOf(sql, orderId)
-    return parts.reduce((sum, { leftPaise }) => sum + leftPaise, 0)
+    return leftOfOrder(sql, orderId)
   }
   if (!pieces?.length) return null
+  const [returning] = await sql(
+    `select 1 from return_piece p join return_request r on r.id = p.return_id
+     where p.order_id = ? and p.order_line_id = any(?) and r.status not in ('rejected', 'settled') limit 1`,
+    [orderId, pieces.map(({ order_line_id }) => order_line_id)],
+  )
+  if (returning) {
+    throw refuse("This piece is in a return that isn't finished. Please decide it there.")
+  }
   return valueOfPieces(snapshot, pieces, await piecesBack(sql, orderId, `staff-${key}`))
 }
 
@@ -515,6 +548,21 @@ export const rejectRefund = (
     }
     return (await refundById(sql, id)) as RefundRow
   })
+
+/** The order was cancelled, and everything goes back: what still waits for an approval is part of that. In the caller's transaction. */
+export async function rejectWaiting(
+  sql: Sql,
+  orderId: string,
+  { by, reason }: { by: string; reason: string },
+): Promise<void> {
+  // First the payments, as everywhere
+  await partsOf(sql, orderId)
+  await sql(
+    `update refund_request set status = 'rejected', rejected_by = ?, rejected_at = now(), reject_reason = ?, next_try_at = null, updated_at = now()
+     where order_id = ? and status = 'requested'`,
+    [by, reason, orderId],
+  )
+}
 
 /** After "failed": once more, with the same key. Null for an unknown one. */
 export const retryRefund = (container: MedusaContainer, id: string) =>

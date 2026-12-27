@@ -16,6 +16,7 @@ import { errorNote } from "../lib/error-note"
 import { letterId } from "../lib/letter-id"
 import type { Paise } from "../lib/money"
 import { alertOwner } from "../lib/owner-alerts"
+import { rejectWaiting } from "../refunds/requests"
 import { SYSTEM, type Actor, type OrderStatus } from "./moves"
 import { orderOpsOf, OrderOpsService, type OrderOps } from "./order-ops"
 
@@ -90,6 +91,10 @@ export async function cancelOrder(
         code,
         note,
       ])
+      await rejectWaiting(sql, orderId, {
+        by: actor.id ?? actor.type,
+        reason: "The order was cancelled, so everything goes back",
+      })
       const payment = order.holdId ? await acceptedPayment(sql, order.holdId) : undefined
       if (payment) {
         const { paymentId } = payment

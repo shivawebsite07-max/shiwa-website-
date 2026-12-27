@@ -169,6 +169,20 @@ const changeStock = createWorkflow(
   (changes: StockChange[]) => new WorkflowResponse(changeStockStep(changes)),
 )
 
+/** Every minute: pieces that didn't get back into the stock at once, because somebody was buying them or the database didn't answer. */
+export async function restockLate(container: MedusaContainer): Promise<void> {
+  const due = await sqlFrom(container)<{ id: string }>(
+    "select distinct return_id as id from return_piece where restock and restocked_at is null and result = 'passed' limit 20",
+  )
+  for (const { id } of due) {
+    await restock(container, id).catch((error: unknown) => {
+      container
+        .resolve<Logger>(ContainerRegistrationKeys.LOGGER)
+        .error(`Return ${id}: restock failed again: ${errorNote(error)}`)
+    })
+  }
+}
+
 /** Pieces that can be sold again go back into the stock, each once. */
 export async function restock(container: MedusaContainer, returnId: string): Promise<void> {
   const sql = sqlFrom(container)

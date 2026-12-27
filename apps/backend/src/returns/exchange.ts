@@ -14,7 +14,7 @@ import { startPayment } from "../checkout/start-payment"
 import { computeCheckoutTotals } from "../checkout/totals"
 import { sqlFrom, type Sql } from "../lib/db"
 import { letterId } from "../lib/letter-id"
-import { formatINR, toMedusaAmount, type Paise } from "../lib/money"
+import { formatINR, shareOut, toMedusaAmount, type Paise } from "../lib/money"
 import { alertOwner } from "../lib/owner-alerts"
 import { formatIstDate } from "../lib/time"
 import { DELIVERY_PROVIDER_ID } from "../shipping/parcel"
@@ -77,7 +77,7 @@ export async function workOnExchange(
     await endExchange(container, about, exchange)
     return
   }
-  const cartId = exchange.cartId ?? (await makeCart(container, about, id, pieces))
+  const cartId = exchange.cartId ?? (await makeCart(container, about, exchange, pieces))
   // The customer pays the rest, and may be doing it right now
   if (exchange.toldAt) return
   const totals = await computeCheckoutTotals(container, cartId, { paymentMethod: "online", ip: id })
@@ -104,7 +104,8 @@ export async function workOnExchange(
       return
     } catch (error) {
       if (!(error instanceof Refusal)) throw error
-      if (error.body.type === "busy") return
+      // Somebody is buying the same piece, or the shop is closed for a while: the next minute tries again
+      if (["busy", "checkout_paused"].includes(error.body.type)) return
       await alertOwner(container.resolve<Logger>(ContainerRegistrationKeys.LOGGER), {
         severity: "warning",
         key: `exchange:${id}`,
@@ -147,7 +148,7 @@ async function endExchange(
 async function makeCart(
   container: MedusaContainer,
   { orderId, creditCustomerId }: Return,
-  exchangeId: string,
+  { id: exchangeId, creditPaise }: Exchange,
   pieces: readonly ReturnedPiece[],
 ): Promise<string> {
   const sql = sqlFrom(container)
@@ -160,16 +161,22 @@ async function makeCart(
   const [shipping, billing] = await Promise.all(
     ["shipping_address_id", "billing_address_id"].map((column) => addressOf(sql, orderId, column)),
   )
-  // The same piece again costs exactly what the returned one is worth. Another one has its price of today
+  // The same piece again costs exactly what the returned one brings. That is less than its worth when a part of the money went back before
+  const swapped = pieces.filter(({ outcome }) => outcome === "exchange")
+  const worth = swapped.map(({ value_paise }) => value_paise)
+  const isLess = creditPaise < worth.reduce((sum, value) => sum + value, 0)
+  const values = isLess ? shareOut(creditPaise, worth) : worth
+  // Another one has its price of today
   const lines = new Map<string, { variant_id: string; quantity: number; unit_price?: string }>()
-  for (const piece of pieces.filter(({ outcome }) => outcome === "exchange")) {
+  for (const [at, piece] of swapped.entries()) {
     const variant_id = replacementOf(snapshot, piece)
     const own = piece.at_fault && !piece.exchange_variant_id
-    const key = `${variant_id} ${own ? piece.value_paise : ""}`
+    const price = values[at] ?? 0
+    const key = `${variant_id} ${own ? price : ""}`
     const line = lines.get(key) ?? {
       variant_id,
       quantity: 0,
-      ...(own ? { unit_price: toMedusaAmount(piece.value_paise) } : {}),
+      ...(own ? { unit_price: toMedusaAmount(price) } : {}),
     }
     lines.set(key, { ...line, quantity: line.quantity + 1 })
   }
