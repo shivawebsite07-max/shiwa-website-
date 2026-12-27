@@ -12,6 +12,7 @@ import { forgetGiftWraps } from "../checkout/gift-wrap"
 import { forgetHoldsOf } from "../checkout/holds"
 import { forgetChecksOf, phoneHash } from "../checkout/signals"
 import { forgetCreditOf } from "../checkout/store-credit"
+import { withoutInvoice, writeMissingInvoices } from "../invoicing/issue"
 import { inTransaction, sqlFrom } from "../lib/db"
 import { requireEnv } from "../lib/env"
 import { errorNote } from "../lib/error-note"
@@ -81,7 +82,7 @@ async function work(container: MedusaContainer, request: ErasureRow): Promise<vo
   const hashes = (person?.contacts ?? []).map(messageReceiverHash)
   const messages = await messagesOf(container).forgetReceivers(hashes, [])
   await eraseLogins(container, customerIds)
-  await erasePayments(container, customerIds)
+  await emptyPayments(container, customerIds)
   // Needs the carts to know which PANs belong to an order
   await forgetChecksOf(sqlFrom(container), customerIds, person?.contacts ?? [])
   await forgetCouponsOf(sqlFrom(container), customerIds, person?.contacts ?? [])
@@ -106,7 +107,7 @@ async function work(container: MedusaContainer, request: ErasureRow): Promise<vo
     .resolve(Modules.ORDER)
     .updateOrders(waiting.map((id) => ({ id, email: null })) as never)
   const aboutOrders = await eraseOrders(container, closed, customer_id)
-  const addresses = await eraseCustomers(container, customerIds)
+  const addresses = await emptyCustomers(container, customerIds)
   await loginsOf(container).forgetContacts(customer_id)
   // Once more: a login that had begun before the customer was emptied. After that none can be opened.
   await loginsOf(container).endSessions(customer_id, null)
@@ -198,7 +199,7 @@ type PaymentRows = {
  * Medusa copies the whole customer, with addresses, into every payment session, and keeps an "account holder" with
  * their email per payment provider. Deleting the holder also tells the provider, if it has such a function.
  */
-async function erasePayments(container: MedusaContainer, ids: string[]): Promise<void> {
+export async function emptyPayments(container: MedusaContainer, ids: string[]): Promise<void> {
   const sql = sqlFrom(container)
   const payments = container.resolve(Modules.PAYMENT)
   const sessions = await sql<{ id: string }>(
@@ -242,8 +243,8 @@ async function eraseCarts(container: MedusaContainer, ids: string[]): Promise<nu
 
 /**
  * The order stays, with its amounts and the state that decides the GST split. Who bought it and where it went is
- * removed, also from Medusa's list of changes and from the messages about it. The invoice (Phase 8) keeps its own copy
- * of what tax law needs. Returns how many messages were emptied.
+ * removed, also from Medusa's list of changes and from the messages about it. The invoice keeps its own copy of what tax
+ * law needs, so an order that still waits for its invoice stops this. Returns how many messages were emptied.
  */
 async function eraseOrders(
   container: MedusaContainer,
@@ -253,6 +254,11 @@ async function eraseOrders(
   if (orderIds.length === 0) return 0
   const sql = sqlFrom(container)
   const module = container.resolve(Modules.ORDER)
+  // Name and address on it come from the order
+  if ((await withoutInvoice(sql, orderIds)).length > 0) {
+    await writeMissingInvoices(container)
+    if ((await withoutInvoice(sql, orderIds)).length > 0) throw new Error("An order has no invoice")
+  }
   const messages = await messagesOf(container).forgetReceivers([], orderIds)
   await forgetGiftWraps(sql, { orderIds })
   await forgetReturnsOf(sql, orderIds)
@@ -315,7 +321,7 @@ const NOBODY = {
 }
 
 /** The customer row stays without a person in it, because orders point to it. */
-async function eraseCustomers(container: MedusaContainer, ids: string[]): Promise<number> {
+export async function emptyCustomers(container: MedusaContainer, ids: string[]): Promise<number> {
   const sql = sqlFrom(container)
   const module = container.resolve(Modules.CUSTOMER)
   const addresses = await sql<{ id: string }>(

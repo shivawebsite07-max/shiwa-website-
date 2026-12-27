@@ -74,3 +74,10 @@ export function findState(name: string): { code: string; name: string } | null {
   const state = BY_NAME.get(key(name))
   return state ? { code: state.code, name: state.name } : null
 }
+
+/** "07" → "Delhi" */
+export function stateName(code: string): string {
+  const state = GST_STATES.find((one) => one.code === code)
+  if (!state) throw new Error(`Unknown GST state code: ${code}`)
+  return state.name
+}

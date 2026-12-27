@@ -36,6 +36,18 @@ describe("shop settings page", () => {
     }
   })
 
+  it("AD-05: reads Yes and No, and nothing else", () => {
+    const g = group("invoice")
+    const value = standard("invoice")
+    const texts = toTexts(g, value)
+    expect(texts.send_monthly_files).toBe("No")
+    const typed = (send_monthly_files: string) =>
+      toValues(g, value, { ...texts, send_monthly_files })
+    expect(typed(" yes ")).toMatchObject({ send_monthly_files: true })
+    expect(typed("NO")).toMatchObject({ send_monthly_files: false })
+    expect(() => typed("maybe")).toThrow()
+  })
+
   it("shows every number of the login codes on their own page", () => {
     const numbers = Object.keys(standard("login_codes")).filter((n) => n !== "whatsapp_login")
     expect(LOGIN_NUMBERS.map(([name]) => name).sort()).toEqual(numbers.sort())

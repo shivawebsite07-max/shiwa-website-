@@ -20,20 +20,41 @@ export function financialYear(at: Date): string {
 export const invoiceNumberText = (series: string, number: number): string =>
   `SJ/${series}/${String(number).padStart(6, "0")}`
 
+/** Asked for the time only when it counts. Tests have their own */
+export type Clock = () => Date
 /**
- * Takes the next number for this order, or gives back the one it has. Call it last in the transaction that makes the order count: others wait
- * for the series until that ends, and if it fails, the number isn't used up.
+ * Whoever takes a number waits here for the others, until their transaction ends, and only then looks at the clock. So a later number never has an
+ * earlier date, also at the end of a month (ADR 0040, 5).
  */
-export async function reserveInvoiceNumber(sql: Sql, orderId: string, at: Date): Promise<string> {
-  type Row = { series: string; number: number }
-  const [known] = await sql<Row>("select series, number from invoice_number where order_id = ?", [
-    orderId,
-  ])
-  if (known) return invoiceNumberText(known.series, known.number)
-  const [taken] = await sql<Row>(
+export async function inTurn(
+  sql: Sql,
+  kind: "invoice" | "credit_note",
+  clock: Clock,
+): Promise<Date> {
+  await sql("select pg_advisory_xact_lock(hashtextextended(?, 0))", [`numbers:${kind}`])
+  return clock()
+}
+
+type Taken = { series: string; number: number; at: Date }
+/**
+ * Takes the next number for this order, or gives back the one it has. Only `issueInvoice()` (src/invoicing) calls it, because the database refuses a number
+ * without its invoice. Call it last in the transaction that makes the order count: others wait for the series until that ends, and if it fails, the
+ * number isn't used up.
+ */
+export async function reserveInvoiceNumber(
+  sql: Sql,
+  orderId: string,
+  clock: Clock,
+): Promise<Taken> {
+  const [known] = await sql<Taken>(
+    "select series, number, created_at as at from invoice_number where order_id = ?",
+    [orderId],
+  )
+  if (known) return known
+  const at = await inTurn(sql, "invoice", clock)
+  const [taken] = await sql<Omit<Taken, "at">>(
     "insert into invoice_number (id, order_id, series, number) values (?, ?, ?, 0) returning series, number",
     [letterId("inum"), orderId, financialYear(at)],
   )
-  const { series, number } = taken as Row
-  return invoiceNumberText(series, number)
+  return { ...(taken as Omit<Taken, "at">), at }
 }

@@ -84,8 +84,11 @@ medusaIntegrationTestRunner({
       await deliver(getContainer(), done.data.payment.order.id)
       await erase(me)
       // Accepted in ADR 0017: Medusa's log of finished checkouts (3 days)
-      const left = await tablesWith([me.email, secret])
-      expect(left.filter((name) => name !== "workflow_execution")).toEqual([])
+      const left = async (words: string[]) =>
+        (await tablesWith(words)).filter((name) => name !== "workflow_execution")
+      // The law keeps the name on the invoice (ADR 0040), but never the email
+      expect(await left([me.email, secret])).toEqual(["invoice"])
+      expect(await left([me.email])).toEqual([])
     })
 
     it("P2: marketing agreed to as a guest can be withdrawn after logging in with that email", async () => {
@@ -161,8 +164,10 @@ medusaIntegrationTestRunner({
       const after = newEmail()
       await addContact(getContainer(), me.id, me.identity, { channel: "email", to: after })
       await erase({ id: me.id, email: after })
-      const left = await tablesWith([before, "Kavya-Before"])
-      expect(left.filter((name) => name !== "workflow_execution")).toEqual([])
+      const left = async (words: string[]) =>
+        (await tablesWith(words)).filter((name) => name !== "workflow_execution")
+      expect(await left([before, "Kavya-Before"])).toEqual(["invoice"])
+      expect(await left([before])).toEqual([])
     })
 
     it("P7: deleting my account leaves the messages of the friend I sent a present to alone", async () => {

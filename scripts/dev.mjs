@@ -239,6 +239,12 @@ function razorpayReconcile() {
   medusa(["exec", "./src/scripts/reconcile-razorpay.ts", ...process.argv.slice(3)])
 }
 
+/** Only after a backup was brought back (src/invoicing/continue-numbers.ts) */
+function invoicesContinue() {
+  checkDocker()
+  medusa(["exec", "./src/scripts/continue-invoice-numbers.ts", ...process.argv.slice(3)])
+}
+
 // ---- Catalogue (Task 3.3): `pnpm catalogue:import <sheet> <photos> [confirm] [publish]`, `pnpm catalogue:export <file>` ----
 
 /** The backend container sees only the project folder, as /app. */
@@ -380,7 +386,9 @@ async function tunnelCheck() {
     }
   }
   if (failed)
-    fail("The tunnel check failed. Run `pnpm tunnel:down` and look at infra/cloudflare/README-2A.md, part 5.")
+    fail(
+      "The tunnel check failed. Run `pnpm tunnel:down` and look at infra/cloudflare/README-2A.md, part 5.",
+    )
   console.log("\n✔ Only /hooks/* is reachable.")
 }
 
@@ -403,6 +411,7 @@ const commands = {
   "razorpay-check": razorpayCheck,
   "razorpay-events": razorpayEvents,
   "razorpay-reconcile": razorpayReconcile,
+  "invoices-continue": invoicesContinue,
   "catalogue-import": catalogueImport,
   "catalogue-export": catalogueExport,
   "pincodes-import": pincodesImport,

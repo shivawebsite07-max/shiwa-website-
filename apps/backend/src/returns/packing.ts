@@ -6,6 +6,9 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { MedusaError } from "@medusajs/framework/utils"
 
 import type { Snapshot } from "../checkout/snapshot"
+import { InvoiceProblem } from "../invoicing/build"
+import { needsEwayBill } from "../invoicing/eway"
+import { issueInvoice } from "../invoicing/issue"
 import { inTransaction, sqlFrom, type Sql } from "../lib/db"
 import { letterId } from "../lib/letter-id"
 import { formatINR } from "../lib/money"
@@ -104,6 +107,13 @@ export async function packOrder(
       actor: { type: "user", id: by },
       reason: "Packed, with its packing record",
     })
+    // The invoice travels with the parcel. A paid order has it since its payment, a cash order gets it now
+    try {
+      await issueInvoice(sql, orderId)
+    } catch (error) {
+      if (!(error instanceof InvoiceProblem)) throw error
+      throw refuse(`This order can't be packed, because it has no invoice. ${error.message}.`)
+    }
   })
   return packingOf(sqlFrom(container), orderId)
 }
@@ -118,17 +128,20 @@ export const packedPieces = (sql: Sql, orderId: string): Promise<PackedPiece[]> 
 export async function packingOf(sql: Sql, orderId: string) {
   const order = await orderOf(sql, orderId)
   if (!order) return null
-  const [[record], pieces, files] = await Promise.all([
+  const [[record], pieces, files, needs_eway_bill] = await Promise.all([
     sql<{ packed_by: string; packed_at: Date }>(
       "select packed_by, packed_at from packing_record where order_id = ?",
       [orderId],
     ),
     packedPieces(sql, orderId),
     filesOf(sql, { orderId, purpose: "packing" }),
+    needsEwayBill(sql, orderId),
   ])
   return {
     order_id: orderId,
     status: order.status,
+    /** The parcel may not leave without one (PRD §20) */
+    needs_eway_bill,
     lines: order.snapshot.lines.map((line) => ({
       order_line_id: line.order_line_id,
       title: line.title,

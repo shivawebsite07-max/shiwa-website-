@@ -534,6 +534,9 @@ medusaIntegrationTestRunner({
           )
         const kept = await amounts()
         expect(kept).toHaveLength(2)
+        const invoices = () => sql("select * from invoice order by number")
+        const invoiced = await invoices()
+        expect(invoiced).toHaveLength(4)
 
         const asked = await askDeletion(me)
         expect([asked.status, asked.data.status]).toEqual([202, "queued"])
@@ -544,8 +547,11 @@ medusaIntegrationTestRunner({
         expect(await held()).toBe(3)
         // The other customer's are left, and what belongs to an order's tax records
         expect(await checks()).toEqual({ pans: 3, signals: 4, refusals: 1, blocks: 1 })
-        // Nothing at all, not even in Medusa's logs: our checkout doesn't use its workflow for orders (ADR 0028)
-        expect(await tablesWith(words)).toEqual([])
+        // Nothing at all, not even in Medusa's logs: our checkout doesn't use its workflow for orders (ADR 0028). Only the invoices stay as
+        // they were, with name and address, because the law wants that (ADR 0040). They never had the email or the phone
+        expect(await tablesWith(words)).toEqual(["invoice"])
+        expect(await tablesWith([me.email, me.phone])).toEqual([])
+        expect(await invoices()).toEqual(invoiced)
         const [endless] = await sql<{ count: number }>(
           "select count(*)::int as count from workflow_execution where retention_time is null or retention_time > 259200",
         )
@@ -832,9 +838,30 @@ medusaIntegrationTestRunner({
         await sql("update erasure_request set updated_at = now() - interval '2 hours'")
         await dailyRetention(getContainer())
         await ended(me.id, "done")
-        expect(await tablesWith([me.email, me.phone, me.secret])).toEqual([])
+        expect(await tablesWith([me.email, me.phone, me.secret])).toEqual(["invoice"])
         await eventually(async () => expect(await subjects(me.email)).toEqual([deletedMail]))
         expect(await audit(me.id)).toEqual(["deletion_failed", "deletion_done"])
+      })
+
+      it("OP-03: an order gives its name and address to the invoice first, and waits until there is one", async () => {
+        const me = await logIn()
+        const secret = `Asha${randomInt(1e9)}`
+        const buyer = {
+          customer_id: me.id,
+          email: me.email,
+          address: { ...address(), first_name: secret },
+        }
+        // As if the database couldn't write it when the order was paid
+        await sql("alter table invoice add constraint broken check (total_paise < 0)")
+        const { orderId } = await buy(getContainer(), shop(), buyer)
+        await deliver(getContainer(), orderId)
+        const id = await quietRequest(me)
+        await expect(eraseCustomer(getContainer(), id)).rejects.toThrow("has no invoice")
+        expect(await tablesWith([secret])).toContain("order_address")
+        await sql("alter table invoice drop constraint broken")
+        await eraseCustomer(getContainer(), id)
+        expect((await requestOf(me.id))?.status).toBe("done")
+        expect(await tablesWith([secret])).toEqual(["invoice"])
       })
     })
 
@@ -868,6 +895,15 @@ medusaIntegrationTestRunner({
         ])
         expect(data.payments).toMatchObject([
           { noted_at: expect.any(String), method: "upi", amount: "1450.00", sent_back: false },
+        ])
+        // Of the order that is certainly theirs
+        expect(data.tax_documents).toMatchObject([
+          {
+            kind: "invoice",
+            number: expect.stringMatching(/^SJ\//),
+            total: "1450.00",
+            buyer: { name: `${me.secret} ${me.secret}son` },
+          },
         ])
         expect(data.logins).toHaveLength(1)
         expect(data.consents).toHaveLength(4)
@@ -904,6 +940,12 @@ medusaIntegrationTestRunner({
           { details: { rule: "checkout_holds", deleted: 0 } },
           { details: { rule: "payment_events", deleted: 0 } },
           { details: { rule: "reconciliation_runs", deleted: 0 } },
+          { details: { rule: "logins", deleted: 0 } },
+          { details: { rule: "search_log", deleted: 0 } },
+          { details: { rule: "guest_carts", deleted: 0 } },
+          { details: { rule: "lost_replacements", deleted: 0 } },
+          { details: { rule: "visitor_choices", deleted: 0 } },
+          { details: { rule: "invoices", to_review: 0 } },
           { details: { rule: "return_media", deleted: 0 } },
           { details: { rule: "unused_uploads", deleted: 0 } },
           { details: { rule: "cod_bank_details", deleted: 0 } },
@@ -911,10 +953,14 @@ medusaIntegrationTestRunner({
 
         await runRetention(getContainer(), [
           { name: "broken", about: "Test", run: () => Promise.reject(new Error("no")) },
-          { name: "waiting", about: "Test", waitsFor: "Phase 8" },
+          { name: "outside", about: "Test", elsewhere: "On the server" },
+          { name: "counted", about: "Test", flag: async () => 2 },
           { name: "fine", about: "Test", run: async () => 3 },
         ])
-        expect((await runs()).at(-1)).toEqual({ details: { rule: "fine", deleted: 3 } })
+        expect((await runs()).slice(-2)).toEqual([
+          { details: { rule: "counted", to_review: 2 } },
+          { details: { rule: "fine", deleted: 3 } },
+        ])
         expect(alerts()).toHaveBeenCalledWith(expect.objectContaining({ key: "retention:broken" }))
       })
     })

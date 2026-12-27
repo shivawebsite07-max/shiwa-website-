@@ -331,7 +331,11 @@ medusaIntegrationTestRunner({
       const name = /filename="(evidence-[\w-]+\.zip)"/.exec(answer.headers["content-disposition"])
       expect(name).toBeTruthy()
       const inside = await unzip(Buffer.from(answer.data))
+      const invoice = [...inside.keys()].find((file) => file.startsWith("invoice/")) ?? ""
+      expect(invoice).toMatch(/^invoice\/Shiva-Jewel-SJ-\d\d-\d\d-000001\.pdf$/)
+      expect(inside.get(invoice)?.subarray(0, 5).toString()).toBe("%PDF-")
       expect([...inside.keys()].sort()).toEqual([
+        invoice,
         "order.html",
         "parcel/photo-1.jpg",
         "parcel/photo-2.jpg",
@@ -344,6 +348,7 @@ medusaIntegrationTestRunner({
       for (const text of [
         dispute.id,
         paymentId,
+        "<td>Invoice</td>",
         "SJ104233",
         "25.3 g",
         "Asha &#38; &#60;b&#62;",
@@ -365,7 +370,7 @@ medusaIntegrationTestRunner({
       const later = await api.get(url, { headers: staff, responseType: "arraybuffer" })
       const rest = await unzip(Buffer.from(later.data))
       expect(String(rest.get("missing.txt"))).toContain("parcel/photo")
-      expect(rest.size).toBe(5)
+      expect(rest.size).toBe(6)
 
       // Kept as long as the bank hasn't decided
       await sql("alter table order_ops disable trigger all")

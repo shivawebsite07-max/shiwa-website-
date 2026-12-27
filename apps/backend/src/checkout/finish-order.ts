@@ -6,10 +6,10 @@
  */
 import type { MedusaContainer } from "@medusajs/framework/types"
 
+import { issueInvoiceIfPossible } from "../invoicing/issue"
 import { inTransaction, sqlFrom, type Sql } from "../lib/db"
 import { letterId } from "../lib/letter-id"
 import type { Paise } from "../lib/money"
-import { reserveInvoiceNumber } from "../orders/books"
 import type { Actor } from "../orders/moves"
 import { OrderOpsService } from "../orders/order-ops"
 import { attemptById, type Attempt } from "./attempts"
@@ -159,8 +159,8 @@ async function makeItCount(
     })
   }
   if (!paid) return
-  // Last, because everybody else who buys waits for it. A cash order gets its number when it is packed (Task 8.1)
-  await reserveInvoiceNumber(sql, orderId, new Date())
+  // Last, because everybody else who buys waits for its number. A cash order gets its invoice when it is packed
+  await issueInvoiceIfPossible(sql, orderId)
 }
 
 /** Coupon and gift wrap as they were paid for, whatever a second tab has done to the cart since */

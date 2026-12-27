@@ -59,6 +59,13 @@ const CHECKS: Record<
     )
     return !item ? "unknown" : item.cart_id === cartId ? "yours" : "foreign"
   },
+  async tax_document({ sql }, id, orderId) {
+    const [document] = await sql<{ order_id: string }>(
+      "select order_id from invoice where id = ? union all select order_id from credit_note where id = ?",
+      [id, id],
+    )
+    return !document ? "unknown" : document.order_id === orderId ? "yours" : "foreign"
+  },
   /** Medusa takes any cart's address by its id and shows it; only the cart's own ones are allowed. */
   async cart_address({ sql }, id, cartId) {
     const carts = await sql<{ id: string }>(

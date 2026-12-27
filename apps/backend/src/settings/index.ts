@@ -11,8 +11,10 @@ import { z } from "@medusajs/framework/zod"
 
 import { emitEvent } from "../catalogue/events"
 import { sqlFrom, type Sql } from "../lib/db"
+import { isGstin } from "../lib/gstin"
 import { SHOP_SETTINGS_MODULE } from "../modules/shop-settings"
 import type ShopSettingsModuleService from "../modules/shop-settings/service"
+import { SELLER_STATE_CODE } from "../tax/gst"
 import { holidayList } from "./holiday-list"
 import { pincodeList } from "./pincode-list"
 
@@ -213,6 +215,34 @@ export const SETTINGS = {
     })
     .strict(),
 
+  /** Who sells, as printed on every new invoice (Task 8.1; Q5, Q6). An invoice that exists never changes */
+  invoice: z
+    .object({
+      legal_name: z.string().trim().min(1).max(100).default("Shiva Jewel's"),
+      address: z
+        .string()
+        .trim()
+        .min(10)
+        .max(200)
+        .default("324, Ground Floor, Nawada Bazar, Najafgarh, New Delhi 110043"),
+      gstin: z
+        .string()
+        .trim()
+        .toUpperCase()
+        .refine(isGstin, "isn't a GSTIN: please compare every letter and digit")
+        .refine(
+          (gstin) => gstin.startsWith(SELLER_STATE_CODE),
+          "must start with 07: the shop's GST is worked out for Delhi",
+        )
+        .default("07AHFPM2872A1ZM"),
+      /** Money without a piece coming back. The careful way until a CA has answered: the GST of the invoice stays (Task 14.4) */
+      goodwill_reduces_gst: z.boolean().default(false),
+      /** Off until the shop has an accountant: on the 2nd of each month they get the GST files of the month before (AD-05, AD-10) */
+      send_monthly_files: z.boolean().default(false),
+      accountant_email: z.union([z.literal(""), z.email().max(254)]).default(""),
+    })
+    .strict(),
+
   storefront: z
     .object({
       /** GL-02. Empty = no bar */
@@ -250,6 +280,10 @@ const RULES: { [Name in SettingName]?: (value: Setting<Name>) => string | null }
     v.reservation_minutes <= v.unpaid_order_close_minutes
       ? null
       : "Unpaid orders can't close before the stock hold ends.",
+  invoice: (v) =>
+    v.send_monthly_files && v.accountant_email === ""
+      ? "The monthly files need the accountant's email address."
+      : null,
   returns: (v) =>
     v.packing_video_above_paise <= v.refund_single_approver_limit_paise
       ? null

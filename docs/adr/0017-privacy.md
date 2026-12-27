@@ -44,7 +44,7 @@ asks us to keep invoices. Medusa has none of this, and copies a customer's addre
    list (tested; check it at every Medusa update). Messages about an order carry its id (`message_log.order_id`), so another
    person's messages stay. Medusa also *merges* JSON values; they are emptied first, then written.
 
-**Keeping times:** one list (`src/privacy/retention.ts`), run every night, counts noted in the audit log.
+**Keeping times** (as of Phase 4; today's list: `docs/privacy/retention.md`): one list (`src/privacy/retention.ts`), run every night, counts noted in the audit log.
 
 | Data | Kept | Now |
 |---|---|---|
@@ -72,4 +72,4 @@ asks us to keep invoices. Medusa has none of this, and copies a customer's addre
 - Backups keep deleted people for up to 30 days, month-end copies 12 months (PRD §19). After restoring one, deletions made
   since that backup must be repeated: runbook in Phase 14.
 - A guest order that is never closed keeps its address. The owner should close old orders; reminders come with Phase 7.
-- Consent rows of anonymous browsers have no end date yet; decide in Phase 8.
+- Consent rows of anonymous browsers end after 12 months. That and everything that waited for Phase 8: ADR 0042.

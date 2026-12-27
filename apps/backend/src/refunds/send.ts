@@ -16,6 +16,7 @@ import { balanceOf, LedgerService, TooMuchBack } from "../ledger/service"
 import { inTransaction, sqlFrom, type Sql } from "../lib/db"
 import { errorNote } from "../lib/error-note"
 import { formatINR } from "../lib/money"
+import { readSetting } from "../settings"
 import { alertOwner } from "../lib/owner-alerts"
 import {
   RazorpayError,
@@ -295,6 +296,7 @@ export async function takeRefund(
       "select id from refund_request where payment_id = ? and status = 'requested' and amount_paise = ? order by created_at limit 1",
       [refund.payment_id, refund.amount],
     )
+    const isGoodwill = await countsAsGoodwill(sqlFrom(container), refund.payment_id)
     await alertOwner(loggerOf(container), {
       severity: "warning",
       key: `refund:foreign:${refund.id}`,
@@ -303,10 +305,24 @@ export async function takeRefund(
         same
           ? ` Refund ${same.id} over the same amount still waits for approval: if it is the same one, please refuse it, or the customer gets the money twice.`
           : ""
+      }${
+        isGoodwill
+          ? " Its credit note counts as goodwill, so the GST of the order stays as it was. Did a piece come back? Then tell your accountant, and next time ask for the refund in the shop."
+          : ""
       }`,
     })
   }
   return result
+}
+
+/** What a refund from the dashboard was for, only the order can say: cancelled, or came back undelivered. Otherwise its credit note doesn't lower the GST (ADR 0040) */
+async function countsAsGoodwill(sql: Sql, paymentId: string): Promise<boolean> {
+  const [row] = await sql(
+    `select 1 from payment_balance b join invoice i on i.order_id = b.order_id join order_ops s on s.order_id = b.order_id
+     where b.payment_id = ? and s.status not in ('cancelled', 'rto_received')`,
+    [paymentId],
+  )
+  return row !== undefined && !(await readSetting(sql, "invoice")).goodwill_reduces_gst
 }
 
 const setRefundId = (sql: Sql, id: string, refundId: string) =>

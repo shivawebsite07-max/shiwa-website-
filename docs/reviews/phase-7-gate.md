@@ -6,6 +6,9 @@
 
 **Read this too:** the chat that built the phase ran the gate. The Prompt Book prefers a new chat. A second look by one that hasn't written the code is worth it before real money is used; Phase 12 plans an independent security review as well.
 
+**Added on 28 Dec 2026:** the first real refunds have gone through at Razorpay, with test money: ₹478 (cancelled order) and ₹949 (paid too late, piece sold). The owner reported it; in the shop's database both are "completed" at the first try, with one ledger line each.
+So the refund in item 5 is proven. Still open there: a message (webhook) of the real Razorpay (2B.2). The tables below stay as they were on the day of the gate.
+
 ## The list
 
 Tests without a folder are in `apps/backend/integration-tests/http`. They run against a real Postgres and Redis; Razorpay is played by a double that behaves as its documentation and our trials say.

@@ -64,6 +64,9 @@ const WHERE: Record<string, string[]> = {
   "Order details open after a tracking code": ["login_codes.order_details_minutes"],
   "Gift wrap + message card price": ["gift_wrap.gift_wrap_price_paise"],
   "Apology coupon for a late payment on a sold piece": ["payment.apology_coupon_paise"],
+  "Seller on invoices": ["invoice.legal_name", "invoice.address", "invoice.gstin"],
+  "Goodwill money lowers the GST": ["invoice.goodwill_reduces_gst"],
+  "Monthly GST files to the accountant": ["invoice.send_monthly_files", "invoice.accountant_email"],
   "Announcement bar": ["storefront.announcement_bar"],
   "Switches (emergency)": [
     "switches.checkout_paused",

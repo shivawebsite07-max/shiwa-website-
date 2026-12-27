@@ -118,6 +118,22 @@ describe("EmailSender", () => {
     expect(sendMail).not.toHaveBeenCalled()
   })
 
+  it("AD-05: sends small files with it, and refuses names that lead somewhere else", async () => {
+    const sendMail = vi.fn().mockResolvedValue({ messageId: "1", accepted: ["a"] })
+    const sender = new EmailSender(smtpConfig({}), { sendMail })
+    const file = {
+      filename: "sales-2026-12.csv",
+      content: Buffer.from("a"),
+      contentType: "text/csv",
+    }
+    const mail = { to: "ca@example.com", subject: "Files", text: "Here" }
+    await sender.send({ ...mail, attachments: [file] })
+    expect(sendMail).toHaveBeenCalledWith(expect.objectContaining({ attachments: [file] }))
+    const wrong = { ...file, filename: "../secret" }
+    await expect(sender.send({ ...mail, attachments: [wrong] })).rejects.toThrow()
+    expect(sendMail).toHaveBeenCalledTimes(1)
+  })
+
   it("passes on a server failure", async () => {
     const sender = new EmailSender(smtpConfig({}), {
       sendMail: () => Promise.reject(new Error("535 Bad credentials")),

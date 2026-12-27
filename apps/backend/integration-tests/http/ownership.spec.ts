@@ -27,6 +27,8 @@ const EXPANSIONS = [
   "*variants.order_items.order.shipping_address,*products.variants.cart_items.cart",
 ]
 
+/** Medusa's ids, and ours from `letterId()`: 128 random bits as letters */
+const LONG_ID = /^[a-z_]+_(?:[0-9A-HJKMNP-TV-Z]{26}|[a-p]{32})$/
 const NOT_FOUND = { type: "not_found", message: "Not found" }
 
 medusaIntegrationTestRunner({
@@ -40,12 +42,16 @@ medusaIntegrationTestRunner({
       const { data } = await send("POST /store/customers/me/addresses", me.headers, address())
       const cart = await fullCart(getContainer(), shop(), buyer)
       const bought = await buy(getContainer(), shop(), buyer)
+      const [invoice] = await sql<{ id: string }>("select id from invoice where order_id = ?", [
+        bought.orderId,
+      ])
       const ids: Record<OwnedId["kind"], string> = {
         address: data.customer.addresses[0].id,
         cart: cart.cartId,
         cart_item: cart.itemId,
         cart_address: cart.addressId,
         order: bought.orderId,
+        tax_document: invoice?.id ?? "",
       }
       return { ...me, ids, bought }
     }
@@ -308,7 +314,7 @@ medusaIntegrationTestRunner({
 
     it("ids can't be counted up: they are long and random", async () => {
       const { ids } = await customerWithData()
-      for (const id of Object.values(ids)) expect(id).toMatch(/^[a-z_]+_[0-9A-HJKMNP-TV-Z]{26}$/)
+      for (const id of Object.values(ids)) expect(id).toMatch(LONG_ID)
     })
 
     describe("attempts", () => {

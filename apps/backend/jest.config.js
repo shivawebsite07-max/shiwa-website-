@@ -12,6 +12,8 @@ module.exports = {
         jsc: {
           parser: { syntax: "typescript", decorators: true },
         },
+        // "import()" stays as it is: that is the only way to load a package that is an ES module (pdfkit, ADR 0041)
+        module: { type: "commonjs", ignoreDynamic: true },
       },
     ],
   },

@@ -6,7 +6,7 @@
  */
 
 /** What an id can point to. Each kind has its check in ownership.ts. */
-export type Kind = "cart" | "cart_item" | "cart_address" | "order" | "address"
+export type Kind = "cart" | "cart_item" | "cart_address" | "order" | "address" | "tax_document"
 
 export type OwnedId = {
   from: "params" | "query" | "body"
@@ -184,6 +184,10 @@ export const STORE_ACCESS: Record<string, Access> = {
   "GET /store/orders/summaries": { login: true },
   "GET /store/orders/:id/summary": { owns: [id("order")] },
   "POST /store/orders/:id/cancel": { owns: [id("order")] },
+  "GET /store/orders/:id/tax-documents": { owns: [id("order")] },
+  "GET /store/orders/:id/tax-documents/:document_id": {
+    owns: [id("order"), id("tax_document", "params", "document_id")],
+  },
   "GET /store/orders/:id/money-back": { owns: [id("order")] },
   "POST /store/orders/:id/money-back": { owns: [id("order")] },
   "GET /store/orders/:id/returns": { owns: [id("order")] },

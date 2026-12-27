@@ -1,7 +1,8 @@
 /** What the shop settings page shows and how typed text becomes the API's values. No React, so it is tested. */
 import { fromPaise, toPaise } from "../../lib/money"
 
-type Kind = "rupees" | "percent" | "number" | "grams" | "text" | "long" | "pincodes" | "holidays"
+type Kind =
+  "rupees" | "percent" | "number" | "grams" | "text" | "long" | "yesno" | "pincodes" | "holidays"
 export type SettingField = { name: string; label: string; kind: Kind; hint?: string }
 export type Group = { name: string; title: string; note?: string; fields: SettingField[] }
 
@@ -290,6 +291,37 @@ export const GROUPS: Group[] = [
     ],
   },
   {
+    name: "invoice",
+    title: "GST invoices",
+    note: "Printed on every new invoice. Invoices that exist never change.",
+    fields: [
+      {
+        name: "legal_name",
+        label: "Legal name, as on the GST certificate",
+        kind: "text",
+      },
+      { name: "address", label: "Address, as on the GST certificate", kind: "text" },
+      { name: "gstin", label: "GSTIN", kind: "text" },
+      {
+        name: "goodwill_reduces_gst",
+        label: "Goodwill money also lowers the GST",
+        kind: "yesno",
+        hint: "Yes or No. Normally No, until a CA has answered",
+      },
+      {
+        name: "send_monthly_files",
+        label: "Send the GST files to the accountant every month",
+        kind: "yesno",
+        hint: "Yes or No. On the 2nd, for the month before. They hold amounts, no names",
+      },
+      {
+        name: "accountant_email",
+        label: "The accountant's email",
+        kind: "text",
+      },
+    ],
+  },
+  {
     name: "catalogue",
     title: "Catalogue",
     note: "The shop needs a moment to update all products after a change.",
@@ -377,6 +409,7 @@ function readHoliday(text: string, label: string): string {
 
 function show(kind: Kind, value: unknown): string {
   if (kind === "holidays") return (value as string[]).map(showHoliday).join("\n")
+  if (kind === "yesno") return value === true ? "Yes" : "No"
   if (kind === "rupees" || kind === "percent") return showRupees(value)
   if (kind === "grams") return `${Math.floor(Number(value) / 10)}.${Number(value) % 10}`
   if (kind === "pincodes") return (value as string[]).join("\n")
@@ -387,6 +420,11 @@ function read({ kind, label }: SettingField, text: string): unknown {
   if (kind === "rupees") return readRupees(text, label)
   if (kind === "percent") return readPercent(text, label)
   if (kind === "number") return readWhole(text, label)
+  if (kind === "yesno") {
+    const answer = text.trim().toLowerCase()
+    if (answer !== "yes" && answer !== "no") throw new Error(`${label}: please type Yes or No.`)
+    return answer === "yes"
+  }
   if (kind === "grams") {
     const [, whole = "", tenth = "0"] = /^(\d{1,3})(?:\.(\d))?$/.exec(text.trim()) ?? []
     if (!whole) throw new Error(`${label}: please type grams such as 0.5.`)

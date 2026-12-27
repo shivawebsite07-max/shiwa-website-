@@ -6,10 +6,11 @@ import OrderDetails from "@modules/order/components/order-details"
 import OrderSummary from "@modules/order/components/order-summary"
 import ShippingDetails from "@modules/order/components/shipping-details"
 import PaymentDetails from "@modules/order/components/payment-details"
-import type { Order, OrderSummary as Summary } from "@lib/data/orders"
+import TaxDocuments from "@modules/order/components/tax-documents"
+import type { OrderPage } from "@lib/data/orders"
 
 type OrderCompletedTemplateProps = {
-  order: Order<Summary>
+  order: OrderPage
 }
 
 export default function OrderCompletedTemplate({ order }: OrderCompletedTemplateProps) {
@@ -29,6 +30,7 @@ export default function OrderCompletedTemplate({ order }: OrderCompletedTemplate
           <OrderSummary summary={order.summary} />
           <ShippingDetails order={order} />
           <PaymentDetails summary={order.summary} />
+          <TaxDocuments orderId={order.summary.order_id} documents={order.documents} />
           <Help />
         </div>
       </div>

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import path from "node:path"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 
-import { privateFiles, s3Files } from "../private-files"
+import { documentFiles, privateFiles, s3Files } from "../private-files"
 import { pathOf, readPass } from "../private-files/local"
 import { signedUrl } from "../private-files/sign"
 
@@ -84,6 +84,24 @@ describe("s3Files", () => {
     const env = { FILE_STORAGE: "s3", S3_BUCKET: "photos", S3_UPLOADS_BUCKET: "photos" }
     expect(() => privateFiles(env)).toThrow("another bucket")
     expect(() => privateFiles({ FILE_STORAGE: "s3" })).toThrow("S3_UPLOADS_BUCKET")
+    // Invoices stay for 72 months, photos don't
+    const documents = { ...env, S3_DOCUMENTS_BUCKET: "photos" }
+    expect(() => documentFiles({ ...documents, S3_UPLOADS_BUCKET: "uploads" })).toThrow("public")
+    expect(() => documentFiles(documents)).toThrow("S3_UPLOADS_BUCKET")
+    expect(() => documentFiles({ FILE_STORAGE: "s3" })).toThrow("S3_DOCUMENTS_BUCKET")
+  })
+  it("OP-03: writes a file with its name, and notices when the bucket isn't there", async () => {
+    const calls = answer(new Response(null, { status: 200 }), new Response(null, { status: 404 }))
+    const files = s3Files(ACCESS)
+    await files.write("a", Buffer.from("%PDF-"), "application/pdf", "Shiva-Jewel-SJ-1.pdf")
+    expect(calls[0]?.init).toMatchObject({
+      method: "PUT",
+      headers: {
+        "content-type": "application/pdf",
+        "content-disposition": 'inline; filename="Shiva-Jewel-SJ-1.pdf"',
+      },
+    })
+    await expect(files.write("a", Buffer.from(""), "application/pdf")).rejects.toThrow()
   })
 })
 

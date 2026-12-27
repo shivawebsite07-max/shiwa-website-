@@ -1,7 +1,7 @@
 "use client"
 
 import { XMark } from "@medusajs/icons"
-import type { Order, OrderSummary as Summary } from "@lib/data/orders"
+import type { OrderPage } from "@lib/data/orders"
 import LocalizedClientLink from "@modules/common/components/localized-client-link"
 import CancelOrder from "@modules/order/components/cancel-order"
 import Help from "@modules/order/components/help"
@@ -10,10 +10,11 @@ import OrderDetails from "@modules/order/components/order-details"
 import OrderSummary from "@modules/order/components/order-summary"
 import PaymentDetails from "@modules/order/components/payment-details"
 import ShippingDetails from "@modules/order/components/shipping-details"
+import TaxDocuments from "@modules/order/components/tax-documents"
 import React from "react"
 
 type OrderDetailsTemplateProps = {
-  order: Order<Summary>
+  order: OrderPage
 }
 
 const OrderDetailsTemplate: React.FC<OrderDetailsTemplateProps> = ({ order }) => {
@@ -38,6 +39,7 @@ const OrderDetailsTemplate: React.FC<OrderDetailsTemplateProps> = ({ order }) =>
         <ShippingDetails order={order} />
         <OrderSummary summary={order.summary} />
         <PaymentDetails summary={order.summary} />
+        <TaxDocuments orderId={order.summary.order_id} documents={order.documents} />
         {order.summary.can_cancel && (
           <CancelOrder
             orderId={order.summary.order_id}

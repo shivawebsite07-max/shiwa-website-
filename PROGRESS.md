@@ -3,6 +3,26 @@
 **New chat? Read `docs/later.md` too:** what earlier tasks left for your task, and what the owner has already answered.
 
 ## Current phase
+**Phase 8 · GST invoices, credit notes and compliance data.** Started on 28 Dec 2026. The owner approved the plan for all three tasks in one go, with the packages `pdfkit`, `@types/pdfkit` and `unpdf` and the font Noto Sans.
+- [x] 8.1 Invoices and credit notes (28 Dec 2026): ADR 0040, runbook 12. Every paid order gets its GST invoice in the same step in which it is confirmed, a cash order when it is packed. Numbers have no gaps, also when 100 orders come at the same moment; the database refuses any change. Every refund gets a credit
+  note for exactly what goes back, linked to its invoice, and so does a cash parcel that was refused at the door. Goodwill doesn't lower the GST (a setting). Money paid twice or too late has neither. Without a known state nobody can pay. Name, address and GSTIN of the shop are in Shop settings.
+  Orders from before this task get their invoice by the job that runs every minute. Found on the way: Medusa runs two migrations with the same name only once; a test now refuses that.
+- [x] 8.2 PDFs and files for the accountant (28 Dec 2026): ADR 0041. An A4 page for each invoice and credit note, made by a job without a browser and kept in a private storage. Customers open it from the order page, staff in admin, with a link that ends after 10 minutes. New admin page **GST invoices**: every month, seven sheets
+  (CSV) without any names, one by one or as a ZIP. The email to the accountant is built and switched off. The evidence for a bank dispute has the invoice too. Not yet: with the order email (10.1), the real logo (13.4), Cloudflare's real bucket (2B.2).
+- [x] 8.3 Old data (28 Dec 2026): ADR 0042, `docs/privacy/retention.md` for the owner. Carts of visitors lose name, address, phone and email after 90 days; cookie choices of unknown browsers end after 12 months. Invoices stay 72 months, then the owner is told; nothing deletes them by itself. Server logs: one year, the settings are ready for 2B.2.
+  T25 runs again with invoices: after "Delete my data" the person is found in the invoice only.
+- **There is no CA yet.** What was chosen without one stands in `docs/later.md` under Task 14.4 (18 points) and must be looked at before the first real order, because an invoice can't be changed.
+- **The owner's computer crashed on 28 Dec 2026 at about 2:00 (blue screen) while the tests ran.** Nothing was lost. Since then the big tests run on GitHub only.
+- **Review C.5 (28 Dec 2026):** 15 findings, none critical (`docs/reviews/phase-8-review.md`): 3 major, 12 small ones. 16 new tests on the branch `claude/phase-8-review`; 11 pass, 5 show a finding. Nothing is corrected yet, the owner decides.
+- **Gate C.4 (28 Dec 2026): FAILED** (`docs/reviews/phase-8-gate.md`). First: refunds from Razorpay's dashboard in the accountant's list, the e-way bill shown to the staff, one browser test, and the open debts written down. Then the gate runs again. Pull request 25 isn't merged before that.
+- Milestone checklist (from the Prompt Book):
+  - [x] Gap-free invoice numbering per financial year (April–March), at most 16 characters, assigned in the confirm transaction; a concurrency test proves no gaps or duplicates
+  - [~] Invoice PDF: seller details, GSTIN, buyer, place of supply, HSN, taxable value, CGST/SGST or IGST, totals in words; generated in the queue, stored in R2, emailed, downloadable by the owner of the order only *(R2: 2B.2, email: 10.1)*
+  - [x] Credit notes with their own gap-free series for refunds and returns, linked to the invoice
+  - [~] Monthly GST export (B2C summary by state and rate, HSN summary, credit notes) and an invoice register CSV *(right; the extra sheet "refunds" isn't)*
+  - [ ] E-way bill flag above ₹50,000; COD and PAN data on the invoice where needed *(the staff don't see the flag)*
+  - [x] Retention jobs run daily and are logged; anonymised orders keep their invoice copies (T25)
+
 **Phase 7 · Refunds, returns and the money ledger.** Started on 27 Dec 2026. The owner approved the plan for all five tasks in one go (`docs/decisions.md` Part 0, item 11).
 - [x] 7.1 Money ledger (27 Dec 2026): ADR 0034. Every payment is now in the ledger as soon as it is saved, also double, late and unknown ones, and cash that a courier has collected. What a payment still holds is kept next to it, and the
   database refuses to give back more. New for the owner (API, pages in Phase 11): the month's sheet for the accountant, sums per day, adjustments, cash from couriers with an alert after 10 days. What happened before is added once by itself;
@@ -21,11 +41,13 @@
   that payment can go out, so nobody gets the money twice. One download gives the evidence for the bank: a page with the whole story of the order, and the photos of its parcel. Every night the shop reads what Razorpay has paid into the bank account, writes the
   fees and the GST on them into the ledger, and compares line by line; what doesn't match goes to the list of open points. Built from Razorpay's documentation: the test account has no disputes and no payouts (2B.2, 14.4). The runbook for cash refunds is now
   number 9, because the PRD keeps 1 to 8 for others.
-- **All five tasks are built, and checked together (27 Dec 2026):** `docs/reviews/phase-7-check.md`. Not proven yet: a refund that Razorpay really sends (happens with test money when the owner starts
-  this version), real messages, disputes and payouts (2B.2, 14.4), Cloudflare's private bucket (2B.2).
+- **All five tasks are built, and checked together (27 Dec 2026):** `docs/reviews/phase-7-check.md`. Not proven yet: real messages, disputes and payouts (2B.2, 14.4),
+  Cloudflare's private bucket (2B.2).
 - **Review C.5 (27 Dec 2026, the owner: "Review it first"): 22 faults found, proven and corrected** (`docs/reviews/phase-7-review.md`, ADR 0039): 1 critical (one person could approve their own refund with a secret API key), 19 major (most: a return, a refund or a
   dispute that met another one in the same order and then stood still, or gave the customer too little), 2 minor. New: `review-phase7.spec.ts`, 29 tests, and one small change in the database. Two questions for the owner wait in `docs/later.md` part 2.
-- **Gate C.4 (27 Dec 2026): PASSED** (`docs/reviews/phase-7-gate.md`). The chat that built the phase did the review and the gate. Next: the pull request to `main`, then Task 8.1, when the owner says so.
+- **Gate C.4 (27 Dec 2026): PASSED** (`docs/reviews/phase-7-gate.md`). The chat that built the phase did the review and the gate. In `main` since 28 Dec 2026 (pull request 24).
+- **First refunds that Razorpay really sent (28 Dec 2026, test money): both right.** The two that had waited since Phase 6 went out by themselves when the owner started the new version: ₹478 (order SJ7, paid and then cancelled) and ₹949 (paid too late, the piece was sold).
+  The owner reported that both went through at Razorpay. The shop's own books say the same: completed at 00:51 IST at the first try, one line each in the ledger, and nothing left of these two payments.
 
 **Phase 6 · Payments and order integrity.** Started on 24 Dec 2026.
 - [x] 6.1 Design (no code): `docs/adr/0024-checkout-hold-confirmation.md`, accepted. The owner agreed to its three
@@ -755,9 +777,9 @@ They are in **`docs/later.md` part 2**, with the task that needs each one and th
 | Lawyer: text for terms §10 "Limitation of liability" | Before the coming-soon site goes live | Owner approved Claude's draft (22 Dec 2026); lawyer's check of 5 points recommended before launch |
 | Phase 2A set-up on websites: Cloudflare, R2, Turnstile, Pages, Sentry, Telegram bot, UptimeRobot (`infra/cloudflare/README-2A.md`) | Now (Phase 2A) | In progress: Bitwarden + 2FA, Cloudflare + 2FA, R2 done (22 Dec 2026). Backups bucket: lifecycle delete after **36** days, bucket lock **9** days (lock shorter than delete, OK). Dev bucket key saved in Bitwarden. Telegram bot created, token rotated (the first one was shown in a chat), chat id found, both in Bitwarden. Sentry: org `shiva-website`, projects `shiva-backend` (Express) and `shiwa-website` (Next.js storefront), 2FA, data scrubber and no IP storage, both DSNs in Bitwarden. Pages: project `shivajewel`, **https://shivajewel.pages.dev** live as a preview (`SITE_MODE=preview` until Q6/Q7/Q11 are real). Turnstile widget for `shivajewel.pages.dev` + `localhost`, keys in Bitwarden. UptimeRobot terms read: business use allowed (section 3, since 26 May 2026). Gmail app password **on hold** until the owner can pass Google's verification (22 Dec 2026). UptimeRobot: account (Google sign-in), free plan shows 50 monitors, monitor `Coming-soon site` on https://shivajewel.pages.dev/ every 5 min, email alerts: **Up**. Left: Gmail app password (on hold), Pages build watch paths (not confirmed), `pnpm alert:test` and `pnpm tunnel:up` on the owner's computer |
 | Gmail app password for the shop's email (`infra/email/README.md`) | Now (Phase 2A) | Open |
-| CA confirmation of GSTIN, HSN 7117 at 3% (Q13), and the GST rounding rule in ADR 0003 (line level, to the paisa, halves up) | Before Phase 5 (final before Phase 8) | Deferred by owner |
+| CA confirmation of GSTIN, HSN 7117 at 3% (Q13), and the GST rounding rule in ADR 0003 (line level, to the paisa, halves up). All points for the CA: `docs/later.md`, Task 14.4 | Before launch | There is no CA yet (owner, 28 Dec 2026). Claude chooses until then (`docs/decisions.md` Part 0, item 12) |
 | Pay with test cards: scenarios 1 to 10 of `docs/payment-test-script.md` (45 minutes; 11 to 16 are 30 more), and read the order messages in the test inbox meanwhile | Gate of Phase 6 | 1 to 10 done 26 Dec 2026, all right; messages read, better wording waits for a yes (`docs/later.md`, 10.1). 11 to 16: optional |
-| Until Task 7.2: send refunds by hand in Razorpay's dashboard when the shop asks for it (alert with payment and amount) | Whenever an alert comes | Only test payments so far |
+| Until Task 7.2: send refunds by hand in Razorpay's dashboard when the shop asks for it (alert with payment and amount) | Whenever an alert comes | Over: the shop sends them itself since Task 7.2. The two that waited went through on 28 Dec 2026 |
 | Domain on Cloudflare (decision 4, only a nameserver change; guide part 10) | Last step before launch | Deferred by owner |
 | Submit WhatsApp templates to Meta | When Meta verifies the business (by Phase 10) | Waiting on Meta; owner works on this in Phase 10 |
 | Partner signature on `docs/decisions.md` (Q14) | Before Phase 15 | Open |

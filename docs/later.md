@@ -30,9 +30,9 @@ The 24 decisions and all numbers are in `docs/decisions.md`. These are the ones 
 | Tracking an order | Status with order number + phone; details after a code | 13.3 |
 | Store credit | Never expires (Q3) | 7.3 says "ask me" |
 | Coupons | One per order, together with the online saving (Q2). Free delivery is checked after the coupon, without the online saving (Q1) | 6.6, 13.3 |
-| Abandoned guest carts | Anonymised after 90 days (Q8) | 8.3 says "ask me for N" |
-| Invoice number | `SJ/26-27/000001`; the CA confirms (Q5) | 8.1 |
-| GST | 3% and HSN 7117 for everything until the CA answers. The owner put the CA off to before Phase 8 | 6–7: don't ask |
+| Invoice number | `SJ/26-27/000001` (Q5); a CA looks at it before launch | 8.1 |
+| Points for the CA | There is no CA yet (28 Dec 2026). Claude chooses, and a CA checks the list under Task 14.4 before launch. `docs/decisions.md` Part 0, item 12 | 8.1, 8.2, 8.3 say "ask" or "CA to confirm" |
+| GST | 3% and HSN 7117 for everything until a CA has looked at it, before launch | 6–13: don't ask |
 | Legal name, GSTIN, grievance officer, support hours | Given (Q6, Q7, Q11): `docs/decisions.md` Part 4, `content/site.json` | 8.1, 10.1, 13.1 |
 | Returns | 7 days; exchange or credit, refund only for damaged or wrong pieces; ₹99 pickup for change of mind; earrings excluded except when damaged or wrong | 7.4 |
 | Refund approval | Up to ₹2,500 one person, above it two; COD payouts always the owner | 7.2 |
@@ -58,7 +58,6 @@ Ask each one once, when it is due, and not before. Until then use the placeholde
 
 | Due | What | Until then |
 |---|---|---|
-| Before 8.1 | CA: the four points at the end of `docs/pricing.md`, the GSTIN and rates (Q4, Q13), the invoice number (Q5), how long invoices are kept, whether a QR code is needed on the invoice | 3% and HSN 7117 everywhere; 72 months; no QR code |
 | Before 9.1 | Same-day pincodes | Empty list, so same-day isn't offered |
 | Before 10.1 | May the order messages get the better wording listed under Task 10.1? Asked on 26 Dec 2026, no answer yet | Drafts (`apps/backend/src/messaging/order-templates.ts`) |
 | Before 10.1 | WhatsApp set-up at Meta and approved templates; a working email account for the shop | Everything lands in the test inbox |
@@ -74,7 +73,7 @@ Ask each one once, when it is due, and not before. Until then use the placeholde
 | Before the domain is connected (Phase 2A gate) | Is the domain bought, and which name is it? The records contradicted each other (second audit, finding 14) | Not bought; `*.pages.dev` |
 | Before 14.1 | India Post's full pincode file, loaded with `pnpm pincodes:import` (`docs/pincode-list.md`) | 10 sample pincodes, all others are refused |
 | Before 15.1 | Value of the soft-launch thank-you coupon | None |
-| Before launch | CA: Form 97 and how long PANs are kept (Q16). Lawyer: prior-price wording and the `LAWYER:` notes in `content/policies/`. Partner's signature (Q14) | Orders without a PAN wait for staff; drafts |
+| Before launch | CA: the whole list under Task 14.4 (the owner looks for a CA first). Lawyer: prior-price wording and the `LAWYER:` notes in `content/policies/`. Partner's signature (Q14) | Orders without a PAN wait for staff; drafts |
 
 Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outside code".
 
@@ -95,33 +94,16 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - C.5 is done (25 Dec 2026). It read the money code of Phase 5 only where payments use it.
 
 ### Phase 7, whole phase
-- The next free ADR number is 0040.
 - Reviewed (C.5) and gate passed (C.4) on 27 Dec 2026: `docs/reviews/phase-7-review.md`, `phase-7-gate.md`, ADR 0039. The chat that built the phase did both. Before real money is used, let a new chat read `src/refunds`, `src/returns`, `src/ledger` and `src/disputes` once more.
 - On the owner's computer a Postgres 16 service of Windows answers at port 5432, so `pnpm test:integration` is refused there ("password authentication failed"). Start a Postgres of your own from the same image on another port and set
   `DB_PORT`, `DB_PASSWORD`, `DATABASE_URL`, `TEST_DATABASE_URL` and `REDIS_URL` for the run (26 Dec 2026), or ask the owner whether that service may be stopped.
   With all 750 unit tests at once, two slow ones (`telegram.test.ts`, `gst.test.ts`) can pass their limit of 5 seconds there; alone, or with `--testTimeout 60000`, they pass.
 - The owner runs the shop from `~/shiva-jewel` with `pnpm dev:up`, and it reads the files there at once. Work in a separate git worktree, or a half-written file stops the owner's shop (27 Dec 2026).
 
-### Task 8.1
-- The evidence pack for a dispute (`apps/backend/src/disputes/evidence.ts`, ADR 0038) names only the invoice's number: add the invoice itself. The page `order.html` can then also become a PDF with the same tool.
-- Credit note for every refund: the shop emits `refund.completed` with the id of the `refund_request` as soon as the money is on its way (`apps/backend/src/refunds/due.ts`, ADR 0035); a subscriber must bear it twice. Then T20 is
-  complete. The pieces are in `refund_request.pieces`; a refund without pieces (goodwill) needs the CA's word on how it is written.
-- A paid order that is cancelled before packing keeps its invoice number (ADR 0030): decide with the CA whether it gets an invoice and a credit note.
-- The invoice number of a paid order is taken when it is confirmed (`reserveInvoiceNumber()`, `apps/backend/src/orders/books.ts`). A cash order must get its number when it is packed (ADR 0028).
-- Print the GST saved with the order, never Medusa's tax. Refuse an invoice when the state of delivery isn't known (ADR 0019).
-- The invoice keeps its own copy of the buyer's name, address and state, because "Delete my data" empties the order (ADR 0017).
-- The PAN is in `tax_identity`, encrypted. It is kept as long as the invoice (ADR 0021).
-- An order that is edited later loses its coupon in Medusa (ADR 0022): decide what the invoice then shows.
-
-### Task 8.2
-- An invoice needs a check in `ownership.ts` (ADR 0015). Order page, account and tracking show it (AC-05, TR-01).
-
-### Task 8.3
-- Fill in the rules that still wait in `apps/backend/src/privacy/retention.ts`: invoices 72 months, server logs 1 year,
-  guests' carts 90 days. Photos of returns and bank details of cash refunds are done (Phase 7).
-- Decide an end date for the consent rows of anonymous visitors (ADR 0017).
-- Carts that the shop made for a replacement and never used, after a stop of the server (`makeCart()` in `apps/backend/src/returns/exchange.ts`, ADR 0039): clean them up with the other old carts.
-- Run T25 again with invoices.
+### Phase 8, whole phase
+- The next free ADR number is 0044.
+- Reviewed (C.5) on 28 Dec 2026, all 15 findings corrected (ADR 0043), gate (C.4): `docs/reviews/phase-8-review.md`, `phase-8-gate.md`. The chat that built the phase did all of it. Before real money is used, let a new chat read `apps/backend/src/invoicing` and `src/orders/books.ts` once more.
+- The owner's computer has 7.5 GB of memory and crashed twice while all tests ran (26 and 28 Dec 2026). Run the big tests on GitHub, here only small ones, one at a time.
 
 ### Task 9.1
 - Replace `StaticProvider` behind `serviceabilityFrom()` (`apps/backend/src/shipping/serviceability.ts`). Today's delivery dates are our
@@ -129,6 +111,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Check the courier's own limits for the length of an address (`apps/backend/src/lib/address.ts`).
 
 ### Task 9.2
+- E-way bill (ADR 0043): `needs_eway_bill` stands in `GET /admin/order-ops/:id` and in the answer for packing. The shipment page needs a field for the number of the bill, and the courier gets it.
 - What the courier must collect is `checkout_attempt.amount_paise`, not the order's total: store credit may have paid a part (ADR 0036).
 - Bookings through our delivery provider (`apps/backend/src/modules/delivery/index.ts`). Medusa's manual provider stays for returns.
 - Packing a made-to-order piece first books the finished piece into the stock, otherwise the stock ends below zero (ADR 0024, 2.4).
@@ -163,6 +146,9 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
   needs the domain.
 - Order messages pass `orderId` to `queueMessage()`. Marketing only after `preferencesOf()` says "allowed".
 
+- The email about an order takes the invoice with it: the shop emits `invoice.ready` and `credit_note.ready` with { id, order_id } once the PDF is there (`apps/backend/src/invoicing/files.ts`, ADR 0041); a subscriber must bear it twice.
+  `documentPdf()` gives the file, and `src/lib/email.ts` can send files. The queue can't yet. `TODO(Task 10.1)` in the code.
+
 ### Task 10.2
 - What the customer writes to us by WhatsApp belongs into the evidence pack for a dispute (PRD §11; `apps/backend/src/disputes/evidence.ts`). Today only our own messages are in it.
 - The buttons "Confirm" and "Cancel" call `confirmCashOrder()` and `cancelOrder()` (`apps/backend/src/orders/cancel.ts`, ADR 0030). A tap that comes too late throws `MoveRefused`. T14 again with the real button.
@@ -174,6 +160,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Only the owner may import, export, and change prices, settings, coupons, COD blocks and login limits. Also: mark refunds as sent and close open points (`/admin/refund-requests/:id/done`,
   `/admin/checkout-exceptions/:id/resolve`), which every login may do today. Releasing an order on hold has `ownerOnly` already. Decide who may cancel an order that was paid.
 - Opening a customer's bank account, checking it and entering a payout (`/admin/refund-requests/:id/account` and `/paid-out`) are for the owner alone. They go through `ownerOnly` already (ADR 0036); the page mustn't keep the account in the browser.
+- The page GST invoices and its export (`/admin/tax-documents`, `/export`) go through `ownerOnly` already; `/admin/tax-documents/:id/file` must stay open to the staff, who print the invoice for the parcel (ADR 0043). The page needs a sentence for staff who get 403.
 - A checked way for customers who lost their only email or phone (ADR 0014).
 - Addresses typed by staff in the admin aren't checked (ADR 0016).
 - Staff login has no limit for wrong passwords (audit of 25 Dec 2026, finding 8). Registering needs an open invitation for the address (`src/auth/staff-invite.ts`).
@@ -181,7 +168,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ### Task 11.2
 - History of stock changes (AD-02).
 - On the page Login codes the last save wins; the page Shop settings already refuses an outdated save.
-- Packing (AD-19, ADR 0037): `GET` and `POST /admin/order-ops/:id/packing`, photos with `POST /admin/order-ops/:id/files { purpose: "packing", type, size }` and then `PUT` to the link. Weight in tenths of a gram. Medusa's own "fulfil" button doesn't know the record:
+- Packing (AD-19, ADR 0037): `GET` and `POST /admin/order-ops/:id/packing`, `needs_eway_bill` in the answer must be shown there (ADR 0043); photos with `POST /admin/order-ops/:id/files { purpose: "packing", type, size }` and then `PUT` to the link. Weight in tenths of a gram. Medusa's own "fulfil" button doesn't know the record:
   the screen makes Medusa's parcel after ours.
 
 ### Task 11.3
@@ -229,8 +216,15 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Migrate from the same build that is started. The list of finished scripts keeps the file's ending (`.ts` or `.js`); otherwise `/health/ready` answers 503, "migrations".
 - The bucket for photos of parcels and returns (`S3_UPLOADS_BUCKET`, `infra/cloudflare/README-2A.md` part 2): make it, set its CORS rule, and try an upload, a look and a deletion once with real storage; so far only a folder was used (ADR 0037).
 
+- Logs (ADR 0042): install `infra/server/journald-shiva-jewel.conf`, give every container `logging: { driver: journald }`, and let Caddy write there too. After a month look with `journalctl --disk-usage` whether 15 GB last for a year. `docs/privacy/retention.md` tells the owner about it.
+- The bucket for invoices (`S3_DOCUMENTS_BUCKET`, ADR 0041; `infra/cloudflare/README-2A.md` part 2): a private one of its own, without any rule that deletes old files. The folder `apps/backend/data` (fonts) must be next to the built server. Then open one invoice with real storage.
+
 ### Task 2B.3
 - Cloudflare clears pages by the tags of `catalogue.revalidate` (ADR 0008).
+
+### Task 2B.5
+- **Invoice numbers after a restore** (`docs/runbooks/13-invoice-numbers-after-a-restore.md`, ADR 0043): `restore.sh` must ask for the last numbers that customers have and run `apps/backend/src/scripts/continue-invoice-numbers.ts` **before** the backend starts, because its jobs write invoices at once. Try it in the first drill,
+  and write the exact command for the server into runbooks 7 and 13. The same question for the order numbers (`"order".display_id`): after a restore they begin again at the number of the backup, too. Nothing is built for that yet.
 
 ### Task 2B.6
 - Monitor of the checkout page: address in `infra/cloudflare/README-2A.md`, from Phase 13.
@@ -292,11 +286,13 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Videos of customers keep the hidden notes of their phone (place, model); photos lose them (ADR 0037). Either say so next to the upload, or ask the owner for a package that takes them out.
 
 ### Task 13.4
+- Order page and account show the invoice and credit notes (`apps/storefront/src/modules/order/components/tax-documents`), with the starter's look. The page for tracking (TR-01) must show them too: `GET /store/orders/:id/tax-documents`, with the guest's pass.
+- The logo on the PDFs is a place holder with "SJ" (`start()` in `apps/backend/src/invoicing/pdf.ts`). Put the real one in when the owner has it.
 - Store credit in the account: balance and list (`GET /store/customers/me/store-credit`). Order page: the refunds, and for a cash order the choice (`GET` and `POST /store/orders/:id/money-back`), store credit first. The answer 401 `login_needed` means: ask a guest to log in or register.
 - "Delete my account" must say how much store credit will be lost, before the customer confirms (`store_credit_paise` in the answer of `GET /store/customers/me/delete-request`).
 - Name the UPI ID and bank account for refunds in the privacy notice, with the date in `notice.ts`.
 - Old product addresses answer with a 301 from our redirect list (T26).
-- Cookie banner: the API exists (GL-06). Decide when a choice of an anonymous visitor ends.
+- Cookie banner: the API exists (GL-06). The server forgets a visitor's choice after 12 months (ADR 0042): the cookie must end then too, and the banner asks again. Name the 12 months in the privacy notice, with the date in `notice.ts`.
 
 ### Task 14.1
 - WhatsApp login must be proven on a real phone.
@@ -307,9 +303,20 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Stop the server while a returned piece goes back into the stock (`restock()` in `apps/backend/src/returns/check.ts`, ADR 0039): one piece is then missing in the count, on purpose. Is a line in the daily list worth it?
 
 ### Task 14.4
+- **A CA must look at these points before the shop goes live** (the owner, 28 Dec 2026: no CA yet). Until then the shop does what stands in brackets. An invoice is never changed once it is made, so this comes before the first real order:
+  1. GSTIN and legal name as on the GST certificate (Q6). 2. HSN 7117 and 3% for the jewellery (Q13; so built). 3. Delivery, COD fee and gift wrap (Q4; 3% and 7117, like the jewellery). 4. The four points at the end of `docs/pricing.md` (so built).
+  5. Number and look of the invoice (Q5; `SJ/26-27/000001`). 6. A QR code on the invoice (none). 7. How long invoices are kept (72 months). 8. Form 97, and how long PANs are kept (Q16; orders without a PAN wait for staff).
+  9. Store credit as a way of paying, not a discount (ADR 0036; so built).
+  10. Credit notes (ADR 0040): their own numbers (`CN/26-27/000001`); worth exactly what goes back, so the pickup fee of ₹99 that is kept stays taxed; one for each part when an order was paid in two ways. 11. Goodwill money: a credit note that doesn't
+  lower the GST (Shop settings → GST invoices can change it). 12. A paid order that is cancelled before packing: invoice and full credit note. 13. A cash parcel that nobody took: full credit note, though nothing was paid. 14. A lost dispute: no credit
+  note, the sale stands. 15. Money paid twice or too late: no invoice and no credit note, it was never a sale. 16. No signature on invoices and credit notes, only "made by computer". 17. The columns of the monthly files (admin → GST invoices); sales to
+  other states above ₹1 lakh one by one. 18. The e-way bill counts from ₹50,000 of the whole invoice.
+  19. Goodwill was paid, and later everything comes back: the last credit note is worth the whole invoice and lowers the GST of the goodwill too (ADR 0043; so built). 20. A credit note after 30 November of the next financial year can't lower the GST any more (the shop doesn't look at the date).
+  21. What a customer gets when the name or address on an invoice is wrong (nothing is built; an invoice can't be changed). 22. Numbers that are left out after a backup was brought back, and a second invoice for the same purchase (runbook 13; the sheet "documents-issued" counts them).
 - UPI has never been tried: since 28 Feb 2026 nobody can type in a UPI ID (NPCI), and Razorpay's QR code and UPI apps only work in live mode. Among the real ₹1 orders of this gate: UPI by QR code on a computer **and** with a UPI
   app on a phone. Check the amount, the order, and what happens when the customer comes back from the app. Record the payment as a fixture (`apps/backend/tests/fixtures/razorpay/README.md`).
-- Runbook: after a restore, repeat the deletions made since that backup (ADR 0017).
+- Runbook: after a restore, repeat the deletions made since that backup (ADR 0017), and raise the invoice numbers first (runbook 13).
+- The PDF of the first real invoice and credit note: show them to the CA together with the list above (Shop settings → GST invoices has seller, goodwill and the accountant's email).
 - No order may wait for Form 97 without the owner knowing how to finish it (Q16, `apps/backend/src/checkout/tax-identity.ts`).
 
 ### Task 16.4
@@ -320,5 +327,6 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - The same `WhatsAppSender` pattern and the same limits as the other codes. Only if more than about 5% of logins fail (decision 24).
 
 ### No task yet
+- Names on an invoice in other scripts than Latin and Hindi (Tamil, Bengali …) are printed with question marks, because the font doesn't have them (ADR 0041). The saved invoice has the right name. More Noto fonts would cure it.
 - Medusa's own search index doesn't notice changes of price lists or sales channels (`apps/backend/src/search/product.ts`). Our listing and
   search don't use it (ADRs 0008, 0011). Look at it only if that changes.
