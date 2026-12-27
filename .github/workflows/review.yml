@@ -1,0 +1,85 @@
+# Only on the review branch of Phase 8, never merged: runs the review's own tests alone, in four parts at the same time
+name: Review
+on:
+  push:
+    branches: [claude/phase-8-review]
+concurrency:
+  group: review-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+env:
+  MEDUSA_DISABLE_TELEMETRY: "true"
+  CI: "true"
+jobs:
+  parts:
+    # Parts 1 to 6: Jest divides the files of integration-tests/http among them (--shard), each file in exactly one part.
+    # Part "builds": our own database tests, both builds and E2E. All in one took 36 minutes on 26 Dec 2026.
+    name: Review ${{ matrix.part }}
+    strategy:
+      # One red part doesn't stop the others: they show at once whatever else is wrong
+      fail-fast: false
+      matrix:
+        part: ["1|2|12|13", "3|4|5|6", "7|8|9|10|11", "14"]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:17.12-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
+        env:
+          POSTGRES_USER: medusa
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: medusa
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U medusa -d medusa" --health-interval 5s --health-timeout 5s --health-retries 20
+      redis:
+        image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
+        ports: ["6379:6379"]
+        options: >-
+          --health-cmd "redis-cli ping" --health-interval 5s --health-timeout 5s --health-retries 20
+      mailpit:
+        # Fake mail server for the email integration test (Task 2A.3); nothing leaves the runner
+        image: axllent/mailpit:v1.35.1@sha256:1f1a10999bb1ff72519f4d2693b1e08d878dd90f3beeb6abb5ecf1889f960721
+        ports: ["1025:1025", "8025:8025"]
+    env:
+      # Fake CI-only values (the repo is public; nothing here is a real secret)
+      DB_HOST: localhost
+      DB_USERNAME: medusa
+      DB_PASSWORD: ci-only-password
+      TEST_DATABASE_URL: postgres://medusa:ci-only-password@localhost:5432/medusa_test
+      DATABASE_URL: postgres://medusa:ci-only-password@localhost:5432/medusa?sslmode=disable
+      REDIS_URL: redis://localhost:6379
+      # CI is a test copy: test keys only, so the live-key guard applies (Task 2A.4)
+      APP_ENV: development
+      STORE_CORS: http://localhost:8000
+      # Cloudflare's public test key: accepts every visitor
+      TURNSTILE_SECRET_KEY: 1x0000000000000000000000000000000AA
+      ADMIN_CORS: http://localhost:9000
+      AUTH_CORS: http://localhost:9000,http://localhost:8000
+      RUN_E2E: ${{ github.ref == 'refs/heads/main' || contains(github.event.pull_request.labels.*.name, 'e2e') }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install (exact lockfile)
+        run: pnpm install --frozen-lockfile
+      - name: Random signing secrets for this run (production mode refuses weak ones)
+        run: |
+          echo "JWT_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "COOKIE_SECRET=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "DATA_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+      - name: Create the test database
+        env:
+          PGPASSWORD: ci-only-password
+        run: psql -h localhost -U medusa -d medusa -c "CREATE DATABASE medusa_test"
+      # Together these two are "pnpm test:integration". Redis database 1, as in local runs
+      - name: Integration tests of the shop (real Postgres and Redis)
+        env:
+          REDIS_URL: redis://localhost:6379/1
+        run: pnpm --filter @shiva/backend test:integration:http review-phase8 -t "R(${{ matrix.part }})\\b"
