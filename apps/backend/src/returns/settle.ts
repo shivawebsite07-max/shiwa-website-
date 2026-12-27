@@ -18,6 +18,7 @@ import {
   addOrderRefund,
   approveRefund,
   askForApproval,
+  hasUndecided,
   leftOfOrder,
   piecesBack,
   type RefundRow,
@@ -31,7 +32,7 @@ import {
   type Return,
   type ReturnedPiece,
 } from "./decide"
-import { exchangeOf, openExchange, workOnExchange } from "./exchange"
+import { exchangesOf, openExchange, workOnExchange } from "./exchange"
 import { shortReplacements } from "./request"
 import type { Outcome } from "./rules"
 
@@ -50,35 +51,75 @@ const grouped = (pieces: readonly { order_line_id: string }[]): Piece[] => {
   return [...counts].map(([order_line_id, quantity]) => ({ order_line_id, quantity }))
 }
 
+type Part = "money" | "credit"
+/** Each part of a return is asked for and decided by itself */
+const partOf = ({ outcome }: Pick<ReturnedPiece, "outcome">): Part =>
+  outcome === "refund" ? "money" : "credit"
+
 /** The key names the return: the database looks there whether a piece has passed */
-const keyOf = ({ id, round }: Pick<Return, "id" | "round">, part: "money" | "credit") =>
-  `return-${id}-${round}-${part}`
+const keysOf = (id: string) => `return-${id}-`
+const keyOf = ({ id, round }: Pick<Return, "id" | "round">, part: Part) =>
+  `${keysOf(id)}${round}-${part}`
 
 type Asked = {
   id: string
-  key: string
+  round: number
+  part: Part
   status: RefundStatus
+  /** The second half of a part, for an order that was paid in two ways */
   part_of: string | null
   approval: Approval
+  amount_paise: Paise
 }
-const askedFor = (sql: Sql, { id, round }: Pick<Return, "id" | "round">): Promise<Asked[]> =>
+/** Everything that was asked for in all rounds */
+const askedFor = (sql: Sql, id: string): Promise<Asked[]> =>
   sql<Asked>(
-    "select id, key, status, part_of, approval from refund_request where key like 'return-' || ? || '-' || ? || '-%' order by key",
-    [id, String(round)],
+    `select id, split_part(key, '-', 3)::int as round, split_part(key, '-', 4) as part, status, part_of, approval, amount_paise::float8 as amount_paise
+     from refund_request where starts_with(key, ?) order by key`,
+    [keysOf(id)],
+  )
+const isRefused = (
+  piece: Pick<ReturnedPiece, "round" | "outcome">,
+  asked: readonly Pick<Asked, "round" | "part" | "status">[],
+): boolean =>
+  asked.some(
+    ({ round, part, status }) =>
+      status === "rejected" && round === piece.round && part === partOf(piece),
   )
 
 export type Shares = { money: Paise; credit: Paise; exchange: Paise }
 const sum = (amounts: readonly Paise[]): Paise => amounts.reduce((a, b) => a + b, 0)
+/** What the customer still gets for a piece */
+const worthOf = ({ value_paise, paid_paise }: Pick<ReturnedPiece, "value_paise" | "paid_paise">) =>
+  value_paise - paid_paise
 
-/** Delivery, gift wrap and COD fee go back too when the whole order was damaged or wrong and nothing is replaced. */
-const chargesToo = (
+/**
+ * Delivery, gift wrap and COD fee go back too when the whole order was damaged or wrong and nothing is replaced. `pieces`: all of the return, in every
+ * round. What an earlier round has given of it is taken off.
+ */
+export function chargesDue(
   snapshot: Snapshot,
-  pieces: readonly Pick<ReturnedPiece, "order_line_id" | "outcome" | "at_fault">[],
-): Paise =>
-  pieces.every(({ at_fault, outcome }) => at_fault && outcome !== "exchange") &&
-  isWholeOrder(snapshot, grouped(pieces))
-    ? chargesOf(snapshot)
-    : 0
+  pieces: readonly Pick<
+    ReturnedPiece,
+    "order_line_id" | "outcome" | "at_fault" | "value_paise" | "paid_paise" | "round"
+  >[],
+  asked: readonly Pick<Asked, "round" | "part" | "status" | "amount_paise">[] = [],
+): Paise {
+  const isAll =
+    pieces.every(({ at_fault, outcome }) => at_fault && outcome !== "exchange") &&
+    isWholeOrder(snapshot, grouped(pieces))
+  if (!isAll) return 0
+  const given = sum(
+    asked.flatMap(({ status, amount_paise }) => (status === "rejected" ? [] : [amount_paise])),
+  )
+  const rounds = new Set(asked.map(({ round }) => round))
+  const forPieces = sum(
+    pieces.map((piece) =>
+      rounds.has(piece.round) && !isRefused(piece, asked) ? piece.value_paise : piece.paid_paise,
+    ),
+  )
+  return Math.max(0, chargesOf(snapshot) - Math.max(0, given - forPieces))
+}
 
 /**
  * How much is money, how much is store credit, and which part of that credit pays the replacement. Every piece brings what the customer was told when
@@ -86,11 +127,14 @@ const chargesToo = (
  * pickup fee is taken off the store credit first.
  */
 export function shareReturn(
-  snapshot: Snapshot,
-  pieces: readonly Pick<ReturnedPiece, "order_line_id" | "outcome" | "at_fault" | "value_paise">[],
-  { feePaise, leftPaise }: { feePaise: Paise; leftPaise: Paise },
+  pieces: readonly Pick<ReturnedPiece, "outcome" | "value_paise" | "paid_paise">[],
+  {
+    feePaise,
+    chargesPaise,
+    leftPaise,
+  }: { feePaise: Paise; /** `chargesDue()` */ chargesPaise: Paise; leftPaise: Paise },
 ): Shares {
-  const full = [...pieces.map(({ value_paise }) => value_paise), chargesToo(snapshot, pieces)]
+  const full = [...pieces.map(worthOf), chargesPaise]
   const values = sum(full) > leftPaise ? shareOut(leftPaise, full) : full
   const charges = values[pieces.length] ?? 0
   const worth = (wanted: Outcome) =>
@@ -118,23 +162,31 @@ async function settle(container: MedusaContainer, id: string): Promise<void> {
   const sql = sqlFrom(container)
   const found = await returnById(sql, id)
   if (found?.status !== "checked") return
-  const pieces = (await piecesOf(sql, id)).filter(({ result }) => result === "passed")
-  if ((await askedFor(sql, found)).length === 0) {
-    if (!(await ask(container, found, pieces))) return
+  const pieces = await passedPieces(sql, id)
+  if (!(await askedFor(sql, id)).some(({ round }) => round === found.round)) {
+    await ask(container, found, pieces)
   }
-  await approveCredit(container, found, await askedFor(sql, found))
-  const asked = await askedFor(sql, found)
-  if (asked.some(({ status }) => status === "rejected")) {
+  await approveCredit(container, found, await askedFor(sql, id))
+  const asked = await askedFor(sql, id)
+  // The other part goes on: a replacement doesn't wait for a decision about money
+  if (pieces.some((piece) => isRefused(piece, asked))) {
     await stuck(container, found, "refund_refused")
-    return
   }
-  const exchange = await exchangeOf(sql, found)
-  const credited = asked.filter(({ key }) => key.startsWith(keyOf(found, "credit")))
-  if (exchange?.status === "open" && credited.every(({ status }) => status === "completed")) {
-    await workOnExchange(container, found, exchange, pieces)
+  for (const exchange of await exchangesOf(sql, id)) {
+    const credited = asked.filter(
+      ({ round, part }) => round === exchange.round && part === "credit",
+    )
+    if (exchange.status !== "open" || credited.some(({ status }) => status !== "completed")) {
+      continue
+    }
+    const swapped = pieces.filter(({ round }) => round === exchange.round)
+    await workOnExchange(container, found, exchange, swapped)
   }
   await finish(container, id)
 }
+
+const passedPieces = async (sql: Sql, id: string): Promise<ReturnedPiece[]> =>
+  (await piecesOf(sql, id)).filter(({ result }) => result === "passed")
 
 /**
  * Store credit up to the limit needs one person, and that is the one who has checked the piece (PRD §11). Money always waits for a decision. Looked at
@@ -145,51 +197,57 @@ async function approveCredit(
   found: Return,
   asked: readonly Asked[],
 ): Promise<void> {
-  const row = asked.find(({ key }) => key === keyOf(found, "credit"))
-  if (row?.status !== "requested" || row.approval !== "one" || !found.checkedBy) return
-  try {
-    await approveRefund(container, row.id, { by: found.checkedBy, isOwner: false })
-  } catch (error) {
-    if (!(error instanceof MedusaError)) throw error
-    // Others were asked for since, so a second person must agree. It is in the owner's daily list
-    loggerOf(container).warn(`Return ${found.id}: ${error.message}`)
+  if (!found.checkedBy) return
+  for (const { id, part, part_of, status, approval } of asked) {
+    if (part !== "credit" || part_of || status !== "requested" || approval !== "one") continue
+    try {
+      await approveRefund(container, id, { by: found.checkedBy, isOwner: false })
+    } catch (error) {
+      if (!(error instanceof MedusaError)) throw error
+      // Others were asked for since, so a second person must agree. It is in the owner's daily list
+      loggerOf(container).warn(`Return ${found.id}: ${error.message}`)
+    }
   }
 }
 
-/** Asks for the money. False: nothing more can be done now */
+/** Asks for what the pieces of this round bring. Does nothing when that isn't possible yet. */
 async function ask(
   container: MedusaContainer,
   found: Return,
   pieces: readonly ReturnedPiece[],
-): Promise<boolean> {
+): Promise<void> {
   const sql = sqlFrom(container)
   const { id, orderId } = found
   const snapshot = await snapshotOf(sql, orderId)
-  // The bank decides first who gets this money. It goes on by itself, and the owner knows about the dispute
-  if (await isOrderDisputed(sql, orderId)) return false
+  const mine = pieces.filter(({ round }) => round === found.round)
   // Before the value of the piece becomes credit: a damaged piece that can't be replaced may still be paid back in money
-  if ((await shortReplacements(sql, snapshot, pieces)).length > 0) {
+  if ((await shortReplacements(sql, snapshot, mine)).length > 0) {
     await stuck(container, found, "sold_out")
-    return false
+    return
   }
   let rows: RefundRow[] | Nothing
   try {
     rows = await inTransaction(container, async (tx) => {
       await tx("select 1 from order_ops where order_id = ? for update", [orderId])
       const now = await returnById(tx, id, { lock: true })
-      if (now?.status !== "checked" || now.round !== found.round) return []
+      const asked = await askedFor(tx, id)
+      const isDone = asked.some(({ round }) => round === found.round)
+      if (now?.status !== "checked" || now.round !== found.round || isDone) return []
       // Throws when somebody has paid for these pieces already
-      valueOfPieces(snapshot, grouped(pieces), await piecesBack(tx, orderId, ""))
+      valueOfPieces(snapshot, grouped(pieces), await piecesBack(tx, orderId, keysOf(id)))
       const leftPaise = await leftOfOrder(tx, orderId)
-      const shares = shareReturn(snapshot, pieces, { feePaise: found.feePaise, leftPaise })
+      const chargesPaise = chargesDue(snapshot, pieces, asked)
+      const isLess = sum(mine.map(worthOf)) + chargesPaise > leftPaise
+      // The bank or a person may still decide that there is more for the customer. The owner has both in the daily list
+      const waits =
+        (await isOrderDisputed(tx, orderId)) || (await hasUndecided(tx, orderId, keysOf(id)))
+      if (isLess && waits) return []
+      const shares = shareReturn(mine, { feePaise: found.feePaise, chargesPaise, leftPaise })
       if (shares.money + shares.credit === 0) return { leftPaise }
-      const worthPaise =
-        sum(pieces.map(({ value_paise }) => value_paise)) + chargesToo(snapshot, pieces)
       const made: RefundRow[] = []
       for (const part of ["money", "credit"] as const) {
         const amountPaise = shares[part]
         if (amountPaise === 0) continue
-        const mine = pieces.filter(({ outcome }) => (outcome === "refund") === (part === "money"))
         const { row } = await addOrderRefund(tx, {
           key: keyOf(found, part),
           type: "return_qc_passed",
@@ -197,11 +255,11 @@ async function ask(
           orderId,
           amountPaise,
           computedPaise: amountPaise,
-          pieces: grouped(mine),
-          note:
-            worthPaise > leftPaise
-              ? `Only ${formatINR(leftPaise)} of this order was left: the rest had gone back before`
-              : null,
+          // Those that were paid in part are named in the request of that part
+          pieces: grouped(mine.filter((one) => partOf(one) === part && one.paid_paise === 0)),
+          note: isLess
+            ? `Only ${formatINR(leftPaise)} of this order was left: the rest had gone back before`
+            : null,
           creditTo: part === "credit" ? found.creditCustomerId : null,
           requestedBy: found.checkedBy,
         })
@@ -216,18 +274,18 @@ async function ask(
     if (!(error instanceof MedusaError)) throw error
     loggerOf(container).warn(`Return ${id}: ${error.message}`)
     await stuck(container, found, "pieces_paid_back")
-    return false
+    return
   }
   if ("leftPaise" in rows) {
-    await endWithNothing(container, found, pieces, rows)
-    return false
+    await endWithNothing(container, found, mine, rows)
+    return
   }
   for (const row of rows) {
+    // The credit that one person may approve was approved by the one who has checked the piece
     if (row.key !== keyOf(found, "credit") || row.approval !== "one") {
       await askForApproval(container, row)
     }
   }
-  return true
 }
 
 type Nothing = { leftPaise: Paise }
@@ -235,10 +293,11 @@ type Nothing = { leftPaise: Paise }
 async function endWithNothing(
   container: MedusaContainer,
   found: Return,
-  pieces: readonly ReturnedPiece[],
+  mine: readonly ReturnedPiece[],
   { leftPaise }: Nothing,
 ): Promise<void> {
-  const worth = formatINR(sum(pieces.map(({ value_paise }) => value_paise)))
+  if (!(await othersAreDone(sqlFrom(container), found.id))) return
+  const worth = formatINR(sum(mine.map(worthOf)))
   // First the message, which is sent once: if we stop in between, the next minute goes on here
   await tellResult(container, found, {
     key: `return-nothing:${found.id}`,
@@ -251,24 +310,38 @@ async function endWithNothing(
   await inTransaction(container, async (sql) => {
     await sql("select 1 from order_ops where order_id = ? for update", [found.orderId])
     const now = await returnById(sql, found.id, { lock: true })
-    if (now?.status !== "checked" || (await askedFor(sql, now)).length > 0) return
-    await end(
-      sql,
-      now,
-      pieces.every(({ outcome }) => outcome === "refund") ? "refunded" : "store_credit",
-      {
-        reason: "The return is finished. Nothing was left to pay back",
-      },
-    )
+    if (now?.status !== "checked" || now.round !== found.round) return
+    if ((await askedFor(sql, now.id)).some(({ round }) => round === now.round)) return
+    if (!(await othersAreDone(sql, now.id))) return
+    await end(sql, now, { reason: "The return is finished. Nothing was left to pay back" })
   })
+}
+
+/** Whatever was asked for has arrived, and nothing was refused */
+async function othersAreDone(sql: Sql, id: string): Promise<boolean> {
+  const asked = await askedFor(sql, id)
+  return (
+    !(await passedPieces(sql, id)).some((piece) => isRefused(piece, asked)) &&
+    asked.every(({ status }) => ["completed", "rejected"].includes(status)) &&
+    !(await exchangesOf(sql, id)).some(({ status }) => status === "open")
+  )
 }
 
 async function end(
   sql: Sql,
   { id, orderId }: Return,
-  to: OrderStatus,
   { reason }: { reason: string },
 ): Promise<void> {
+  const given = (await askedFor(sql, id)).filter(({ status }) => status === "completed")
+  const isExchanged = (await exchangesOf(sql, id)).some(({ status }) => status === "ordered")
+  const wantedMoney = (await passedPieces(sql, id)).every(({ outcome }) => outcome === "refund")
+  const to: OrderStatus = given.some(({ part }) => part === "money")
+    ? "refunded"
+    : isExchanged
+      ? "exchanged"
+      : given.length === 0 && wantedMoney
+        ? "refunded"
+        : "store_credit"
   await sql(
     "update return_request set status = 'settled', settled_at = now(), problem = null, updated_at = now() where id = ?",
     [id],
@@ -311,16 +384,9 @@ async function finish(container: MedusaContainer, id: string): Promise<void> {
     await sql("select 1 from order_ops where order_id = ? for update", [seen.orderId])
     const found = await returnById(sql, id, { lock: true })
     if (found?.status !== "checked") return
-    const asked = await askedFor(sql, found)
-    const exchange = await exchangeOf(sql, found)
-    if (asked.length === 0 || asked.some(({ status }) => status !== "completed")) return
-    if (exchange?.status === "open") return
-    const to: OrderStatus = asked.some(({ key }) => key.startsWith(keyOf(found, "money")))
-      ? "refunded"
-      : exchange?.status === "ordered"
-        ? "exchanged"
-        : "store_credit"
-    await end(sql, found, to, { reason: "The return is finished" })
+    if (!(await askedFor(sql, id)).some(({ round }) => round === found.round)) return
+    if (!(await othersAreDone(sql, id))) return
+    await end(sql, found, { reason: "The return is finished" })
   })
 }
 
@@ -330,8 +396,9 @@ export async function workOnReturns(
   { stopAt = Date.now() + 20_000 } = {},
 ): Promise<number> {
   const due = await sqlFrom(container)<{ id: string }>(
-    // Those where the staff must decide first wait for that
-    `select r.id from return_request r where r.status = 'checked' and r.problem is null order by r.updated_at limit 100`,
+    // Those where the staff must decide first wait for that. Was only the money refused, the rest goes on
+    `select r.id from return_request r where r.status = 'checked' and (r.problem is null or r.problem = 'refund_refused'
+       or exists (select 1 from return_exchange x where x.return_id = r.id and x.status = 'open')) order by r.updated_at limit 100`,
   )
   let count = 0
   for (const { id } of due) {
@@ -355,8 +422,8 @@ export type NewOutcome = {
   pieces: { id: string; outcome: Outcome; exchange_variant_id?: string | undefined }[]
 }
 /**
- * The customer gets something else than they asked for: the replacement is sold out, or the refund was refused. Only while nothing was given yet.
- * Null for an unknown return.
+ * The customer gets something else than they asked for: the replacement is sold out, or the refund was refused. What was given or is still being
+ * decided stays as it is; the other pieces get a new round. Null for an unknown return.
  */
 export async function changeOutcome(
   container: MedusaContainer,
@@ -371,19 +438,36 @@ export async function changeOutcome(
     await tx("select 1 from order_ops where order_id = ? for update", [seen.orderId])
     const found = (await returnById(tx, id, { lock: true })) as Return
     if (found.status !== "checked") throw refuseStep(`This return is ${found.status}.`)
-    if ((await askedFor(tx, found)).some(({ status }) => status !== "rejected")) {
+    const asked = await askedFor(tx, id)
+    const pieces = await passedPieces(tx, id)
+    const isAsked = asked.some(({ round }) => round === found.round)
+    const open = pieces.filter(
+      (piece) => isRefused(piece, asked) || (!isAsked && piece.round === found.round),
+    )
+    if (open.length === 0) {
       throw refuseStep("Money or credit for this return was asked for already.")
     }
-    const pieces = (await piecesOf(tx, id)).filter(({ result }) => result === "passed")
+    const paid = paidInPart(open, asked)
     for (const wish of wanted) {
-      const piece = pieces.find((one) => one.id === wish.id)
-      if (!piece) throw refuseStep("This piece isn't in the return, or it didn't pass the check.")
+      const piece = open.find((one) => one.id === wish.id)
+      if (!piece) {
+        throw refuseStep(
+          pieces.some((one) => one.id === wish.id)
+            ? "Money or credit for this piece was asked for already."
+            : "This piece isn't in the return, or it didn't pass the check.",
+        )
+      }
       if (wish.outcome === "refund" && !piece.at_fault) {
         throw refuseStep("The money can only go back for pieces that were damaged or wrong.")
       }
       if (wish.outcome !== "refund" && !found.creditCustomerId) {
         throw refuseStep(
           "This customer has no account, so there is no store credit and no exchange. Please choose the refund.",
+        )
+      }
+      if (wish.outcome === "exchange" && (paid.get(piece.id) ?? 0) > 0) {
+        throw refuseStep(
+          "A part of the money for this piece has gone back already. Please choose the refund or store credit for the rest.",
         )
       }
       const other = wish.outcome === "exchange" ? wish.exchange_variant_id : undefined
@@ -396,9 +480,19 @@ export async function changeOutcome(
         [wish.outcome, other && other !== line?.variant_id ? other : null, piece.id],
       )
     }
+    for (const piece of open) {
+      await tx(
+        "update return_piece set round = ?, paid_paise = ?, updated_at = now() where id = ?",
+        [found.round + 1, paid.get(piece.id) ?? piece.paid_paise, piece.id],
+      )
+    }
+    // Their credit was refused, so there is nothing to pay a replacement with
+    const ended = open
+      .filter((piece) => partOf(piece) === "credit")
+      .map(({ round }) => String(round))
     await tx(
-      "update return_exchange set status = 'ended', updated_at = now() where return_id = ? and status = 'open'",
-      [id],
+      "update return_exchange set status = 'ended', updated_at = now() where return_id = ? and status = 'open' and round::text = any(?)",
+      [id, ended],
     )
     await tx(
       "update return_request set round = round + 1, problem = null, updated_at = now() where id = ?",
@@ -407,4 +501,27 @@ export async function changeOutcome(
   })
   await settleReturn(container, id)
   return true
+}
+
+/**
+ * An order that was paid in two ways: the store credit came back, but the bank could not take the money, and that half was given up. The next round
+ * only asks for the rest. Per piece, what has gone back so far.
+ */
+function paidInPart(
+  open: readonly ReturnedPiece[],
+  asked: readonly Asked[],
+): ReadonlyMap<string, Paise> {
+  const paid = new Map<string, Paise>()
+  for (const { round, part } of asked.filter(({ status }) => status === "rejected")) {
+    const pieces = open.filter((piece) => piece.round === round && partOf(piece) === part)
+    const given = asked.filter(
+      (row) => row.round === round && row.part === part && row.status !== "rejected",
+    )
+    const worth = pieces.map(worthOf)
+    const amount = Math.min(sum(given.map(({ amount_paise }) => amount_paise)), sum(worth))
+    if (amount === 0) continue
+    const shares = shareOut(amount, worth)
+    pieces.forEach((piece, at) => paid.set(piece.id, piece.paid_paise + (shares[at] ?? 0)))
+  }
+  return paid
 }

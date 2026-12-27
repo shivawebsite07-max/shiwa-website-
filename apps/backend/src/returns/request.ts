@@ -238,7 +238,7 @@ export async function askForReturn(
 
 /** One entry for each single piece, with the reason as it counts today and with its worth */
 async function priced(sql: Sql, order: ReturnableOrder, { pieces }: Wish): Promise<NewPiece[]> {
-  const before = await piecesBack(sql, order.orderId, "")
+  const before = await piecesBack(sql, order.orderId)
   const taken = new Map<string, number>()
   return pieces.flatMap(({ quantity, ...piece }) => {
     const known = order.lines.find(({ line }) => line.order_line_id === piece.order_line_id)
@@ -382,7 +382,10 @@ export async function returnsOf(sql: Sql, orderId: string, now = new Date()) {
     sql<ReturnRow>(
       `select r.id, r.number, r.status, r.fee_paise, r.refuse_reason, r.created_at, r.sent_back_at, x.cart_id, x.status as exchange_status,
          x.expires_at, o.display_id as new_number
-       from return_request r left join return_exchange x on x.return_id = r.id and x.round = r.round left join "order" o on o.id = x.order_id
+       from return_request r left join lateral (
+         select e.cart_id, e.status, e.expires_at, e.order_id from return_exchange e where e.return_id = r.id
+           and exists (select 1 from return_piece p where p.return_id = e.return_id and p.round = e.round and p.outcome = 'exchange')
+         order by e.status = 'open' desc, e.round desc limit 1) x on true left join "order" o on o.id = x.order_id
        where r.order_id = ? order by r.number desc`,
       [orderId],
     ),

@@ -13,7 +13,7 @@ import {
   type PackedPiece,
 } from "../rules"
 import { valueOfPieces, type Piece } from "../../refunds/amount"
-import { shareReturn } from "../settle"
+import { chargesDue, shareReturn } from "../settle"
 
 const SETTINGS = { return_window_days: 7, damage_report_hours: 48 }
 /** Delivered on 1 Dec 2026, 23:30 in India */
@@ -159,9 +159,10 @@ describe("what a return is worth", () => {
       const single = { order_line_id: one.order_line_id, quantity: 1 }
       const value_paise = valueOfPieces(snapshot, [single], sofar)
       sofar.push(single)
-      return { ...one, value_paise }
+      return { ...one, value_paise, paid_paise: 0, round: 1 }
     })
-    return shareReturn(snapshot, priced, { feePaise, leftPaise })
+    const chargesPaise = chargesDue(snapshot, priced)
+    return shareReturn(priced, { feePaise, chargesPaise, leftPaise })
   }
 
   it("one piece: its share of the line, and both together exactly the line", () => {
@@ -214,6 +215,51 @@ describe("what a return is worth", () => {
     expect(share(all, 0, [], 0)).toEqual({ money: 0, credit: 0, exchange: 0 })
     // Enough is left: nothing changes
     expect(share(all, 0, [], 3500_01)).toEqual(share(all))
+  })
+
+  it("a second round asks only for what is still due", () => {
+    const one = (order_line_id: string, round: number, value_paise: number, paid_paise = 0) => ({
+      order_line_id,
+      outcome: "refund" as const,
+      at_fault: true,
+      value_paise,
+      paid_paise,
+      round,
+    })
+    const row = (
+      part: "money" | "credit",
+      amount_paise: number,
+      status: "completed" | "rejected",
+    ) => ({
+      round: 1,
+      part,
+      status,
+      amount_paise,
+    })
+    const [a, b, c] = [one("a", 2, 1500_01), one("a", 1, 1500_00), one("b", 1, 500_00)]
+    const charges = chargesDue(snapshot, [a, b, c])
+    expect(charges).toBeGreaterThan(0)
+    // The money for the first piece was refused, and delivery was to go back with it
+    const credit = row("credit", 2000_00, "completed")
+    const swapped = [
+      a,
+      { ...b, outcome: "store_credit" as const },
+      { ...c, outcome: "store_credit" as const },
+    ]
+    const refused = row("money", 1500_01 + charges, "rejected")
+    expect(chargesDue(snapshot, swapped, [credit, refused])).toBe(charges)
+    // Delivery went back with the others, or a part of it
+    expect(chargesDue(snapshot, [a, b, c], [row("money", 2000_00 + charges, "completed")])).toBe(0)
+    expect(chargesDue(snapshot, [a, b, c], [row("money", 2010_00, "completed")])).toBe(
+      charges - 10_00,
+    )
+    // One half of a piece has gone back: the rest of it is due, and nothing twice
+    const rest = [one("a", 2, 1500_01, 400_00)]
+    expect(shareReturn(rest, { feePaise: 0, chargesPaise: 0, leftPaise: 9000_00 })).toEqual({
+      money: 1100_01,
+      credit: 0,
+      exchange: 0,
+    })
   })
 
   it("the pickup costs more than the piece is worth: nothing is left, and never less than nothing", () => {

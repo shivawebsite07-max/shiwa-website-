@@ -49,11 +49,15 @@ export type ReturnedPiece = {
   outcome: Outcome
   exchange_variant_id: string | null
   value_paise: Paise
+  /** The round of the return in which its worth was asked for */
+  round: number
+  /** What of its worth has gone back in an earlier round */
+  paid_paise: Paise
   result: "passed" | "failed" | null
 }
 export const piecesOf = (sql: Sql, returnId: string): Promise<ReturnedPiece[]> =>
   sql<ReturnedPiece>(
-    `select id, order_line_id, reason, at_fault, outcome, exchange_variant_id, value_paise, result from return_piece
+    `select id, order_line_id, reason, at_fault, outcome, exchange_variant_id, value_paise, round, paid_paise, result from return_piece
      where return_id = ? order by order_line_id, id`,
     [returnId],
   )
@@ -272,7 +276,7 @@ export async function readReturn(sql: Sql, id: string) {
   if (!row) return null
   const [pieces, files, packing, refunds, [exchange], [order]] = await Promise.all([
     sql<{ order_line_id: string }>(
-      `select id, order_line_id, reason, at_fault, outcome, exchange_variant_id, value_paise, result, problems, tag_seen, weight_dg, photos_match,
+      `select id, order_line_id, reason, at_fault, outcome, exchange_variant_id, value_paise, round, paid_paise, result, problems, tag_seen, weight_dg, photos_match,
          check_note, restock, restocked_at from return_piece where return_id = ? order by order_line_id, id`,
       [id],
     ),
@@ -280,7 +284,7 @@ export async function readReturn(sql: Sql, id: string) {
     packingOf(sql, row.order_id),
     listRefunds(sql, { status: "all", return_id: id }, { limit: 50, offset: 0 }),
     sql(
-      "select status, cart_id, credit_paise, expires_at, order_id from return_exchange where return_id = ? order by round desc limit 1",
+      "select status, cart_id, credit_paise, expires_at, order_id from return_exchange where return_id = ? order by status = 'open' desc, round desc limit 1",
       [id],
     ),
     sql<{ snapshot: Snapshot }>(

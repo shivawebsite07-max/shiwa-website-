@@ -452,14 +452,23 @@ export async function accountOfOrder(sql: Sql, orderId: string): Promise<string>
   return row.id
 }
 
-/** Pieces whose money was asked back before, without the request with this key */
-export async function piecesBack(sql: Sql, orderId: string, key: string): Promise<Piece[]> {
+/** Pieces whose money was asked back before, without the requests whose key starts like this */
+export async function piecesBack(sql: Sql, orderId: string, without?: string): Promise<Piece[]> {
   const rows = await sql<{ pieces: Piece[] }>(
-    "select pieces from refund_request where order_id = ? and status <> 'rejected' and key <> ?",
-    [orderId, key],
+    "select pieces from refund_request where order_id = ? and status <> 'rejected' and not coalesce(starts_with(key, ?), false)",
+    [orderId, without ?? null],
   )
   return rows.flatMap(({ pieces }) => pieces)
 }
+
+/** Other refunds of the order that somebody still has to decide: refused, they leave more for this one */
+export const hasUndecided = async (sql: Sql, orderId: string, without: string): Promise<boolean> =>
+  (
+    await sql(
+      "select 1 from refund_request where order_id = ? and status in ('requested', 'failed') and not starts_with(key, ?) limit 1",
+      [orderId, without],
+    )
+  ).length > 0
 
 /** Tells the owner that a refund waits. Without names: it is a chat message. */
 export async function askForApproval(container: MedusaContainer, row: RefundRow): Promise<void> {

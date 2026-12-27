@@ -27,23 +27,20 @@ export const EXCHANGE_DAYS = 7
 
 export type Exchange = {
   id: string
+  round: number
   status: "open" | "ordered" | "ended"
   cartId: string | null
   creditPaise: Paise
   expiresAt: Date
   toldAt: Date | null
 }
-export const exchangeOf = async (
-  sql: Sql,
-  { id, round }: Pick<Return, "id" | "round">,
-): Promise<Exchange | undefined> =>
-  (
-    await sql<Exchange>(
-      `select id, status, cart_id as "cartId", credit_paise as "creditPaise", expires_at as "expiresAt", told_at as "toldAt"
-       from return_exchange where return_id = ? and round = ?`,
-      [id, round],
-    )
-  )[0]
+/** One for each round of the return that has pieces to replace */
+export const exchangesOf = (sql: Sql, returnId: string): Promise<Exchange[]> =>
+  sql<Exchange>(
+    `select id, round, status, cart_id as "cartId", credit_paise as "creditPaise", expires_at as "expiresAt", told_at as "toldAt"
+     from return_exchange where return_id = ? order by round`,
+    [returnId],
+  )
 
 export const openExchange = (sql: Sql, { id, round }: Return, creditPaise: Paise) =>
   sql(

@@ -106,6 +106,10 @@ export const ReturnPiece = model.define(
     exchange_variant_id: model.text().nullable(),
     /** What the customer paid for it */
     value_paise: model.number(),
+    /** Its money, credit or replacement was asked for in this round of the return */
+    round: model.number().default(1),
+    /** What of its worth has gone back in an earlier round: one of two payments was refunded, the other one could not be */
+    paid_paise: model.number().default(0),
     result: model.enum(["passed", "failed"]).nullable(),
     /** Why it failed: tag_missing, tag_unknown, tag_used, weight, photos */
     problems: model.json().nullable(),

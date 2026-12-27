@@ -13,6 +13,7 @@ import { razorpayFrom } from "../../src/lib/razorpay"
 import { cancelOrder, confirmCashOrder } from "../../src/orders/cancel"
 import returnsJob from "../../src/jobs/returns"
 import { startPayment } from "../../src/checkout/start-payment"
+import { chooseCredit } from "../../src/checkout/store-credit"
 import { computeCheckoutTotals } from "../../src/checkout/totals"
 import { checkRefunds, tellOwnerAboutRefunds, workOnRefunds } from "../../src/refunds/due"
 import { refundById } from "../../src/refunds/requests"
@@ -20,9 +21,10 @@ import { sendRefund, syncRefunds } from "../../src/refunds/send"
 import { saveSetting, SETTINGS } from "../../src/settings"
 import { workOnReturns } from "../../src/returns/settle"
 import { runConcurrently } from "../../tests/helpers/concurrency"
+import { giveCredit } from "../helpers/credit"
 import { payableCart, stockOf } from "../helpers/holds"
 import { IP_HEADER, newEmail, newIp, newPhone } from "../helpers/login"
-import { deliver } from "../helpers/orders"
+import { deliver, payFor } from "../helpers/orders"
 import { razorpayNow, type FakeDispute } from "../helpers/razorpay"
 import { returnTools, statusOf, type Look } from "../helpers/returns"
 import { adminHeaders, saveProduct, sheetProduct, variantIds } from "../helpers/shop"
@@ -323,6 +325,143 @@ medusaIntegrationTestRunner({
         await deliver(container, orderId)
         return { person, orderId, refundId: await goodwill(orderId, 100_00) }
       }
+      it("a cash order comes back damaged: money by UPI, and only then the return ends", async () => {
+        const container = getContainer()
+        const person = await logIn()
+        const who = { email: person.email, customer_id: person.id }
+        const items: [string, number][] = [[shop().variantId, 1]]
+        const cart = await payableCart(container, shop(), items, address(newPhone()), who)
+        const ip = newIp()
+        const totals = await computeCheckoutTotals(container, cart, { paymentMethod: "cod", ip })
+        const seen = totals?.version ?? ""
+        const started = await startPayment(container, cart, { method: "cod", seen, ip })
+        const orderId = started?.hold.orderId as string
+        await confirmCashOrder(container, orderId, {
+          actor: { type: "customer" },
+          reason: "Button",
+        })
+        await deliver(container, orderId)
+        const [line] = await packedLines(orderId)
+        const asked = await ask(orderId, person.headers, {
+          pieces: [{ order_line_id: line?.id, quantity: 1, reason: "damaged", outcome: "refund" }],
+          files: [await customerPhoto(orderId, person.headers)],
+        })
+        expect([asked.status, asked.data.message]).toEqual([201, undefined])
+        const [made] = await sql<{ id: string }>("select id from return_request")
+        const id = made?.id as string
+        await arrived(id)
+        await passed(orderId, id)
+        const [open] = await requests()
+        // Everything was our fault: delivery and the fee for cash go back too
+        expect(open).toMatchObject({ status: "requested", paise: totals?.grand_total_paise })
+        expect((await act(open?.id as string, "approve")).status).toBe(200)
+        await work()
+        expect(await returnNow(id)).toEqual({ status: "checked", problem: null })
+        const refundId = open?.id as string
+        const chosen = await send(`POST /store/orders/${orderId}/money-back`, person.headers, {
+          refund_id: refundId,
+          ...upi("Asha Kumari"),
+        })
+        expect(chosen.status).toBe(200)
+        await send(`GET /admin/refund-requests/${refundId}/account`, asha)
+        expect((await act(refundId, "account/check", asha, { matches: true })).status).toBe(200)
+        const paidOut = await act(refundId, "paid-out", asha, { utr: "UTR0012345678" })
+        expect([paidOut.status, paidOut.data.message]).toEqual([200, undefined])
+        await work()
+        expect(await returnNow(id)).toEqual({ status: "settled", problem: null })
+        expect(await statusOf(container, orderId)).toBe("refunded")
+        expect(await sql("select 1 from payout_account")).toHaveLength(0)
+      })
+
+      it("paid in two ways, and one half can't be sent: only that half becomes something else", async () => {
+        const container = getContainer()
+        const person = await logIn()
+        await giveCredit(container, person.id, 400_00)
+        const who = { email: person.email, customer_id: person.id }
+        const cart = await payableCart(container, shop(), [[shop().variantId, 1]], address(), who)
+        await inTransaction(container, (tx) => chooseCredit(tx, cart, true))
+        const { orderId } = await payFor(container, cart)
+        const [all] = await sql<{ paise: number }>(
+          "select sum(captured_paise)::int as paise from payment_balance where order_id = ?",
+          [orderId],
+        )
+        await delivered(orderId)
+        const [line] = await packedLines(orderId)
+        await ask(orderId, person.headers, {
+          pieces: [
+            { order_line_id: line?.id, quantity: 1, reason: "damaged", outcome: "store_credit" },
+          ],
+          files: [await customerPhoto(orderId, person.headers)],
+        })
+        const [made] = await sql<{ id: string }>("select id from return_request")
+        const id = made?.id as string
+        // They want the money after all, as long as nothing was asked for
+        await arrived(id)
+        await sql("update return_piece set outcome = 'refund' where return_id = ?", [id])
+        await passed(orderId, id)
+        const [first] = await sql<{ id: string }>(
+          "select id from refund_request where part_of is null",
+        )
+        razorpayNow().refundStatus = "failed"
+        expect((await act(first?.id as string, "approve")).status).toBe(200)
+        await work()
+        expect(await creditOf(person.headers)).toBe(400_00)
+        const half = (await requests()).find(({ status }) => status === "failed")
+        const reason = "The bank account is closed"
+        expect((await act(half?.id as string, "reject", asha, { reason })).status).toBe(200)
+        await work()
+        expect(await returnNow(id)).toEqual({ status: "checked", problem: "refund_refused" })
+        const [back] = await sql<{ id: string }>("select id from return_piece")
+        const change = (outcome: string) =>
+          send(`POST /admin/return-requests/${id}/outcome`, asha, {
+            pieces: [{ id: back?.id, outcome }],
+          })
+        // A free replacement on top of the half that they have would be too much
+        const no = await change("exchange")
+        expect([no.status, no.data.message]).toEqual([
+          400,
+          expect.stringContaining("has gone back already"),
+        ])
+        const yes = await change("store_credit")
+        expect([yes.status, yes.data.message]).toEqual([200, undefined])
+        await work()
+        expect(await returnNow(id)).toEqual({ status: "settled", problem: null })
+        expect(await creditOf(person.headers)).toBe(all?.paise)
+      })
+
+      it("paid with store credit and online, then damaged: each part goes back where it came from", async () => {
+        const container = getContainer()
+        const person = await logIn()
+        await giveCredit(container, person.id, 400_00)
+        const who = { email: person.email, customer_id: person.id }
+        const cart = await payableCart(container, shop(), [[shop().variantId, 1]], address(), who)
+        await inTransaction(container, (tx) => chooseCredit(tx, cart, true))
+        const { orderId, paymentId } = await payFor(container, cart)
+        expect(await creditOf(person.headers)).toBe(0)
+        await delivered(orderId)
+        const [line] = await packedLines(orderId)
+        await ask(orderId, person.headers, {
+          pieces: [{ order_line_id: line?.id, quantity: 1, reason: "damaged", outcome: "refund" }],
+          files: [await customerPhoto(orderId, person.headers)],
+        })
+        const [made] = await sql<{ id: string }>("select id from return_request")
+        const id = made?.id as string
+        await arrived(id)
+        await passed(orderId, id)
+        const [first] = await sql<{ id: string }>(
+          "select id from refund_request where part_of is null",
+        )
+        expect((await act(first?.id as string, "approve")).status).toBe(200)
+        await work()
+        expect(await returnNow(id)).toEqual({ status: "settled", problem: null })
+        expect(await creditOf(person.headers)).toBe(400_00)
+        const [online] = await sql<{ left: number }>(
+          "select (captured_paise - refunded_paise)::int as left from payment_balance where payment_id = ?",
+          [paymentId],
+        )
+        expect(online?.left).toBe(0)
+      })
+
       const upi = (name: string) => ({
         way: "upi",
         name,
@@ -502,6 +641,130 @@ medusaIntegrationTestRunner({
         await sync(dispute)
         await work()
         expect(await requests()).toMatchObject([{ status: "requested", paise: payment.paise }])
+      })
+
+      it("one part is refused after the other was given: the staff can still choose something else for it", async () => {
+        const other = await piece("SJ-NS-0924", 300_00)
+        const { person, orderId, id } = await sentBack(
+          [
+            [shop().variantId, 1],
+            [other, 1],
+          ],
+          [
+            { line: 0, outcome: "refund" },
+            { line: 1, outcome: "store_credit" },
+          ],
+        )
+        const pieces = await sql<{ id: string; outcome: string; value: number }>(
+          "select id, outcome, value_paise as value from return_piece where return_id = ?",
+          [id],
+        )
+        await passed(orderId, id)
+        await work()
+        const given = await creditOf(person.headers)
+        expect(given).toBe(pieces.find(({ outcome }) => outcome === "store_credit")?.value)
+        const money = (await requests()).find(({ status }) => status === "requested")
+        const reason = "The customer wants store credit after all"
+        expect((await act(money?.id as string, "reject", ravi, { reason })).status).toBe(200)
+        await work()
+        expect(await returnNow(id)).toEqual({ status: "checked", problem: "refund_refused" })
+        const change = (outcome: string, wanted: string) =>
+          send(`POST /admin/return-requests/${id}/outcome`, asha, {
+            pieces: [{ id: pieces.find((one) => one.outcome === wanted)?.id, outcome }],
+          })
+        // What was given stays as it is
+        expect((await change("refund", "store_credit")).status).toBe(400)
+        const changed = await change("store_credit", "refund")
+        expect([changed.status, changed.data.message]).toEqual([200, undefined])
+        await work()
+        expect(await returnNow(id)).toEqual({ status: "settled", problem: null })
+        // The whole order was our fault, so its delivery is in it as well
+        expect(await creditOf(person.headers)).toBe((await paymentOf(orderId)).paise)
+      })
+
+      it("the replacement of one piece is sent although the money for the other one was refused", async () => {
+        const other = await piece("SJ-NS-0925", 300_00)
+        const { orderId, id } = await sentBack(
+          [
+            [shop().variantId, 1],
+            [other, 1],
+          ],
+          [
+            { line: 0, outcome: "refund" },
+            { line: 1, outcome: "exchange" },
+          ],
+        )
+        await passed(orderId, id)
+        const money = (await requests()).find(({ way }) => way === "original")
+        const reason = "The photos must be looked at again"
+        expect((await act(money?.id as string, "reject", ravi, { reason })).status).toBe(200)
+        await work()
+        expect(await sql("select status from return_exchange where return_id = ?", [id])).toEqual([
+          { status: "ordered" },
+        ])
+        const [first] = await sql<{ id: string }>(
+          "select id from return_piece where return_id = ? and outcome = 'refund'",
+          [id],
+        )
+        const again = await send(`POST /admin/return-requests/${id}/outcome`, asha, {
+          pieces: [{ id: first?.id, outcome: "refund" }],
+        })
+        expect([again.status, again.data.message]).toEqual([200, undefined])
+        const asked = (await requests()).find(({ status }) => status === "requested")
+        expect((await act(asked?.id as string, "approve")).status).toBe(200)
+        await work()
+        expect(await returnNow(id)).toEqual({ status: "settled", problem: null })
+        expect(await statusOf(getContainer(), orderId)).toBe("refunded")
+      })
+
+      it("goodwill that isn't decided yet: the return waits for it, so the customer never gets too little", async () => {
+        const { orderId, id } = await sentBack(
+          [[shop().variantId, 1]],
+          [{ outcome: "refund" }],
+          (order) => refund(order, { amount_paise: 100_00 }),
+        )
+        const { paise } = await paymentOf(orderId)
+        await passed(orderId, id)
+        await work()
+        const [gift] = await requests()
+        const reason = "The piece came back anyway"
+        expect((await act(gift?.id as string, "reject", ravi, { reason })).status).toBe(200)
+        await work()
+        expect((await requests()).filter((one) => one.reason === "returned")).toMatchObject([
+          { status: "requested", paise },
+        ])
+      })
+
+      it("two pieces come back one after the other: together exactly what was paid for them", async () => {
+        const person = await logIn()
+        const orderId = await paid(person, [[shop().variantId, 2]])
+        await delivered(orderId)
+        const [line] = await packedLines(orderId)
+        for (const round of [1, 2]) {
+          const { status, data } = await ask(orderId, person.headers, {
+            pieces: [
+              { order_line_id: line?.id, quantity: 1, reason: "damaged", outcome: "refund" },
+            ],
+            files: [await customerPhoto(orderId, person.headers)],
+          })
+          expect([status, data.message]).toEqual([201, undefined])
+          const [made] = await sql<{ id: string }>(
+            "select id from return_request where order_id = ? and status = 'requested'",
+            [orderId],
+          )
+          await arrived(made?.id as string)
+          const used = round - 1
+          await passed(orderId, made?.id as string, (one) => ({
+            ...one,
+            tag_number: line?.tags[used]?.tag ?? null,
+          }))
+          const open = (await requests()).find((one) => one.status === "requested")
+          expect((await act(open?.id as string, "approve")).status).toBe(200)
+          await work()
+          expect(await statusOf(getContainer(), orderId)).toBe("refunded")
+        }
+        const sent = razorpayNow().refunds.reduce((sum, { amount }) => sum + amount, 0)
+        expect(sent).toBe(line?.to_pay_paise)
       })
 
       it("the checkout is closed for an hour: the replacement is ordered as soon as it is open again", async () => {
