@@ -18,6 +18,7 @@ export type RunKind =
   | "refunds"
   | "cod_remittance"
   | "settlements"
+  | "disputes"
 export type Found = {
   checked: number
   fixed: number

@@ -9,11 +9,14 @@ import { acceptedPayment, requestRefund } from "../checkout/gateway-payments"
 import { linesOfHold } from "../checkout/holds"
 import { freeLines, LockBusy, withCartLock, withStockLocks } from "../checkout/stock"
 import { announceOrder, callName, contactOfOrder, refundHint, tellCustomer } from "../checkout/tell"
+import { balanceOf } from "../ledger/service"
+import { creditPayment, isCredit } from "../ledger/types"
 import { inTransaction, sqlFrom, type Sql } from "../lib/db"
 import { errorNote } from "../lib/error-note"
 import { letterId } from "../lib/letter-id"
 import type { Paise } from "../lib/money"
 import { alertOwner } from "../lib/owner-alerts"
+import { rejectWaiting } from "../refunds/requests"
 import { SYSTEM, type Actor, type OrderStatus } from "./moves"
 import { orderOpsOf, OrderOpsService, type OrderOps } from "./order-ops"
 
@@ -88,8 +91,20 @@ export async function cancelOrder(
         code,
         note,
       ])
+      await rejectWaiting(sql, orderId, {
+        by: actor.id ?? actor.type,
+        reason: "The order was cancelled, so everything goes back",
+      })
       const payment = order.holdId ? await acceptedPayment(sql, order.holdId) : undefined
-      if (payment) await requestRefund(sql, { reason: "order_cancelled", ...payment, orderId })
+      if (payment) {
+        const { paymentId } = payment
+        await requestRefund(sql, { reason: "order_cancelled", paymentId, orderId })
+      }
+      // Store credit that was used is there again at once
+      const credit = creditPayment(orderId)
+      if (await balanceOf(sql, credit)) {
+        await requestRefund(sql, { reason: "order_cancelled", paymentId: credit, orderId })
+      }
       return true
     })
     // What follows is done again by the minute job, should it stop here
@@ -125,7 +140,7 @@ async function finishCancellation(container: MedusaContainer, orderId: string): 
   if (open) await container.resolve(Modules.ORDER).cancel(orderId)
 
   const contact = await contactOfOrder(sql, orderId)
-  const refund = await refundOf(sql, orderId)
+  const { refund, credit } = await refundsOf(sql, orderId)
   if (contact) {
     await tellCustomer(container, contact, {
       event: ORDER_CANCELLED,
@@ -135,6 +150,7 @@ async function finishCancellation(container: MedusaContainer, orderId: string): 
         number: contact.number,
         reason: SAY[due.code],
         refund_paise: refund?.amountPaise ?? 0,
+        credit_paise: credit?.amountPaise ?? 0,
       },
       key: `order-cancelled:${order.holdId}`,
       orderId,
@@ -142,9 +158,9 @@ async function finishCancellation(container: MedusaContainer, orderId: string): 
   }
   if (refund) {
     await alertOwner(loggerOf(container), {
-      severity: "critical",
+      severity: "info",
       key: `order:cancel-refund:${orderId}`,
-      title: `Order ${contact?.number ?? orderId} was cancelled: please send the money back`,
+      title: `Order ${contact?.number ?? orderId} was cancelled: the money goes back`,
       details: refundHint(refund.paymentId, refund.amountPaise),
     })
   }
@@ -155,12 +171,15 @@ async function finishCancellation(container: MedusaContainer, orderId: string): 
   )
 }
 
-async function refundOf(sql: Sql, orderId: string) {
-  const [row] = await sql<{ paymentId: string; amountPaise: Paise }>(
+async function refundsOf(sql: Sql, orderId: string) {
+  const rows = await sql<{ paymentId: string; amountPaise: Paise }>(
     `select payment_id as "paymentId", amount_paise::float8 as "amountPaise" from refund_request where order_id = ? and reason = 'order_cancelled'`,
     [orderId],
   )
-  return row
+  return {
+    refund: rows.find(({ paymentId }) => !isCredit(paymentId)),
+    credit: rows.find(({ paymentId }) => isCredit(paymentId)),
+  }
 }
 
 /** Every minute: cancelled orders that stopped halfway. Usually there are none. Returns how many were finished. */

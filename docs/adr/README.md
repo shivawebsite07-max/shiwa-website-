@@ -39,6 +39,12 @@ number, keep it to one page. Never rewrite an accepted ADR: write a new one that
 | [0031](0031-payment-test-page.md) | A test page to pay with test cards, never in the real shop | accepted, temporary (Task 6.9) |
 | [0032](0032-corrections-after-phase-6-review.md) | What the review of Phase 6 changed: discounts checked twice, late payments, limits for cash orders | accepted (after Phase 6) |
 | [0033](0033-corrections-after-second-audit.md) | What the second audit of Phases 1 to 5 changed: coupons and old totals in late payments, the last pieces, odd requests | accepted (26 Dec 2026) |
+| [0034](0034-money-ledger.md) | The money ledger, and what each payment still holds | accepted (Task 7.1) |
+| [0035](0035-refunds.md) | Refunds that are sent once, and only by the shop | accepted (Task 7.2) |
+| [0036](0036-store-credit-and-cash-payouts.md) | Store credit, and money back for cash orders | accepted (Task 7.3) |
+| [0037](0037-returns-and-packing-proof.md) | Returns that can't be faked, and the packing record | accepted (Task 7.4) |
+| [0038](0038-disputes-and-settlements.md) | Disputes, the evidence pack and Razorpay's payouts | accepted (Task 7.5) |
+| [0039](0039-corrections-after-phase-7-review.md) | Corrections after the review of Phase 7 | accepted |
 
 Note: the Prompt Book names these "ADR-001 stack" and "ADR-002 money". Because 0001 was already used in Phase 0,
 the stack ADR is 0002 and the money ADR (Task 1.4) will be 0003 and the test-runner ADR 0004.

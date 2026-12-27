@@ -147,8 +147,17 @@
   (`withCartLock`), pieces (`withStockLocks`), database. Never a Medusa workflow inside a lock on pieces. Whoever writes a stock number writes
   the difference (`changeStockStep`, ADR 0033).
 - Orders (ADR 0028): a paid order is made only by `confirmOrderFromPayment()`; our own status is in `order_ops` and changes only through `OrderOpsService.transition()` (`src/orders`). The list of moves is in
-  `moves.ts` **and** in a trigger of the module `order-ops`. Amounts of an order come from its snapshot (`src/orders/summary.ts`), never from Medusa. Money goes back only through `requestRefund()`.
+  `moves.ts` **and** in a trigger of the module `order-ops`. Amounts of an order come from its snapshot (`src/orders/summary.ts`), never from Medusa. Money goes back only through `src/refunds` (next line).
+- Refunds (ADR 0035): ask with `addRequest()` or, for the shop's own rules, `requestRefund()`; only `src/refunds/send.ts` sends, from the minute job. In tests: `workOnRefunds()`. How much a piece is worth: `valueOfPieces()`.
+- Store credit and cash refunds (ADR 0036): used only through `src/checkout/store-credit.ts`, given only as a refund with `way = 'store_credit'`. What is left to pay is `to_pay_paise`, never the total. A refund for an order goes through
+  `addOrderRefund()`, which splits it. Bank details: only `src/refunds/payout-account.ts`. In tests: `giveCredit()` (`integration-tests/helpers/credit.ts`).
+- Corrections of Phase 7 (ADR 0039): how much can still go back says `leftOfOrder()`; each part of a return (money, credit) is decided by itself, in rounds; order of locks: `order_ops`, `payment_balance`, then the refund, return or dispute. `/admin` is for logins only, never for API keys.
+- Returns and packing (ADR 0037): `src/returns`. An order gets "packed" only through `packOrder()`; what may come back says `ruleFor()`, what it brings `shareReturn()`. Private photos only through `src/lib/private-files`, shown only from their final place (`filesOf()`).
+  A cart of an exchange is locked (`src/api/_guards/exchange-carts.ts`). In tests: `integration-tests/helpers/returns.ts`; `moveTo()` writes a packing record by itself.
+- Disputes and payouts (ADR 0038): `src/disputes`, `src/reconciliation/settlements.ts`. A dispute is only taken over through `syncDispute()`, which asks Razorpay; disputed money is set aside in `payment_balance`, so ask `leftOf()` or `leftToRefund()`, never the ledger.
+  The evidence pack holds personal data: new data about an order goes into `evidence-page.ts` too. Runbooks 1 to 8 are the PRD's numbers, ours begin at 9.
 - Cash orders, cancelling, counter sales (ADR 0030): confirm and cancel only through `confirmCashOrder()` and `cancelOrder()` (`src/orders/cancel.ts`), a sale in the shop only through `sellAtCounter()`. Times: `src/orders/cod-calls.ts`.
+- Ledger (ADR 0034): every movement of money goes through `LedgerService` (`src/ledger`) in the caller's transaction; what a payment still holds is in `payment_balance`, never add up rows yourself. A mistake gets a row the other way.
 - Test page for payments (ADR 0031): `/dev/checkout-harness` with `DEV_HARNESS=true`, never in production. The owner's scenarios: `docs/payment-test-script.md`. Paying from the storefront: `src/lib/data/payment.ts`.
 - Checkout, stock hold, payment and order status (Phase 6): ADR 0024. Read it before any code there; where a task text differs,
   the ADR wins. Medusa's `completeCartWorkflow` isn't used.

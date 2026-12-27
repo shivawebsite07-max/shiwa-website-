@@ -39,6 +39,7 @@ import {
 import { LockBusy, withCartLock, withStockLocks } from "./stock"
 import type { AttemptBuyer } from "./snapshot"
 import { announceRefund, warnAboutPayment } from "./tell"
+import { holdCredit } from "./store-credit"
 import { TryLater } from "./try-later"
 
 export { TryLater } from "./try-later"
@@ -49,6 +50,7 @@ export { TryLater } from "./try-later"
  * - `sold_out`: it came too late and the pieces are gone. The money goes back
  * - `too_late`: it was started after the order had closed. The money goes back, also if the pieces are still there (decision 9)
  * - `coupon_used`: it arrived after its 15 minutes, and its coupon was used up elsewhere by then. The money goes back
+ * - `credit_used`: likewise with its store credit (Task 7.3)
  * - `unknown`: money for an order that isn't ours
  */
 export type ConfirmResult = Exclude<Verdict, "paid"> | "unknown" | "confirmed" | Returned
@@ -126,6 +128,7 @@ async function settle(
     case "sold_out":
     case "too_late":
     case "coupon_used":
+    case "credit_used":
       await announceRefund(container, payment.id)
   }
   return saved.outcome
@@ -152,8 +155,8 @@ async function decide(
         await acceptOrRefuse(container, hold, payment, attempt, source)
       }
     } catch (error) {
-      if (!(error instanceof CouponUsedUp)) throw error
-      await sendBack(container, hold, payment, attempt, source, "coupon_used")
+      if (!(error instanceof UsedElsewhere)) throw error
+      await sendBack(container, hold, payment, attempt, source, error.what)
     }
   }
   const saved = await paymentById(sql, payment.id)
@@ -190,6 +193,7 @@ async function acceptOrRefuse(
     const now = await holdById(tx, hold.id)
     if (now?.status === "closed") throw new TryLater("The order was just closed")
     await claimCoupon(tx, now ?? hold, attempt)
+    await claimCredit(tx, attempt)
     await savePayment(tx, payment, { ...about, outcome: "accepted", source })
     await acceptAttempt(tx, attempt, hold.id)
     await noteOrderToPay(tx, {
@@ -201,8 +205,11 @@ async function acceptOrRefuse(
   })
 }
 
-class CouponUsedUp extends Error {
-  override name = "CouponUsedUp"
+class UsedElsewhere extends Error {
+  override name = "UsedElsewhere"
+  constructor(readonly what: "coupon_used" | "credit_used") {
+    super(what)
+  }
 }
 
 /**
@@ -223,7 +230,23 @@ async function claimCoupon(sql: Sql, hold: Hold, attempt: Attempt): Promise<void
     email: buyer?.email ?? null,
     phone: buyer?.shipping_address?.phone ?? null,
   }
-  if (await couponUsedUp(sql, attempt.cartId, paidFor.coupon, who)) throw new CouponUsedUp()
+  if (await couponUsedUp(sql, attempt.cartId, paidFor.coupon, who)) {
+    throw new UsedElsewhere("coupon_used")
+  }
+}
+
+/**
+ * The same for store credit (Task 7.3), and always: the window that was paid may be an older one with another part of credit. From here on it is
+ * kept until the order is made.
+ */
+async function claimCredit(sql: Sql, attempt: Attempt): Promise<void> {
+  const [paidFor] = await sql<{ paise: number | null; customerId: string | null }>(
+    `select (snapshot->>'store_credit_paise')::float8 as paise, buyer->>'customer_id' as "customerId" from checkout_attempt where id = ?`,
+    [attempt.id],
+  )
+  const { paise = 0, customerId = null } = paidFor ?? {}
+  const claim = { cartId: attempt.cartId, customerId, amountPaise: paise ?? 0, until: null }
+  if (!(await holdCredit(sql, claim))) throw new UsedElsewhere("credit_used")
 }
 
 /**
@@ -250,6 +273,7 @@ async function startedTooLate(
 const SENT_BACK = {
   too_late: { reason: "paid_too_late", why: "The payment was started too late" },
   coupon_used: { reason: "paid_coupon_used", why: "The coupon was used up in the meantime" },
+  credit_used: { reason: "paid_credit_used", why: "The store credit was used in the meantime" },
 } as const
 
 /** No order for this payment. The refund is asked for in the same step, so it can't be forgotten. */
@@ -347,6 +371,7 @@ async function reviveHold(
         )
         if (!person) throw new Error(`Hold ${old.id} doesn't exist`)
         await claimCoupon(tx, old, attempt)
+        await claimCredit(tx, attempt)
         const { hold, lines: own } = await newHold(tx, old.cartId, person, new Date(), lines, {
           revives: old.id,
         })

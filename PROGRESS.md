@@ -3,6 +3,30 @@
 **New chat? Read `docs/later.md` too:** what earlier tasks left for your task, and what the owner has already answered.
 
 ## Current phase
+**Phase 7 · Refunds, returns and the money ledger.** Started on 27 Dec 2026. The owner approved the plan for all five tasks in one go (`docs/decisions.md` Part 0, item 11).
+- [x] 7.1 Money ledger (27 Dec 2026): ADR 0034. Every payment is now in the ledger as soon as it is saved, also double, late and unknown ones, and cash that a courier has collected. What a payment still holds is kept next to it, and the
+  database refuses to give back more. New for the owner (API, pages in Phase 11): the month's sheet for the accountant, sums per day, adjustments, cash from couriers with an alert after 10 days. What happened before is added once by itself;
+  tried on a copy of the owner's local database.
+- [x] 7.2 Refunds (27 Dec 2026): ADR 0035, runbook 5. The shop now sends money back itself: paid twice, too late or cancelled without asking anybody, everything else after an approval (two people above ₹2,500, for goodwill and own amounts).
+  A refund can't go out twice: one key, Razorpay is asked first, and the database refuses more than was paid. Failed ones are tried again after 30 minutes and 6 hours. Every hour the shop compares its refunds with Razorpay's and finds
+  those that somebody made in the dashboard. The owner gets a list every morning, the customer a message when the money is on its way. Pages for the staff come in Phase 11, the credit note in 8.1.
+- [x] 7.3 Money back for cash orders, and store credit (27 Dec 2026): ADR 0036, runbook 9. A customer who paid in cash chooses store credit (there at once), UPI or a bank account in our own form. The account is encrypted, only the owner can open it, and it is
+  deleted in the same step in which the owner enters the bank's number. Store credit pays for all or a part of the next order, online or in cash; it can't be used twice, never expires (a setting), and ends with the account. An order that was paid in two ways gives
+  the credit back first. Pages: customers in Phase 13, staff in Phase 11.
+- [x] 7.4 Returns and packing proof (27 Dec 2026): ADR 0037. An order can only be packed with the tag number, the weight and photos of every piece (a video above ₹2,000). Customers ask for a return within 7 days, for damage within 48 hours with a photo; the
+  shop works out what is possible and what each piece is worth. What comes back is compared with the packing record; a piece that doesn't fit brings no money, no credit, and goes back. Only then come the refund, the store credit or the replacement, which is an order of
+  its own. Photos go straight to a private storage and lose the place and phone model that phones hide in them. Every night orders are closed whose days are over; every Monday the owner hears of forgotten ones. The pickup is booked by hand until 9.3. Pages: staff 11.2 and 11.3,
+  customers 13.3. Not tried yet: Cloudflare's real private bucket (2B.2).
+- [x] 7.5 Disputes and daily payouts (27 Dec 2026): ADR 0038, runbooks 10 and 11. When a customer's bank wants a payment back, the owner hears of it at once and again every morning before the last day. Until the bank has decided, no refund of
+  that payment can go out, so nobody gets the money twice. One download gives the evidence for the bank: a page with the whole story of the order, and the photos of its parcel. Every night the shop reads what Razorpay has paid into the bank account, writes the
+  fees and the GST on them into the ledger, and compares line by line; what doesn't match goes to the list of open points. Built from Razorpay's documentation: the test account has no disputes and no payouts (2B.2, 14.4). The runbook for cash refunds is now
+  number 9, because the PRD keeps 1 to 8 for others.
+- **All five tasks are built, and checked together (27 Dec 2026):** `docs/reviews/phase-7-check.md`. Not proven yet: a refund that Razorpay really sends (happens with test money when the owner starts
+  this version), real messages, disputes and payouts (2B.2, 14.4), Cloudflare's private bucket (2B.2).
+- **Review C.5 (27 Dec 2026, the owner: "Review it first"): 22 faults found, proven and corrected** (`docs/reviews/phase-7-review.md`, ADR 0039): 1 critical (one person could approve their own refund with a secret API key), 19 major (most: a return, a refund or a
+  dispute that met another one in the same order and then stood still, or gave the customer too little), 2 minor. New: `review-phase7.spec.ts`, 29 tests, and one small change in the database. Two questions for the owner wait in `docs/later.md` part 2.
+- **Gate C.4 (27 Dec 2026): PASSED** (`docs/reviews/phase-7-gate.md`). The chat that built the phase did the review and the gate. Next: the pull request to `main`, then Task 8.1, when the owner says so.
+
 **Phase 6 · Payments and order integrity.** Started on 24 Dec 2026.
 - [x] 6.1 Design (no code): `docs/adr/0024-checkout-hold-confirmation.md`, accepted. The owner agreed to its three
   questions on 24 Dec 2026 (`docs/decisions.md` Part 0, item 9). The owner skipped the independent review before

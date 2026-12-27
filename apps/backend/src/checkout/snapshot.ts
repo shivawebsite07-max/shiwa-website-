@@ -18,6 +18,8 @@ type Kept = Omit<
   | "tax_identity"
   | "online_saving_text"
   | "shipping_is_estimate"
+  | "store_credit"
+  | "to_pay_paise"
 >
 export type Snapshot = Kept & {
   region_id: string | null
@@ -30,7 +32,16 @@ export type Snapshot = Kept & {
     backorder: boolean
   })[]
   gift_wrap: { price_paise: Paise } | null
+  /** Store credit that pays for a part. Missing in orders from before Task 7.3 */
+  store_credit_paise?: Paise
 }
+
+/** The part of an order that its store credit pays, and the part that Razorpay or the courier gets */
+export const creditIn = ({ store_credit_paise = 0 }: Pick<Snapshot, "store_credit_paise">): Paise =>
+  store_credit_paise
+export const toPayIn = (
+  snapshot: Pick<Snapshot, "store_credit_paise" | "grand_total_paise">,
+): Paise => snapshot.grand_total_paise - creditIn(snapshot)
 
 /** The part that names a person. Emptied by the retention rules and by "Delete my data". Never the PAN: that has its own table. */
 export type AttemptBuyer = Buyer & { gift_message: string | null }
@@ -60,6 +71,8 @@ export function takeSnapshot(
     tax_identity: _pan,
     online_saving_text: _text,
     shipping_is_estimate: _estimate,
+    store_credit,
+    to_pay_paise: _toPay,
     ...kept
   } = totals
   if (!buyer) throw new Error("A payment needs a buyer")
@@ -82,6 +95,7 @@ export function takeSnapshot(
         }
       }),
       gift_wrap: gift_wrap?.chosen ? { price_paise: gift_wrap.price_paise } : null,
+      store_credit_paise: store_credit?.used_paise ?? 0,
     },
     buyer: { ...buyer, gift_message: (gift_wrap?.chosen && gift_wrap.message) || null },
   }

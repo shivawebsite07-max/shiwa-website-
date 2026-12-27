@@ -57,10 +57,37 @@ describe("messages about orders", () => {
     }
   })
 
+  it("a refund that is on its way has the number for the bank, also without an order", () => {
+    const { email, whatsapp } = ORDER_TEMPLATES.refund_processed
+    const params = {
+      name: "Asha",
+      amount_paise: 244_900,
+      number: "SJ10482",
+      to: "original" as const,
+      reference: "74332700001",
+    }
+    expect(email(params).text).toContain("₹2,449 for your Shiva Jewel order SJ10482")
+    expect(email(params).text).toContain("Reference: 74332700001")
+    expect(whatsapp(params).components.body).toEqual([
+      "Asha",
+      "2,449",
+      "SJ10482",
+      "original payment method",
+      "74332700001",
+    ])
+    expect(email({ ...params, number: null }).text).not.toContain("order")
+    for (const value of whatsapp({ ...params, number: null }).components.body as string[]) {
+      expect(value).toMatch(/^[^\n]+$/)
+    }
+  })
+
   it("a cancelled order says whether money comes back", () => {
     const params = { name: "Asha", number: "SJ10482", reason: "by_you" as const }
     const { email } = ORDER_TEMPLATES.order_cancelled
-    expect(email({ ...params, refund_paise: 0 }).text).toContain("No payment was taken")
-    expect(email({ ...params, refund_paise: 10_050 }).text).toContain("refund of ₹100.50")
+    const none = { refund_paise: 0, credit_paise: 0 }
+    expect(email({ ...params, ...none }).text).toContain("No payment was taken")
+    expect(email({ ...params, ...none, refund_paise: 10_050 }).text).toContain("refund of ₹100.50")
+    const both = email({ ...params, refund_paise: 10_050, credit_paise: 20_000 }).text
+    expect(both).toMatch(/refund of ₹100\.50 .*₹200 is back in your store credit/)
   })
 })

@@ -106,6 +106,15 @@ export function assertNoTestPage(env: Env): void {
   }
 }
 
+/** Without real storage, photos of customers and of our parcels would lie in a folder of the server that no backup knows. */
+export function assertRealStorage(env: Env): void {
+  if (appEnv(env) === "production" && env.FILE_STORAGE?.trim() !== "s3") {
+    throw new EnvError(
+      "Refusing to start: production needs FILE_STORAGE=s3. A folder on the computer is only for development.",
+    )
+  }
+}
+
 /**
  * Stops the start of a development or staging backend that has any live key configured.
  * Production is not checked here (live keys belong there).

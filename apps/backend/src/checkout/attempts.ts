@@ -59,7 +59,8 @@ export async function openAttempt(
   },
 ): Promise<Attempt> {
   const amount = assertPaise(wanted.amountPaise)
-  const provider = wanted.method === "online" ? RAZORPAY : null
+  // Nothing left to pay: store credit pays for everything (Task 7.3)
+  const provider = wanted.method === "online" && amount > 0 ? RAZORPAY : null
   // Two taps at the same moment: the second waits here and then finds what the first one made
   await sql("select pg_advisory_xact_lock(hashtextextended(?, 0))", [`attempt:${wanted.holdId}`])
   const known = (

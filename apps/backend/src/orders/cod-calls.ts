@@ -69,7 +69,7 @@ export async function cashOrdersToCall(sql: Sql) {
     total_paise: number
     placed_at: Date
   }>(
-    `select s.order_id, o.display_id, a.first_name as name, a.phone, (t.snapshot->>'grand_total_paise')::float8 as total_paise, s.placed_at
+    `select s.order_id, o.display_id, a.first_name as name, a.phone, t.amount_paise::float8 as total_paise, s.placed_at
      from order_ops s join "order" o on o.id = s.order_id join checkout_attempt t on t.id = s.attempt_id
      left join order_address a on a.id = o.shipping_address_id
      where s.status = 'cod_placed' and s.call_due_at is not null order by s.placed_at limit 200`,

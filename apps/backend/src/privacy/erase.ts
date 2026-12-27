@@ -11,7 +11,8 @@ import { endHoldsOf } from "../checkout/expire-holds"
 import { forgetGiftWraps } from "../checkout/gift-wrap"
 import { forgetHoldsOf } from "../checkout/holds"
 import { forgetChecksOf, phoneHash } from "../checkout/signals"
-import { sqlFrom } from "../lib/db"
+import { forgetCreditOf } from "../checkout/store-credit"
+import { inTransaction, sqlFrom } from "../lib/db"
 import { requireEnv } from "../lib/env"
 import { errorNote } from "../lib/error-note"
 import { alertOwner } from "../lib/owner-alerts"
@@ -20,6 +21,7 @@ import { messageReceiverHash, queueMessage } from "../messaging/queue"
 import { forgetCouponsOf } from "../offers/cart-coupon"
 import { MESSAGES_MODULE } from "../modules/messages"
 import type MessagesModuleService from "../modules/messages/service"
+import { forgetReturnsOf } from "../returns/personal"
 import type { ErasureRow } from "../modules/privacy/service"
 import { privacyOf } from "./consent"
 import { MAX_ERASE_ATTEMPTS } from "./delete-request"
@@ -84,6 +86,7 @@ async function work(container: MedusaContainer, request: ErasureRow): Promise<vo
   await forgetChecksOf(sqlFrom(container), customerIds, person?.contacts ?? [])
   await forgetCouponsOf(sqlFrom(container), customerIds, person?.contacts ?? [])
   await forgetGiftWraps(sqlFrom(container), { customerIds })
+  await inTransaction(container, (sql) => forgetCreditOf(sql, customerIds))
   const carts = await eraseCarts(container, customerIds)
   // Nothing new can be bought from here on. An order that slipped in keeps its address: the nightly job tries again
   // until it is delivered, and the owner hears of it.
@@ -252,6 +255,7 @@ async function eraseOrders(
   const module = container.resolve(Modules.ORDER)
   const messages = await messagesOf(container).forgetReceivers([], orderIds)
   await forgetGiftWraps(sql, { orderIds })
+  await forgetReturnsOf(sql, orderIds)
 
   // An address that was corrected later stays in the database; only the list of changes still knows its id
   const changes = await sql<{ id: string; type: string | null; address_ids: string[] }>(

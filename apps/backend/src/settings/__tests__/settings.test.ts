@@ -29,6 +29,7 @@ describe("settings (Task 5.1, AD-13, AD-22)", () => {
       cod_max_refusals: 2,
       cod_confirm_call_after_hours: 12,
       cod_auto_cancel_hours: 24,
+      cod_remittance_days: 10,
     })
     expect(SETTINGS.payment.parse({})).toEqual({
       prepaid_saving: { type: "flat", value_paise: 5_000 },
@@ -41,6 +42,7 @@ describe("settings (Task 5.1, AD-13, AD-22)", () => {
       return_window_days: 7,
       damage_report_hours: 48,
       reverse_pickup_fee_paise: 9_900,
+      store_credit_valid_days: 0,
       refund_single_approver_limit_paise: 250_000,
       packing_video_above_paise: 200_000,
     })

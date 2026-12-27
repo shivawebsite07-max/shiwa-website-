@@ -209,6 +209,14 @@ medusaIntegrationTestRunner({
           promo_codes: ["X"],
           region_id: "reg_x",
         },
+        "POST /store/carts/:id/store-credit": { use: true },
+        "POST /store/orders/:id/money-back": {
+          refund_id: "rreq_x",
+          way: "bank",
+          name: "Asha Kumari",
+          account_number: "001234567890",
+          ifsc: "HDFC0001234",
+        },
         "POST /store/carts/:id/line-items": {
           variant_id: shop().variantId,
           quantity: 1,
@@ -229,6 +237,14 @@ medusaIntegrationTestRunner({
         "POST /store/carts/:id/tax-identity": { kind: "pan", pan: "ABCDE1234F" },
         "POST /store/shipping-options/:id/calculate": { cart_id: cart.cartId, data: { a: 1 } },
         "POST /store/orders/:id/cancel": { reason: "changed_mind" },
+        "POST /store/orders/:id/return-files": { type: "image/jpeg", size: 1000 },
+        "POST /store/orders/:id/returns": {
+          pieces: [
+            { order_line_id: "ordli_x", quantity: 1, reason: "damaged", outcome: "exchange" },
+          ],
+          files: [`proof_${"a".repeat(32)}`],
+          note: "Broken",
+        },
         "POST /store/orders/track": order,
         "POST /store/orders/track/code": { ...order, turnstile_token: "t" },
         "POST /store/orders/track/verify": {
@@ -365,14 +381,54 @@ medusaIntegrationTestRunner({
           online_only: false,
         },
         "POST /admin/coupons/:id": { active: false, listed: true, total_limit: 5, ends_at: null },
+        "POST /admin/ledger/adjustments": {
+          key: "abcdefgh1",
+          direction: "+",
+          amount_paise: 100,
+          ...note,
+        },
+        "POST /admin/ledger/cod-remittances": {
+          utr: "UTR000001",
+          received_at: "2026-12-01T00:00:00Z",
+          orders: [{ order_id: "order_1", amount_paise: 100 }],
+        },
+        "POST /admin/ledger/:id/reverse": note,
         "POST /admin/order-ops/:id/cancel": { by: "shop", ...note },
         "POST /admin/order-ops/:id/confirm": note,
         "POST /admin/order-ops/:id/hold": note,
         "POST /admin/order-ops/:id/release": note,
+        "POST /admin/order-ops/:id/files": { purpose: "packing", type: "video/mp4", size: 1000 },
+        "POST /admin/order-ops/:id/packing": {
+          pieces: [{ order_line_id: "ordli_x", tag_number: "SJ 1001", weight_dg: 250 }],
+          files: [`proof_${"a".repeat(32)}`],
+        },
+        "POST /admin/return-requests/:id/approve": {},
+        "POST /admin/return-requests/:id/received": {},
+        "POST /admin/return-requests/:id/refuse": note,
+        "POST /admin/return-requests/:id/sent-back": { note: "a note" },
+        "POST /admin/return-requests/:id/check": {
+          pieces: [
+            { id: "rpiece_x", tag_number: "SJ1001", weight_dg: 250, photos_match: true, note: "a" },
+          ],
+          files: [`proof_${"a".repeat(32)}`],
+        },
+        "POST /admin/return-requests/:id/outcome": {
+          pieces: [{ id: "rpiece_x", outcome: "refund" }],
+        },
         "POST /admin/payment-checks": { payment_id: "pay_Fake000001" },
         "POST /admin/product-codes": { prefix: "SJ-NS" },
         "POST /admin/reconciliation-runs": { hours: 1 },
         "POST /admin/redirects": { from_path: "/old-page/", to_path: "/new-page/" },
+        "POST /admin/refund-requests": {
+          key: "abcdefgh1",
+          order_id: "order_1",
+          type: "goodwill",
+          amount_paise: 100,
+          note: "a note",
+        },
+        "POST /admin/refund-requests/:id/approve": {},
+        "POST /admin/refund-requests/:id/reject": note,
+        "POST /admin/refund-requests/:id/retry": {},
         "POST /admin/refund-requests/:id/done": { gateway_refund_id: "rfnd_Fake00001" },
         "POST /admin/search-synonyms": {
           term: "jhumka",
@@ -401,6 +457,9 @@ medusaIntegrationTestRunner({
         "state",
         "price_list_id",
         "to_check",
+        "month",
+        "order_id",
+        "day",
         "q",
       ]
       const jobs = routes.flatMap((route) => {

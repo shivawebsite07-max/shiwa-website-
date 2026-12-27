@@ -8,7 +8,7 @@ import type { MedusaNextFunction, MedusaRequest, MedusaResponse } from "@medusaj
 import { opensOrder } from "../../auth/order-access"
 import { sqlFrom, type Sql } from "../../lib/db"
 import { reportBlocked } from "../../lib/security-log"
-import { clientIp } from "../_lib"
+import { clientIp, customerId as customerOf } from "../_lib"
 import { findAccess, type FoundAccess, type Kind, type OwnedId } from "./access"
 
 /** The pass a guest gets for one order (src/auth/order-access.ts) */
@@ -19,21 +19,18 @@ export const BOUGHT_CART_MINUTES = 30
 type Visitor = { sql: Sql; customerId: string | null; orderToken: string | undefined }
 type Answer = "yours" | "foreign" | "unknown"
 
-const customerOf = (req: MedusaRequest): string | null => {
-  const login = (req as { auth_context?: { actor_type?: string; actor_id?: string } }).auth_context
-  return login?.actor_type === "customer" ? (login.actor_id ?? null) : null
-}
-
 /** A customer's cart needs their login. A guest has no login: the random id in their cookie is the key. */
 async function checkCart({ sql, customerId }: Visitor, id: string): Promise<Answer> {
-  const [cart] = await sql<{ owner: string | null; closed: boolean }>(
+  const [cart] = await sql<{ owner: string | null; closed: boolean; over: boolean }>(
     `select case when u.has_account then u.id end as owner,
-       coalesce(c.completed_at < now() - interval '${BOUGHT_CART_MINUTES} minutes', false) as closed
+       coalesce(c.completed_at < now() - interval '${BOUGHT_CART_MINUTES} minutes', false) as closed,
+       exists (select 1 from return_exchange x where x.cart_id = c.id and x.status = 'ended') as over
      from cart c left join customer u on u.id = c.customer_id
      where c.id = ? and c.deleted_at is null`,
     [id],
   )
-  if (!cart) return "unknown"
+  // The cart of an exchange whose time is over can't be bought any more
+  if (!cart || cart.over) return "unknown"
   if (cart.owner) return cart.owner === customerId ? "yours" : "foreign"
   return cart.closed ? "unknown" : "yours"
 }

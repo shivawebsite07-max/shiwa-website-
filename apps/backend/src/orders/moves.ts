@@ -51,14 +51,16 @@ export const MOVES: Readonly<Record<OrderStatus, readonly OrderStatus[]>> = {
   rto_received: [],
   delivered: ["return_requested", "closed"],
   return_requested: ["return_approved", "return_rejected"],
-  return_approved: ["return_received"],
-  return_rejected: ["closed"],
+  // Refused after all: the parcel never came
+  return_approved: ["return_received", "return_rejected"],
+  return_rejected: ["closed", "return_requested"],
   return_received: ["qc_passed", "qc_failed"],
   qc_passed: ["refunded", "exchanged", "store_credit"],
-  qc_failed: ["closed"],
-  refunded: [],
-  exchanged: [],
-  store_credit: [],
+  qc_failed: ["closed", "return_requested"],
+  // Another piece of the same order, as long as the days for returns run (Task 7.4)
+  refunded: ["return_requested"],
+  exchanged: ["return_requested"],
+  store_credit: ["return_requested"],
   cancelled: [],
   closed: [],
 }
@@ -66,7 +68,7 @@ export const MOVES: Readonly<Record<OrderStatus, readonly OrderStatus[]>> = {
 /** Every order starts here, when the customer taps Pay or Place order */
 export const FIRST: OrderStatus = "pending_payment"
 
-/** Nobody needs the buyer's name and address any more. Refunds and returns that are still open: Task 7.4. */
+/** Nobody needs the buyer's name and address any more. Money that isn't back yet is looked at separately (src/privacy/person.ts). */
 export const DONE: readonly OrderStatus[] = [
   "closed",
   "cancelled",

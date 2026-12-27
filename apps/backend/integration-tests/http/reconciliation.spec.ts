@@ -279,7 +279,14 @@ medusaIntegrationTestRunner({
         "select kind from reconciliation_run where status = 'done' and mismatches = 0 order by kind",
       )
       expect(rows.map(({ kind }) => kind)).toEqual(
-        ["cod_remittance", "payments_week", "refunds", "settlements", "shipments"].sort(),
+        [
+          "cod_remittance",
+          "disputes",
+          "payments_week",
+          "refunds",
+          "settlements",
+          "shipments",
+        ].sort(),
       )
       // Without keys nobody can have paid
       delete process.env.RAZORPAY_KEY_ID

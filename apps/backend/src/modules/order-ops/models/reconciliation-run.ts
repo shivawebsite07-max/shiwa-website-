@@ -13,6 +13,7 @@ export const ReconciliationRun = model.define(
       "refunds",
       "cod_remittance",
       "settlements",
+      "disputes",
     ]),
     status: model.enum(["running", "done", "failed"]).default("running"),
     finished_at: model.dateTime().nullable(),

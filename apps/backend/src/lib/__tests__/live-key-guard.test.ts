@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest"
 import { EnvError } from "../env"
-import { appEnv, assertNoLiveKeys, assertNoTestPage, findLiveKeys } from "../live-key-guard"
+import {
+  appEnv,
+  assertNoLiveKeys,
+  assertNoTestPage,
+  assertRealStorage,
+  findLiveKeys,
+} from "../live-key-guard"
 
 describe("appEnv", () => {
   it("defaults to development", () => {
@@ -91,6 +97,16 @@ describe("assertNoLiveKeys", () => {
     expect(() =>
       assertNoLiveKeys({ APP_ENV: "production", RAZORPAY_KEY_ID: "rzp_live_x" }),
     ).not.toThrow()
+  })
+})
+
+describe("where files are kept", () => {
+  it("the real shop doesn't start with a folder of the server", () => {
+    for (const FILE_STORAGE of [undefined, "", "local"]) {
+      expect(() => assertRealStorage({ APP_ENV: "production", FILE_STORAGE })).toThrow(EnvError)
+    }
+    expect(() => assertRealStorage({ APP_ENV: "production", FILE_STORAGE: "s3" })).not.toThrow()
+    expect(() => assertRealStorage({ APP_ENV: "development" })).not.toThrow()
   })
 })
 

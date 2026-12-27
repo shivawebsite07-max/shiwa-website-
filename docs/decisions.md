@@ -134,6 +134,25 @@ the code** (24 Dec 2026); the review after Phase 6 (Prompt Book C.5) covers the 
 - **Cashback offers in Razorpay's window: not wanted.** "Upto ₹50 cashback on Navi" isn't listed under Offers in test mode, so it isn't the shop's. Before launch Razorpay's
   support is asked to switch it off.
 
+### 11 · Owner answers at the start of Phase 7 (27 Dec 2026)
+The owner approved the plan for Tasks 7.1 to 7.5 in one go ("All five in order"). It contains these choices:
+- **Exchange:** the new piece goes out as an order of its own, paid with the value of the piece that came back. The customer pays a difference, or gets the rest as store credit. The same piece
+  again for a damaged or wrong one is free, also if its price has changed since.
+- **Damaged or wrong piece:** the customer chooses a replacement or the money back. The pickup is free. **Change of mind:** exchange or store credit, and the ₹99 for the pickup is taken off the credit or paid with the exchange.
+- **"Quality issue" counts as damaged:** report within 48 hours, with photos, free pickup. After that, the rules for a change of mind apply.
+- **A second return on the same order is possible** while the 7 days run. New moves for the PRD's status list (section 10): built in Task 7.4.
+- **Cash from couriers:** the owner gets an alert when it hasn't arrived 10 days after the delivery (setting).
+- **Two people for a refund above ₹2,500:** the one who asks can't approve. All refunds of an order count together. A second person needs their own staff login before launch.
+- **An order paid with store credit and money** (built in 7.3, ADR 0036): when a piece comes back, first the credit part comes back as credit, the rest as money the way it was paid. An own rule of the build, not asked; the owner can change it.
+- **Store credit ends with the account:** whoever deletes their account loses what is left. The page must say so before they confirm.
+- **Exchanges and store credit need a customer account** (built in 7.4, ADR 0037), because credit belongs to an account. A guest with a damaged or wrong piece can always get the money back without one. An own rule of the build, not asked; the owner can change it.
+- **7 days to pay the difference of an exchange.** After that the value stays store credit. An own rule too (`EXCHANGE_DAYS` in `apps/backend/src/returns/exchange.ts`).
+- **Disputes** (built in 7.5, ADR 0038): the owner answers the bank, never the shop by itself. While a bank wants a payment back, refunds of it wait. Reminders from 3 days before the last day; an alert when money isn't paid out after 10 days.
+  Own rules, not asked; the owner can change them.
+- **Store credit counts as a way of paying, not as a discount** (so GST stays on the full price). Placeholder until the CA confirms it.
+- **Review before the pull request** (the owner, 27 Dec 2026: "Review it first"): 22 faults found and corrected, then the gate (ADR 0039). Three own rules came out of it, not asked; the owner can change them:
+  goodwill that was given earlier makes a later refund of the same order smaller, because together never more goes back than was paid; a cancelled order gives everything back, also what was still waiting for an approval; and secret API keys don't open the admin.
+
 ---
 
 ## Part 1 · The 24 decisions
@@ -213,6 +232,7 @@ All defaults below, including the "Suggested" ones, were agreed on 21 Dec 2026. 
 | COD blocked after N refused deliveries | 2 | §21 |
 | COD confirmation call after | 12 hours | OP-05 |
 | COD auto-cancel after | 24 hours | OP-05 |
+| Alert when a courier hasn't paid out COD cash after | 10 days from delivery | Part 0, item 11 |
 | Prepaid saving | ₹50 flat (or 5% with cap ₹____) | Decision 11 |
 | PAN / Form 97 required above | ₹2,00,000 | CO-16 (legal, not editable below) |
 | E-way bill flag above | ₹50,000 | §20 |
@@ -227,6 +247,7 @@ All defaults below, including the "Suggested" ones, were agreed on 21 Dec 2026. 
 | Return window | 7 days from delivery | Decision 12 |
 | Damage / wrong-item report window | 48 hours from delivery | §21 |
 | Change-of-mind reverse-pickup fee | ₹99 | §21 / C9 |
+| Store credit ends after | never (0 days). A change counts only for credit given afterwards | Q3 |
 | QC weight tolerance | ±0.5 g | §11 |
 | Single-approver refund limit | ₹2,500 | Decision 13 |
 | Packing video required above | ₹2,000 | Decision 14 |
@@ -258,7 +279,7 @@ The draft answers were agreed on 21 Dec 2026. The blanks (Q6, Q7, Q10) still nee
 |---|---|---|---|
 | Q1 | Is the free-shipping threshold checked before or after coupon discounts? | After discounts. The saving for paying online isn't counted (ADR 0020) | Built (5.3, 5.5) |
 | Q2 | Can a coupon be combined with the prepaid saving? | Yes, one coupon + prepaid saving; no coupon stacking (owner approved the plan of Task 5.5, 23 Dec 2026) | Built (5.5) |
-| Q3 | Does store credit expire? | No expiry | Phase 7 |
+| Q3 | Does store credit expire? | No expiry (a setting, ADR 0036) | Built (7.3) |
 | Q4 | How is shipping, the COD fee and gift wrap taxed (HSN/SAC and rate)? | Same rate as the jewellery (3%) until the CA says otherwise | Before Phase 8 (CA) |
 | Q5 | Invoice number format | `SJ/26-27/000001` (16 characters max) | Phase 8 (CA) |
 | Q6 | GSTIN, legal business name and entity type | GSTIN 07AHFPM2872A1ZM (check digit verified; PAN type P = individual), name "Shiva Jewel's", Proprietorship; address 324, Ground Floor, Nawada Bazar, Najafgarh, New Delhi 110043 (owner, 22 Dec 2026). Owner confirmed the GST certificate's "Legal Name" is the same | Phase 2A (policy pages, payment KYC) |

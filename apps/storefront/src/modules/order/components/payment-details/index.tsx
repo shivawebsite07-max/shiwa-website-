@@ -13,7 +13,10 @@ const PaymentDetails = ({ summary }: { summary: OrderSummary }) => (
       <span data-testid="payment-method">
         {summary.payment_method === "online" ? "Paid online" : "Cash on delivery"}
       </span>
-      , <span data-testid="payment-amount">{showPaise(summary.grand_total_paise)}</span>
+      ,{" "}
+      <span data-testid="payment-amount">
+        {showPaise(summary.to_pay_paise ?? summary.grand_total_paise)}
+      </span>
     </Text>
     <Divider className="mt-8" />
   </div>

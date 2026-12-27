@@ -19,7 +19,7 @@ import { orderNumber } from "../orders/find-for-tracking"
 import { showDay } from "../shipping/dates"
 import { paymentById, RETURNED, type Returned } from "./gateway-payments"
 import { showOrder } from "./make-order"
-import type { Snapshot } from "./snapshot"
+import { toPayIn, type Snapshot } from "./snapshot"
 
 /** Emitted when an order counts, with { id }. Subscribers must bear it twice. */
 export const ORDER_CONFIRMED = "order.confirmed"
@@ -116,7 +116,8 @@ export async function announceOrder(container: MedusaContainer, holdId: string):
     params: {
       name: callName(contact.name),
       number: contact.number,
-      amount_paise: snapshot.grand_total_paise,
+      // What was paid in all, or what the courier will ask for
+      amount_paise: method === "online" ? snapshot.grand_total_paise : toPayIn(snapshot),
       delivery: deliveryText(snapshot),
     },
     // The hold has only letters in its id. A key may not have ten digits in a row
@@ -240,7 +241,7 @@ export async function announceRefund(container: MedusaContainer, paymentId: stri
     })
   }
   await alertOwner(loggerOf(container), {
-    severity: "critical",
+    severity: "info",
     key: `payment:refund:${paymentId}`,
     title: SEND_BACK[why],
     details: refundHint(paymentId, payment.amountPaise),
@@ -251,23 +252,23 @@ export async function announceRefund(container: MedusaContainer, paymentId: stri
 }
 
 const SEND_BACK: Record<Returned, string> = {
-  duplicate: "A customer has paid twice: please send one payment back",
-  sold_out: "A payment came too late and the piece is sold: please send the money back",
-  too_late: "A payment was started after its order had closed: please send the money back",
-  coupon_used: "A payment came late and its coupon was used up by then: please send the money back",
+  duplicate: "A customer has paid twice: one payment goes back",
+  sold_out: "A payment came too late and the piece is sold: the money goes back",
+  too_late: "A payment was started after its order had closed: the money goes back",
+  coupon_used: "A payment came late and its coupon was used up by then: the money goes back",
+  credit_used: "A payment came late and its store credit was used up by then: the money goes back",
 }
 
-/** TODO(Task 7.2): the shop sends the money back itself */
 export const refundHint = (paymentId: string, amount: Paise): string =>
-  `Payment ${paymentId}, ${formatINR(amount)}. Open it in Razorpay's dashboard, choose Refund, and send back the full amount. ` +
-  "Then enter the refund in the shop's list of open points."
+  `Payment ${paymentId}, ${formatINR(amount)}. The shop sends it back by itself, you don't need to do anything. If that fails, you hear of it.`
 
-async function contactOfRefund(
+export async function contactOfRefund(
   sql: Sql,
-  { orderId, attemptId }: { orderId: string; attemptId: string },
+  { orderId, attemptId }: { orderId: string | null; attemptId: string | null },
 ): Promise<Contact | null> {
-  const order = await contactOfOrder(sql, orderId)
+  const order = orderId ? await contactOfOrder(sql, orderId) : null
   if (order) return order
+  if (!attemptId) return null
   const [buyer] = await sql<Contact>(
     `select buyer->>'email' as email, buyer->'shipping_address'->>'phone' as phone, buyer->'shipping_address'->>'first_name' as name
      from checkout_attempt where id = ? and buyer is not null`,

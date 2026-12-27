@@ -127,6 +127,12 @@ export const GROUPS: Group[] = [
         kind: "number",
         hint: "Normally 24",
       },
+      {
+        name: "cod_remittance_days",
+        label: "Tell me when the courier hasn't paid out after (days)",
+        kind: "number",
+        hint: "Counted from the delivery. Normally 10",
+      },
     ],
   },
   {
@@ -187,6 +193,12 @@ export const GROUPS: Group[] = [
         label: "One person may approve refunds up to (₹)",
         kind: "rupees",
         hint: "Normally 2500. Above it, two people",
+      },
+      {
+        name: "store_credit_valid_days",
+        label: "Store credit ends after (days)",
+        kind: "number",
+        hint: "0: never. A change counts only for credit that is given afterwards",
       },
       {
         name: "packing_video_above_paise",

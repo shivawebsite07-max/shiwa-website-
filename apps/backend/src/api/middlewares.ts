@@ -12,9 +12,11 @@ import { guardCustomerSession, staffLoginOnly } from "../auth/session"
 import { Refusal } from "../checkout/refusal"
 import { reportRequestError } from "../lib/sentry"
 import { invitedStaffOnly } from "../auth/staff-invite"
+import { lockExchangeCarts } from "./_guards/exchange-carts"
 import { refuseOddInput } from "./_guards/odd-input"
 import { guardOwnership } from "./_guards/ownership"
 import { ownerOnly } from "./_guards/owner-only"
+import { peopleOnly } from "./_guards/people-only"
 import {
   checkCartAddresses,
   checkPriceListPrices,
@@ -69,11 +71,14 @@ export default defineMiddlewares({
       matcher,
       middlewares: [refuseOddInput],
     })),
+    // Every change by the staff names a person (Phase 7 review, ADR 0039)
+    { matcher: "/admin/{*splat}", middlewares: [peopleOnly] },
     // Logins and ownership (Tasks 4.2 and 4.3, ADRs 0014 and 0015). The first two run before everything else on these paths.
     {
       matcher: "/store/{*splat}",
       middlewares: [guardCustomerSession, guardOwnership, refusePrices],
     },
+    { matcher: "/store/carts/{*splat}", middlewares: [lockExchangeCarts] },
     { matcher: "/auth/{*splat}", middlewares: [staffLoginOnly] },
     { matcher: "/auth/:actor_type/:auth_provider/register", middlewares: [invitedStaffOnly] },
     // Payment webhooks (Task 6.3, ADR 0026). The signature is over the message exactly as it came. Medusa's own way is closed.
@@ -158,6 +163,23 @@ export default defineMiddlewares({
       matcher: "/admin/order-ops/:id/release",
       middlewares: [ownerOnly],
     },
+    { method: ["POST"], matcher: "/store/orders/:id/returns", middlewares: [limitPerMinute(20)] },
+    {
+      method: ["POST"],
+      matcher: "/store/orders/:id/return-files",
+      middlewares: [limitPerMinute(40)],
+    },
+    // Every new account is a message to the owner
+    {
+      method: ["POST"],
+      matcher: "/store/orders/:id/money-back",
+      middlewares: [limitPerMinute(10)],
+    },
+    {
+      method: ["POST"],
+      matcher: "/store/carts/:id/store-credit",
+      middlewares: [limitPerMinute(30)],
+    },
     { method: ["POST"], matcher: "/store/carts/:id/coupon", middlewares: [limitPerMinute(30)] },
     { method: ["POST"], matcher: "/store/carts/:id/gift-wrap", middlewares: [limitPerMinute(30)] },
     ...["promotions", "campaigns"].flatMap((name) =>
@@ -173,6 +195,14 @@ export default defineMiddlewares({
       middlewares: [limitPerMinute(20)],
     },
     { matcher: "/admin/payment-events", middlewares: [ownerOnly] },
+    { matcher: "/admin/ledger", middlewares: [ownerOnly] },
+    { matcher: "/admin/disputes", middlewares: [ownerOnly] },
+    { matcher: "/admin/order-ops/:id/evidence", middlewares: [ownerOnly] },
+    // Bank details of customers, and money that the owner sends by hand (Task 7.3)
+    { matcher: "/admin/refund-requests/:id/account", middlewares: [ownerOnly] },
+    { matcher: "/admin/refund-requests/:id/account/check", middlewares: [ownerOnly] },
+    { matcher: "/admin/refund-requests/:id/paid-out", middlewares: [ownerOnly] },
+    { matcher: "/admin/ledger/{*splat}", middlewares: [ownerOnly] },
     { matcher: "/admin/shop-settings", middlewares: [ownerOnly] },
     { matcher: "/admin/shop-settings/{*splat}", middlewares: [ownerOnly] },
     // Privacy (Task 4.5). Many phones in India share one address, so the banner's limit is generous.

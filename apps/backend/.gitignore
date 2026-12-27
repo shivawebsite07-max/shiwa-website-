@@ -27,3 +27,6 @@ build
 
 # Photos stored by the local file storage
 /static
+
+# Photos and videos of parcels and returns (docs/adr/0037)
+/private-files

@@ -61,7 +61,7 @@ medusaIntegrationTestRunner({
       (await sql(`select id from "order" where deleted_at is null and not is_draft_order`)).length
     const refundAlert = ({ id }: FakePayment) =>
       expect.objectContaining({
-        severity: "critical",
+        severity: "info",
         key: `payment:refund:${id}`,
         details: expect.stringContaining(id),
       })
@@ -96,14 +96,15 @@ medusaIntegrationTestRunner({
           payment_id: back.id,
           reason: "duplicate_payment",
           amount: back.amount,
-          status: "requested",
+          status: "approved",
         },
       ])
       expect(await openPoints()).toEqual(["duplicate_payment"])
       expect(await toldBack()).toHaveLength(2)
       expect(alerts()).toHaveBeenCalledWith(refundAlert(back))
       expect([await orders(), await stateOf(cart)]).toEqual([1, "confirmed"])
-      expect(await sql("select reference from money_ledger")).toHaveLength(1)
+      // Both came in, so both are in the ledger; the refund of one is written when it is sent (Task 7.2)
+      expect(await sql("select reference from money_ledger")).toHaveLength(2)
       // No coupon for a double payment: nothing was sold out
       expect(await sql("select 1 from coupon_terms where given_for is not null")).toEqual([])
     })
@@ -183,7 +184,7 @@ medusaIntegrationTestRunner({
             payment_id: payment.id,
             reason: "paid_but_sold",
             amount: payment.amount,
-            status: "requested",
+            status: "approved",
           },
         ])
         expect(await openPoints()).toEqual(["paid_but_sold"])
@@ -319,7 +320,7 @@ medusaIntegrationTestRunner({
       expect((await send("GET /admin/checkout-exceptions?x=1", headers)).status).toBe(400)
       const { refund_requests: list } = (await send("GET /admin/refund-requests", headers)).data
       expect(list).toMatchObject([
-        { payment_id: second.id, amount_paise: second.amount, status: "requested" },
+        { payment_id: second.id, amount_paise: second.amount, status: "approved" },
       ])
       const done = (refund = "rfnd_Fake000001") =>
         send(`POST /admin/refund-requests/${list[0].id}/done`, headers, {
@@ -329,10 +330,13 @@ medusaIntegrationTestRunner({
       const early = await done()
       expect([early.status, early.data.message]).toEqual([
         400,
-        expect.stringContaining("hasn't sent back the whole amount"),
+        expect.stringContaining("has no refund with this id"),
       ])
-      Object.assign(second, { status: "refunded", amount_refunded: second.amount })
-      expect((await done()).data.refund_request).toMatchObject({ status: "done", done_by: userId })
+      razorpayNow().refund(second.id, second.amount)
+      expect((await done()).data.refund_request).toMatchObject({
+        status: "completed",
+        done_by: userId,
+      })
       expect((await done()).status).toBe(200)
       expect((await done("rfnd_Fake000002")).status).toBe(400)
       expect((await send("GET /admin/refund-requests", headers)).data.refund_requests).toEqual([])
@@ -365,8 +369,8 @@ medusaIntegrationTestRunner({
       await confirm(two.id)
       const ask = (payment: string, amount: number) =>
         sql(
-          `insert into refund_request (id, key, reason, provider, payment_id, amount_paise)
-           values ('rreq_x', 'test-${payment}', 'order_cancelled', 'razorpay', '${payment}', ${amount})`,
+          `insert into refund_request (id, key, type, approval, status, reason, provider, payment_id, amount_paise, computed_amount_paise, pieces)
+           values ('rreq_x', 'test-${payment}', 'auto_cancel', 'none', 'approved', 'order_cancelled', 'razorpay', '${payment}', ${amount}, ${amount}, '[]')`,
         )
       await expect(ask(two.id, 1)).rejects.toThrow("more than was paid")
       await expect(ask(one.id, one.amount + 1)).rejects.toThrow("more than was paid")

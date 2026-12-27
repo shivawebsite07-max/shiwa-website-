@@ -67,6 +67,8 @@ Ask each one once, when it is due, and not before. Until then use the placeholde
 | Phase 12 | Date of the independent security review (Q12) | None |
 | Before 13.1 | The designer's screens, logo and brand colours | The PRD's palette |
 | Before 13.2 | Real data and photos of the first products; are "New" for 30 days, "Bestselling" over 90 days and popular searches from 3 visitors right? | Dummy products; these numbers |
+| Before 11.3 | A piece that comes back was checked as "passed" by mistake. Should the owner be able to take the check back? (ADR 0039) | Not possible; the owner refuses the money, and the return stays open |
+| Before 13.3 | A replacement arrives damaged too. Does the customer then get money, if they had paid with money at first? Today it becomes store credit, because store credit has paid for it (ADR 0037) | Store credit |
 | Before 13.3 | Price of gift wrap with a card, one price per order | Not offered |
 | Before 13.3 | May the privacy policy say "registered email or phone number"? May a deletion start at once, without days to change one's mind? | Text unchanged; starts at once |
 | Before the domain is connected (Phase 2A gate) | Is the domain bought, and which name is it? The records contradicted each other (second audit, finding 14) | Not bought; `*.pages.dev` |
@@ -81,7 +83,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ## 3 · By task
 
 ### Phase 6, whole phase
-- The next free ADR number is 0033. The Prompt Book's "ADR-010" is our 0024 (`docs/adr/0024-checkout-hold-confirmation.md`).
+- The Prompt Book's "ADR-010" is our 0024 (`docs/adr/0024-checkout-hold-confirmation.md`).
 - Where a task text says BullMQ, "Medusa cart completion" or "workflow with compensation", ADR 0024 differs on purpose and wins.
 - Razorpay **test** key: saved as a network secret of the cloud environment "shiwa-website" for `api.razorpay.com`. Don't ask for it again. The code can't read
   it there, the proxy adds it: start with `RAZORPAY_KEY_ID=rzp_test_placeholder`, `RAZORPAY_KEY_SECRET=proxy-injected` and `NODE_USE_ENV_PROXY=1`. So the
@@ -92,41 +94,18 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Scenarios 1 to 10 of `docs/payment-test-script.md` are done, all right (26 Dec 2026, Razorpay's real window, test money): `docs/reviews/phase-6-gate.md`. UPI can't be tried in test mode any more: Task 14.4.
 - C.5 is done (25 Dec 2026). It read the money code of Phase 5 only where payments use it.
 
-### Task 7.1
-- The nightly checks "cash from couriers" and "settlements" run but do nothing (`apps/backend/src/reconciliation/later.ts`): fill them in (ADR 0029).
-- The ledger (`money_ledger`, `apps/backend/src/orders/books.ts`) has only "payment captured" yet, and only for payments that became an order. Missing: money that arrived twice, too late, or
-  that fits no order (`gateway_payment`, outcomes `duplicate`, `sold_out`, `too_late`, `coupon_used`, `mismatch`, `unknown`), and refunds sent by hand (`refund_request`, status `done`). Without them the ledger can't
-  agree with Razorpay's settlements. Its rule `money_ledger_direction` asks for an order id, which `unknown` payments don't have. Also write these rows for what happened before 7.1.
-
+### Phase 7, whole phase
+- The next free ADR number is 0040.
+- Reviewed (C.5) and gate passed (C.4) on 27 Dec 2026: `docs/reviews/phase-7-review.md`, `phase-7-gate.md`, ADR 0039. The chat that built the phase did both. Before real money is used, let a new chat read `src/refunds`, `src/returns`, `src/ledger` and `src/disputes` once more.
 - On the owner's computer a Postgres 16 service of Windows answers at port 5432, so `pnpm test:integration` is refused there ("password authentication failed"). Start a Postgres of your own from the same image on another port and set
   `DB_PORT`, `DB_PASSWORD`, `DATABASE_URL`, `TEST_DATABASE_URL` and `REDIS_URL` for the run (26 Dec 2026), or ask the owner whether that service may be stopped.
   With all 750 unit tests at once, two slow ones (`telegram.test.ts`, `gst.test.ts`) can pass their limit of 5 seconds there; alone, or with `--testTimeout 60000`, they pass.
-
-### Task 7.2
-- Cancelled orders that were paid online ask for a refund too (reason `order_cancelled`, ADR 0030). T20: then ledger and credit note must be right.
-- The hourly check of refunds runs but does nothing (`apps/backend/src/reconciliation/later.ts`): fill it in. Also find refunds that somebody made in Razorpay's dashboard without a request of ours.
-- Step 3 of runbook 4 (`docs/runbooks/04-money-taken-no-order.md`) is by hand until then: rewrite it.
-- `refundPayment` of the Razorpay provider refuses until then (`apps/backend/src/modules/razorpay/service.ts`).
-- Razorpay refused the full refund of a ₹1 test payment with only "invalid request sent" (400), and took one of ₹10 later. Probably the balance was too low after its fee.
-  Such a refund must stay open, be tried again and alert the owner; its text doesn't give the reason.
-- Carry out the refund requests that 6.6 saves (table `refund_request`, ADR 0028); those that are `done` already were sent by hand. Until then the owner refunds in Razorpay's dashboard
-  and marks them with `POST /admin/refund-requests/:id/done`. Files: `apps/backend/src/api/admin/refund-requests/[id]/done/route.ts`, `apps/backend/src/checkout/gateway-payments.ts`,
-  `apps/backend/src/checkout/tell.ts`, `apps/backend/src/modules/order-ops/models/open-points.ts`. The key has at least
-  10 characters, only letters, digits, `-` and `_`; repeat with the same body; 409 means "still working" (ADR 0024).
-- Marking a refund as sent by hand checks at Razorpay that enough was sent back, not that the refund id belongs to this payment (`markRefundDone()`, `apps/backend/src/orders/open-points.ts`).
-- A payment that was partly sent back by hand **before** its order was made becomes no order: an open point `payment_mismatch` and an alert (`judgePayment()`). After the order it changes nothing.
-- Refund webhooks are saved and `noted` (`apps/backend/src/checkout/process-event.ts`): compare them with our refunds, by asking Razorpay how the refund is now. T39 for refunds.
-
-### Task 7.3
-- Fill in the waiting rule in `apps/backend/src/privacy/retention.ts`: bank details go when the refund is paid.
-
-### Task 7.4
-- Medusa's own returns are switched off on purpose: there the browser sets the price (`apps/backend/src/api/_guards/access.ts`,
-  ADR 0015). Build ours, with a check in `ownership.ts`. Some older notes say "returns in Phase 8"; they mean this task.
-- "Delete my data" waits for open returns already, by our own order status. It must also wait for open refunds: extend `ordersOf()` (`apps/backend/src/privacy/person.ts`).
-- Remind the owner of guest orders that were never closed. They keep the address (ADR 0017).
+- The owner runs the shop from `~/shiva-jewel` with `pnpm dev:up`, and it reads the files there at once. Work in a separate git worktree, or a half-written file stops the owner's shop (27 Dec 2026).
 
 ### Task 8.1
+- The evidence pack for a dispute (`apps/backend/src/disputes/evidence.ts`, ADR 0038) names only the invoice's number: add the invoice itself. The page `order.html` can then also become a PDF with the same tool.
+- Credit note for every refund: the shop emits `refund.completed` with the id of the `refund_request` as soon as the money is on its way (`apps/backend/src/refunds/due.ts`, ADR 0035); a subscriber must bear it twice. Then T20 is
+  complete. The pieces are in `refund_request.pieces`; a refund without pieces (goodwill) needs the CA's word on how it is written.
 - A paid order that is cancelled before packing keeps its invoice number (ADR 0030): decide with the CA whether it gets an invoice and a credit note.
 - The invoice number of a paid order is taken when it is confirmed (`reserveInvoiceNumber()`, `apps/backend/src/orders/books.ts`). A cash order must get its number when it is packed (ADR 0028).
 - Print the GST saved with the order, never Medusa's tax. Refuse an invoice when the state of delivery isn't known (ADR 0019).
@@ -138,9 +117,10 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - An invoice needs a check in `ownership.ts` (ADR 0015). Order page, account and tracking show it (AC-05, TR-01).
 
 ### Task 8.3
-- Fill in the rules that still wait in `apps/backend/src/privacy/retention.ts`: invoices 72 months, server logs 1 year, return photos
-  6 months, guests' carts 90 days.
+- Fill in the rules that still wait in `apps/backend/src/privacy/retention.ts`: invoices 72 months, server logs 1 year,
+  guests' carts 90 days. Photos of returns and bank details of cash refunds are done (Phase 7).
 - Decide an end date for the consent rows of anonymous visitors (ADR 0017).
+- Carts that the shop made for a replacement and never used, after a stop of the server (`makeCart()` in `apps/backend/src/returns/exchange.ts`, ADR 0039): clean them up with the other old carts.
 - Run T25 again with invoices.
 
 ### Task 9.1
@@ -149,15 +129,20 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Check the courier's own limits for the length of an address (`apps/backend/src/lib/address.ts`).
 
 ### Task 9.2
+- What the courier must collect is `checkout_attempt.amount_paise`, not the order's total: store credit may have paid a part (ADR 0036).
 - Bookings through our delivery provider (`apps/backend/src/modules/delivery/index.ts`). Medusa's manual provider stays for returns.
 - Packing a made-to-order piece first books the finished piece into the stock, otherwise the stock ends below zero (ADR 0024, 2.4).
 - Pack one order at a time: Medusa locks several pieces in one call (ADR 0024, E8).
 
 ### Task 9.3
+- The evidence pack for a dispute needs the courier's number, the tracking history and the proof of delivery (`apps/backend/src/disputes/evidence-page.ts`, ADR 0038).
+- What Shiprocket has paid out for cash orders goes through `recordRemittance()` (`apps/backend/src/ledger/by-hand.ts`), its own charges as `shipping_charge` and `cod_charge` with `LedgerService.post()` (ADR 0034). The nightly check is there.
 - The hourly check of parcels runs but does nothing (`apps/backend/src/reconciliation/later.ts`): fill it in (ADR 0029).
 - The path is `/hooks/courier`, not `/hooks/shiprocket` as in the task text: Shiprocket is said to refuse addresses with its own name.
   Confirm this on its settings page.
 - A cash order that gets the status `rto` counts as refused by itself, which leads to the COD block (ADR 0030). Is a parcel also `rto` when the courier made the mistake? Then the staff need a way to take it off the count.
+- Returns (ADR 0037): book the reverse pickup when a return is approved (`bookPickup()` in `apps/backend/src/returns/decide.ts`; today the owner gets an alert and books it by hand), put its day into the message, and move the return to "received" when the parcel is here.
+  The parcel that goes back to the customer after a failed check too (`noteSentBack()`).
 
 ### Task 10.1
 - **WhatsApp login codes** (moved here from Task 4.1): the sender "meta" (`apps/backend/src/lib/whatsapp/config.ts`),
@@ -179,12 +164,16 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Order messages pass `orderId` to `queueMessage()`. Marketing only after `preferencesOf()` says "allowed".
 
 ### Task 10.2
+- What the customer writes to us by WhatsApp belongs into the evidence pack for a dispute (PRD §11; `apps/backend/src/disputes/evidence.ts`). Today only our own messages are in it.
 - The buttons "Confirm" and "Cancel" call `confirmCashOrder()` and `cancelOrder()` (`apps/backend/src/orders/cancel.ts`, ADR 0030). A tap that comes too late throws `MoveRefused`. T14 again with the real button.
 
 ### Task 11.1
+- Whether a login is the owner's: `apps/backend/src/api/_guards/roles.ts` says yes for everybody. It decides who may enter an own refund amount and who counts as the second person (ADR 0035).
 - One line gives roles to all our admin routes: `apps/backend/src/api/_guards/owner-only.ts` lets every staff login through today.
+- Secret API keys open nothing under `/admin` (`apps/backend/src/api/_guards/people-only.ts`, ADR 0039). Keep it so, and take Medusa's page for them out of the menu.
 - Only the owner may import, export, and change prices, settings, coupons, COD blocks and login limits. Also: mark refunds as sent and close open points (`/admin/refund-requests/:id/done`,
   `/admin/checkout-exceptions/:id/resolve`), which every login may do today. Releasing an order on hold has `ownerOnly` already. Decide who may cancel an order that was paid.
+- Opening a customer's bank account, checking it and entering a payout (`/admin/refund-requests/:id/account` and `/paid-out`) are for the owner alone. They go through `ownerOnly` already (ADR 0036); the page mustn't keep the account in the browser.
 - A checked way for customers who lost their only email or phone (ADR 0014).
 - Addresses typed by staff in the admin aren't checked (ADR 0016).
 - Staff login has no limit for wrong passwords (audit of 25 Dec 2026, finding 8). Registering needs an open invitation for the address (`src/auth/staff-invite.ts`).
@@ -192,13 +181,21 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ### Task 11.2
 - History of stock changes (AD-02).
 - On the page Login codes the last save wins; the page Shop settings already refuses an outdated save.
+- Packing (AD-19, ADR 0037): `GET` and `POST /admin/order-ops/:id/packing`, photos with `POST /admin/order-ops/:id/files { purpose: "packing", type, size }` and then `PUT` to the link. Weight in tenths of a gram. Medusa's own "fulfil" button doesn't know the record:
+  the screen makes Medusa's parcel after ours.
 
 ### Task 11.3
 - "Sold in store" (AD-21): `POST /admin/counter-sales` with a new `key` per sale; `choose_one` answers with the sizes. List of customers to call: `GET /admin/cod-calls`, then `confirm` or `cancel` of `/admin/order-ops/:id` (ADR 0030).
 - Medusa's own order buttons (cancel, refund, fulfil, returns) are closed: our pages must offer them all (ADR 0028).
-- Screens for orders on hold (AD-17; `GET /admin/order-ops?to_check=true`, `release`), open points (`/admin/checkout-exceptions`) and refund requests (`/admin/refund-requests`). The APIs are ready. T41 with cash orders.
+- Pages for refunds (AD-16, ADR 0035): list with approve, refuse, try again, "sent by hand", and a form to ask for one (pieces, goodwill, parcel that came back). The API is there, `/admin/refund-requests/...`. The form makes one new `key`
+  when it opens, so a double tap asks once. Then rewrite runbook 5 for the pages.
+- Screens for orders on hold (AD-17; `GET /admin/order-ops?to_check=true`, `release`), open points (`/admin/checkout-exceptions`). The APIs are ready. T41 with cash orders.
+- Returns (AD-06, AD-20, ADR 0037): list `GET /admin/return-requests`, one with the packing record and both sets of photos `GET /admin/return-requests/:id`, steps `approve`, `refuse`, `received`, `check`, `sent-back`, `outcome`. Say on the page that reasons are read by the customer and must hold no personal data.
+- One part of a return can be refused while the other goes on (ADR 0039): show each piece with its part of the money. `problem` says what the staff must decide, `outcome` changes only the pieces that are still open. A failed refund of a return is changed there, never by a new refund.
 
 ### Task 11.4
+- Pages for disputes (`GET /admin/disputes`, the evidence as a button on the order), and names for the new open points `settlement_unknown`, `settlement_differs`, `settlement_correction`, `payment_not_settled` (ADR 0038, runbooks 10 and 11).
+- Pages for the ledger: list, days, the month's sheet, adjustments, cash from couriers, taking a row back. The API is there, `/admin/ledger/...` (ADR 0034).
 - Page for the regular checks and for "look at this payment" (AD-18): `GET`/`POST /admin/reconciliation-runs`, `POST /admin/payment-checks`. Then rewrite step 2 of runbook 4 for the page.
 - Page for payment webhooks (AD-18): the API is `GET /admin/payment-events` with the filters `status`, `type` and `payment_id`; `failed` counts what needs a person.
 - Low-stock alert (AD-02); its limit is a setting. Texts of the category pages (PL-06).
@@ -209,6 +206,10 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Test alert (`pnpm alert:test`), a Sentry test error and `pnpm tunnel:up` once on the owner's computer.
 
 ### Task 2B.2
+- The first real payout and the first real dispute show whether ADR 0038 has read Razorpay's documentation rightly: after the first live payout, compare one night's run (`GET /admin/reconciliation-runs?kind=settlements`) with the settlement in the dashboard.
+  Is a fee contained in `fee` together with its GST? How does a line look that gives disputed money back? Then record both as fixtures.
+- The shop connects to the database as an administrator, who could switch off the rule that the ledger is never changed. Make a restricted user for the shop, without the rights to change or empty `money_ledger` and
+  `payment_balance` or to switch triggers off; migrations keep the administrator (ADR 0034).
 - No real webhook of Razorpay has ever arrived: `trycloudflare.com` gets none (ADR 0026), and the owner hasn't agreed to a new service (zrok). Prove it on staging with a test payment and a refund,
   **before** live payments are switched on. Does every line of `pnpm razorpay:events` say "event id: yes"? Then correct "Not verified yet" in ADR 0024 and ADR 0026.
 - Record a failed and an authorized payment and real webhooks as fixtures (UPI: Task 14.4) (`apps/backend/tests/fixtures/razorpay/README.md`).
@@ -226,6 +227,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - R2 keys for the buckets media, private and backups.
 - `MEDUSA_BACKEND_URL` must be set when the admin is **built**; otherwise it asks http://localhost:9000 (second audit, 26 Dec 2026).
 - Migrate from the same build that is started. The list of finished scripts keeps the file's ending (`.ts` or `.js`); otherwise `/health/ready` answers 503, "migrations".
+- The bucket for photos of parcels and returns (`S3_UPLOADS_BUCKET`, `infra/cloudflare/README-2A.md` part 2): make it, set its CORS rule, and try an upload, a look and a deletion once with real storage; so far only a folder was used (ADR 0037).
 
 ### Task 2B.3
 - Cloudflare clears pages by the tags of `catalogue.revalidate` (ADR 0008).
@@ -272,6 +274,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - PAN field: until it exists, orders above ₹2 lakh can't be paid (ADR 0021).
 - Gift-wrap button (never pre-ticked), list of coupons, bar for free delivery, delivery dates, COD fee next to the choice of payment.
 - Line prices in the cart are Medusa's and can differ by a paisa when a coupon is used; take them from our totals.
+- Too many pieces in the cart: the customer reads Medusa's sentence "Some variant does not have the required inventory". Write our own, with the number that is left (CT-05). And a quantity chosen before
+  the page has finished loading is lost without a word: keep the list closed until then.
 - Tests in a real browser for the cart in the header and for the visitor's address being passed on.
 - Name gift cards (the text on a gift) in the privacy notice, and add the date to `notice.ts`.
 
@@ -281,7 +285,16 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - The test page goes on showing "Cancel order" and "Keep order" after an order is cancelled. The real page mustn't.
 - Cancelling (OP-04) works in the account. A guest with the pass may do it too, but the page has no button for guests yet.
 
+- Store credit (ADR 0036): a box "Use my store credit (₹…)", never ticked before (`POST /store/carts/:id/store-credit { use }`). `totals.store_credit` is null for guests. When `to_pay_paise` is 0, `pay` gives an order and no Razorpay.
+- Returns (T18, ADR 0037): `GET` and `POST /store/orders/:id/returns`; everything the page shows comes from there, also the sentences why something isn't possible. Photos first with `POST …/return-files`, then `PUT` to the link. 401 `login_needed`: store credit and exchanges need an account.
+  An exchange that waits for money has `exchange.cart_id`: open the checkout with it (`totals.is_exchange`: no coupon, no cash, nothing can be changed).
+- Name the photos and videos of returns and of our packing in the privacy notice (kept 6 months), and add the date to `notice.ts`.
+- Videos of customers keep the hidden notes of their phone (place, model); photos lose them (ADR 0037). Either say so next to the upload, or ask the owner for a package that takes them out.
+
 ### Task 13.4
+- Store credit in the account: balance and list (`GET /store/customers/me/store-credit`). Order page: the refunds, and for a cash order the choice (`GET` and `POST /store/orders/:id/money-back`), store credit first. The answer 401 `login_needed` means: ask a guest to log in or register.
+- "Delete my account" must say how much store credit will be lost, before the customer confirms (`store_credit_paise` in the answer of `GET /store/customers/me/delete-request`).
+- Name the UPI ID and bank account for refunds in the privacy notice, with the date in `notice.ts`.
 - Old product addresses answer with a 301 from our redirect list (T26).
 - Cookie banner: the API exists (GL-06). Decide when a choice of an anonymous visitor ends.
 
@@ -291,6 +304,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 ### Task 14.2
 - Many buyers of the same piece in the same second wait in one queue, 4 seconds at most; the rest is told to try again. On the owner's computer 13 to 15 of 20 got through. Measure it on the
   real server (finding 22 of `docs/reviews/phase-1-5-second-audit.md`).
+- Stop the server while a returned piece goes back into the stock (`restock()` in `apps/backend/src/returns/check.ts`, ADR 0039): one piece is then missing in the count, on purpose. Is a line in the daily list worth it?
 
 ### Task 14.4
 - UPI has never been tried: since 28 Feb 2026 nobody can type in a UPI ID (NPCI), and Razorpay's QR code and UPI apps only work in live mode. Among the real ₹1 orders of this gate: UPI by QR code on a computer **and** with a UPI

@@ -125,6 +125,8 @@ export const SETTINGS = {
       cod_max_refusals: count(20, 2),
       cod_confirm_call_after_hours: count(168, 12),
       cod_auto_cancel_hours: count(168, 24),
+      /** The owner hears of it when a courier hasn't paid out the cash of an order after this time (Task 7.1) */
+      cod_remittance_days: count(60, 10),
     })
     .strict(),
 
@@ -165,6 +167,8 @@ export const SETTINGS = {
       return_window_days: count(90, 7),
       damage_report_hours: count(720, 48),
       reverse_pickup_fee_paise: rupees(99, 10_000),
+      /** 0: never ends. Only for credit that is given from then on (Q3) */
+      store_credit_valid_days: z.number().int().min(0).max(3650).default(0),
       refund_single_approver_limit_paise: rupees(2_500),
       /** C10: never above the refund limit, so every refund that needs two people also has a video */
       packing_video_above_paise: rupees(2_000),

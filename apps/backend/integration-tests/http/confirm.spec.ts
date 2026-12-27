@@ -229,9 +229,10 @@ medusaIntegrationTestRunner({
       const [broken = "", ...rest] = payments
       // The very last step of the transaction: the number was taken, and then it fails
       await sql(`create function test_break() returns trigger language plpgsql as $$
-        begin if new.reference = '${broken}' then raise exception 'broken'; end if; return new; end $$`)
+        begin if exists (select 1 from gateway_payment where payment_id = '${broken}' and order_id = new.order_id) then raise exception 'broken'; end if;
+        return new; end $$`)
       await sql(
-        "create constraint trigger test_break after insert on money_ledger deferrable initially deferred for each row execute function test_break()",
+        "create constraint trigger test_break after insert on invoice_number deferrable initially deferred for each row execute function test_break()",
       )
       await expect(confirm(broken)).rejects.toThrow("broken")
       expect(await count("invoice_number")).toBe(0)
@@ -239,7 +240,7 @@ medusaIntegrationTestRunner({
         confirm(rest[index] as string),
       )
       expect(fulfilled).toEqual(rest.map(() => "confirmed"))
-      await sql("drop trigger test_break on money_ledger")
+      await sql("drop trigger test_break on invoice_number")
       expect(await confirm(broken)).toBe("confirmed")
       const numbers = await sql<{ number: number }>(
         "select number::int from invoice_number order by number",
@@ -264,7 +265,8 @@ medusaIntegrationTestRunner({
         const seen = await send(`POST /store/carts/${cart}/payment-callback`, {}, back)
         expect(seen.data.payment.state).toBe("open")
       }
-      expect(await once()).toMatchObject({ orders: 0, ledger: 0, invoices: 0, emails: 0 })
+      // The money has arrived, whatever it was for (Task 7.1). Dollars can't be added up with rupees
+      expect(await once()).toMatchObject({ orders: 0, ledger: 1, invoices: 0, emails: 0 })
       expect(await sql("select type, state from checkout_exception")).toEqual([
         { type: "payment_mismatch", state: "open" },
         { type: "payment_mismatch", state: "open" },
@@ -286,7 +288,8 @@ medusaIntegrationTestRunner({
       const { order_id } = await tapPay(cart)
       const partly = razorpayNow().pay(order_id, { amount_refunded: 100 })
       expect(await confirm(partly.id)).toBe("mismatch")
-      expect(await once()).toMatchObject({ orders: 0, ledger: 0, invoices: 0, emails: 0 })
+      // The money has arrived, whatever it was for (Task 7.1)
+      expect(await once()).toMatchObject({ orders: 0, ledger: 1, invoices: 0, emails: 0 })
       const open = "select type, reference from checkout_exception"
       expect(await sql(open)).toEqual([{ type: "payment_mismatch", reference: partly.id }])
 
@@ -294,7 +297,8 @@ medusaIntegrationTestRunner({
       expect(await confirm(whole.id)).toBe("confirmed")
       whole.amount_refunded = 100
       expect(await confirm(whole.id)).toBe("confirmed")
-      expect(await once()).toEqual(ONE)
+      // One order, but two payments have arrived, and both are in the ledger
+      expect(await once()).toEqual({ ...ONE, ledger: 2 })
       expect(await sql(open)).toHaveLength(1)
     })
 

@@ -14,6 +14,7 @@ import { confirmOrderFromPayment } from "../../src/checkout/confirm-payment"
 import { startPayment } from "../../src/checkout/start-payment"
 import { computeCheckoutTotals } from "../../src/checkout/totals"
 import { inTransaction, sqlFrom } from "../../src/lib/db"
+import { letterId } from "../../src/lib/letter-id"
 import type { OrderStatus } from "../../src/orders/moves"
 import { OrderOpsService } from "../../src/orders/order-ops"
 import { newIp } from "./login"
@@ -136,12 +137,39 @@ export async function deliver(container: MedusaContainer, orderId: string) {
   await moveTo(container, orderId, ["packed", "shipped", "out_for_delivery", "delivered"])
 }
 
+/** The packing record that an order needs before it is packed (Task 7.4), without its photos. Every piece weighs 50 g. */
+export async function notePacking(container: MedusaContainer, orderId: string): Promise<void> {
+  await inTransaction(container, async (sql) => {
+    const [order] = await sql<{ status: string; done: boolean; lines: Line[] | null }>(
+      `select s.status, exists (select 1 from packing_record p where p.order_id = s.order_id) as done, a.snapshot->'lines' as lines
+       from order_ops s left join checkout_attempt a on a.id = s.attempt_id where s.order_id = ? for update of s`,
+      [orderId],
+    )
+    if (!order || order.done || !["paid", "cod_confirmed"].includes(order.status)) return
+    const lines = order.lines ?? [{ order_line_id: letterId("line"), quantity: 1 }]
+    const pieces = lines.flatMap(({ order_line_id: id, quantity }) => Array(quantity).fill(id))
+    await sql(
+      "insert into packing_record (id, order_id, pieces, packed_by, packed_at) values (?, ?, ?, 'test', now())",
+      [letterId("pack"), orderId, pieces.length],
+    )
+    for (const id of pieces) {
+      const tag = letterId("t").slice(-12).toUpperCase()
+      await sql(
+        "insert into packed_piece (id, order_id, order_line_id, tag_number, weight_dg) values (?, ?, ?, ?, 500)",
+        [letterId("ppiece"), orderId, id, tag],
+      )
+    }
+  })
+}
+type Line = { order_line_id: string; quantity: number }
+
 export async function moveTo(
   container: MedusaContainer,
   orderId: string,
   steps: readonly OrderStatus[],
 ) {
   for (const status of steps) {
+    if (status === "packed") await notePacking(container, orderId)
     await inTransaction(container, (sql) =>
       OrderOpsService.transition(sql, orderId, status, { actor: { type: "user", id: "test" } }),
     )

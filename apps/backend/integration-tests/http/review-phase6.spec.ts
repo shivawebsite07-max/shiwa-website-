@@ -342,7 +342,7 @@ medusaIntegrationTestRunner({
               reason: "paid_too_late",
               payment_id: payment.id,
               amount: payment.amount,
-              status: "requested",
+              status: "approved",
             },
           ])
           expect(await sql("select type from checkout_exception")).toEqual([

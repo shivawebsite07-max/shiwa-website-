@@ -28,6 +28,12 @@ export const salesChannels = (req: MedusaRequest): string[] =>
 export const adminId = (req: MedusaRequest): string | null =>
   (req as MedusaRequest & { auth_context?: { actor_id?: string } }).auth_context?.actor_id ?? null
 
+/** The logged-in customer, or null for a guest */
+export const customerId = (req: MedusaRequest): string | null => {
+  const login = (req as { auth_context?: { actor_type?: string; actor_id?: string } }).auth_context
+  return login?.actor_type === "customer" ? (login.actor_id ?? null) : null
+}
+
 /**
  * Lets Cloudflare and browsers keep an answer for a minute and serve it while fetching a new one (PRD §10). The
  * tags let us drop it earlier (src/catalogue/events.ts). Requests from signed-in customers are never cached.

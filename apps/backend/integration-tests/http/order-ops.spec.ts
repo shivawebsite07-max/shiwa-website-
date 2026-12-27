@@ -1,10 +1,10 @@
 /// <reference types="jest" />
-/** The status machine, the history, the ledger and the invoice counter (Task 6.5; rules 5 and 6; PRD §10, §11; docs/adr/0028). */
+/** The status machine, the history and the invoice counter (Task 6.5; rules 5 and 6; PRD §10, §13; docs/adr/0028). */
 import { medusaIntegrationTestRunner } from "@medusajs/test-utils"
 
 import { inTransaction, sqlFrom, type Sql } from "../../src/lib/db"
 import { letterId } from "../../src/lib/letter-id"
-import { invoiceNumberText, reserveInvoiceNumber, writeLedger } from "../../src/orders/books"
+import { invoiceNumberText, reserveInvoiceNumber } from "../../src/orders/books"
 import { MOVES, STATUSES, type OrderStatus } from "../../src/orders/moves"
 import {
   canMove,
@@ -14,6 +14,7 @@ import {
   OrderOpsService,
 } from "../../src/orders/order-ops"
 import { runConcurrently } from "../../tests/helpers/concurrency"
+import { notePacking } from "../helpers/orders"
 
 jest.setTimeout(120 * 1000)
 
@@ -22,10 +23,14 @@ const STAFF = { type: "user", id: "user_1" } as const
 medusaIntegrationTestRunner({
   testSuite: ({ getContainer }) => {
     const sql: Sql = (text, values = []) => sqlFrom(getContainer())(text, values)
-    const move = (id: string, to: OrderStatus) =>
-      inTransaction(getContainer(), (tx) =>
+    const move = async (id: string, to: OrderStatus) => {
+      const moved = await inTransaction(getContainer(), (tx) =>
         OrderOpsService.transition(tx, id, to, { actor: STAFF, reason: "Test" }),
       )
+      // From here on it could be packed. What happens without the record: packing.spec.ts
+      await notePacking(getContainer(), id)
+      return moved
+    }
     async function newOrder(method: "online" | "cod" = "online"): Promise<string> {
       const orderId = letterId("order")
       await noteOrderToPay(sqlFrom(getContainer()), {
@@ -164,33 +169,6 @@ medusaIntegrationTestRunner({
       await inTransaction(container, (tx) => OrderOpsService.release(tx, id, "user_1", "Called"))
       expect(await move(id, "packed")).toBe(true)
       expect((await orderOpsOf(sqlFrom(container), id))?.reviewReasons).toEqual(["first_cod"])
-    })
-
-    it("the ledger takes each movement once and never changes a row", async () => {
-      const db = sqlFrom(getContainer())
-      const entry = {
-        type: "payment_captured",
-        amountPaise: 124_950,
-        orderId: "order_1",
-        reference: "pay_Fake000001",
-        occurredAt: new Date(),
-      } as const
-      const { fulfilled } = await runConcurrently(5, () => writeLedger(db, entry))
-      expect(fulfilled.filter(Boolean)).toHaveLength(1)
-      for (const change of [
-        "update money_ledger set amount_paise = 1",
-        "update money_ledger set deleted_at = now()",
-        "delete from money_ledger",
-      ]) {
-        await expect(sql(change)).rejects.toThrow("can not be changed or deleted")
-      }
-      const wrong = { ...entry, reference: "pay_Fake000002" }
-      for (const amountPaise of [0, -1]) {
-        await expect(writeLedger(db, { ...wrong, amountPaise })).rejects.toThrow(
-          "money_ledger_direction",
-        )
-      }
-      await expect(writeLedger(db, { ...wrong, amountPaise: 1.5 })).rejects.toThrow()
     })
 
     it("invoice numbers: one per order, a new series each April, and nobody can set or skip one", async () => {

@@ -4,12 +4,14 @@ import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { codHistory } from "../checkout/cod-blocks"
 import { RETURNED } from "../checkout/gateway-payments"
+import { creditStatement } from "../checkout/store-credit"
 import { sqlFrom } from "../lib/db"
 import { shownStatus, type OrderStatus } from "../orders/moves"
 import { assertPaise, fromMedusaAmount, fromPaise, type MedusaAmount } from "../lib/money"
 import { messageReceiverHash } from "../messaging/queue"
 import { MESSAGES_MODULE } from "../modules/messages"
 import type MessagesModuleService from "../modules/messages/service"
+import { returnsForExport } from "../returns/personal"
 import { privacyOf } from "./consent"
 import { ordersOf, personOf } from "./person"
 
@@ -79,6 +81,9 @@ export async function exportData(container: MedusaContainer, customerId: string)
     cards,
     payments,
     received,
+    credit,
+    accounts,
+    returns,
   ] = await Promise.all([
     query.graph({
       entity: "customer",
@@ -163,6 +168,13 @@ export async function exportData(container: MedusaContainer, customerId: string)
        where h.customer_id = ? or h.order_id = any(?) order by p.created_at`,
       [customerId, orderIds],
     ),
+    creditStatement(sqlFrom(container), customerId),
+    sqlFrom(container)<{ kind: string; masked: string; given_at: Date }>(
+      `select p.kind, p.masked, p.updated_at as given_at from payout_account p join refund_request r on r.id = p.refund_request_id
+       where r.order_id = any(?) order by p.updated_at`,
+      [orderIds],
+    ),
+    returnsForExport(sqlFrom(container), orderIds),
   ])
 
   const statusOf = (id: string) => {
@@ -225,6 +237,19 @@ export async function exportData(container: MedusaContainer, customerId: string)
       amount: fromPaise(assertPaise(Number(amount))),
       sent_back: back,
     })),
+    store_credit: {
+      balance: fromPaise(credit.balance_paise),
+      lines: credit.lines.map(({ amount_paise, number, reason, at, expires_at }) => ({
+        amount: fromPaise(amount_paise),
+        order: number === null ? null : String(number),
+        reason,
+        at,
+        expires_at,
+      })),
+    },
+    /** Where money for a cash order goes. Shown in part, and deleted as soon as it is paid */
+    refund_accounts: accounts,
+    returns,
     /** Every time Pay was tapped, with what it was for */
     started_payments: payments.map(({ amount, delivery_address, billing_address, ...one }) => ({
       ...one,

@@ -11,6 +11,8 @@ export type PieceDetails = {
   sku: string | null
   thumbnail: string | null
   requires_shipping: boolean
+  /** The product's switch "can be returned" at that time. Missing in orders from before Task 7.4 */
+  returnable?: boolean
 }
 export type CartDetails = {
   region_id: string | null
@@ -44,8 +46,10 @@ export async function cartDetails(sql: Sql, cartId: string): Promise<CartDetails
     metadata: Record<string, unknown> | null
   }>("select region_id, sales_channel_id, metadata from cart where id = ?", [cartId])
   const lines = await sql<PieceDetails & { id: string }>(
-    `select id, product_id, product_handle as handle, variant_title, variant_sku as sku, thumbnail, requires_shipping
-     from cart_line_item where cart_id = ? and deleted_at is null`,
+    `select i.id, i.product_id, i.product_handle as handle, i.variant_title, i.variant_sku as sku, i.thumbnail, i.requires_shipping,
+       coalesce(d.returnable, true) as returnable
+     from cart_line_item i left join jewellery_product_details d on d.product_id = i.product_id and d.deleted_at is null
+     where i.cart_id = ? and i.deleted_at is null`,
     [cartId],
   )
   return {

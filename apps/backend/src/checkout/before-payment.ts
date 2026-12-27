@@ -9,6 +9,7 @@ import { getSetting, onlinePaymentPossible } from "../settings"
 import { hasAddress } from "./buyer"
 import type { Payment } from "./price-order"
 import { Refusal } from "./refusal"
+import { wantsCredit } from "./store-credit"
 import { acceptPrices, computeCheckoutTotals, showTotals, type CheckoutTotals } from "./totals"
 
 export type PayBy = NonNullable<Payment>
@@ -20,6 +21,7 @@ export type PayBy = NonNullable<Payment>
 export async function refuseWhileSwitchedOff(
   container: MedusaContainer,
   method: PayBy,
+  cartId: string,
 ): Promise<void> {
   const switches = await getSetting(container, "switches")
   if (switches.checkout_paused) {
@@ -27,6 +29,8 @@ export async function refuseWhileSwitchedOff(
   }
   // Cash has its own switch, among the COD rules (src/checkout/rules.ts)
   if (method === "online" && !onlinePaymentPossible(switches)) {
+    // Store credit may pay for everything, and then nothing goes through Razorpay. The totals look at it
+    if (await wantsCredit(sqlFrom(container), cartId)) return
     throw new Refusal(503, {
       type: "online_payment_off",
       message: "Online payment isn't available right now. Please try again later.",

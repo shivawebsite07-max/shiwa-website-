@@ -12,6 +12,7 @@ import { releaseCoupon } from "../offers/cart-coupon"
 import { orderOpsOf, OrderOpsService, type Change } from "../orders/order-ops"
 import { Refusal } from "./refusal"
 import { freeLines, NotEnoughStock, reserveLines, withStockLocks, type Place } from "./stock"
+import { releaseCredit } from "./store-credit"
 
 /** Against people who only block stock (ADR 0024, 2.1): so many payments may be open at once. Many phones in India share one connection. */
 export const MAX_OPEN_PER_PERSON = 3
@@ -302,6 +303,7 @@ export async function giveBackLocked(
     [holdId],
   )
   await releaseCoupon(sql, hold.cartId)
+  await releaseCredit(sql, hold.cartId)
   return true
 }
 

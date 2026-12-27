@@ -102,7 +102,7 @@ export default function CheckoutHarness({ variants, cart, totals }: Props) {
     const seen = totals[method]
     if (!cart || !seen) return
     setBusy(true)
-    note(`Tapped Pay: ${method}, ${showPaise(seen.grand_total_paise)}`)
+    note(`Tapped Pay: ${method}, ${showPaise(seen.to_pay_paise)}`)
     const answer = await startPayment(method, seen.version)
     setBusy(false)
     if (answer.problem) {
@@ -197,7 +197,7 @@ export default function CheckoutHarness({ variants, cart, totals }: Props) {
           <>
             <p data-testid="harness-total">
               Pieces {showPaise(now.subtotal_paise)} · delivery {showPaise(now.shipping_paise)} ·
-              COD fee {showPaise(now.cod_fee_paise)} · to pay {showPaise(now.grand_total_paise)}
+              COD fee {showPaise(now.cod_fee_paise)} · to pay {showPaise(now.to_pay_paise)}
             </p>
             {now.warnings.map(({ text }) => (
               <p key={text}>{text}</p>

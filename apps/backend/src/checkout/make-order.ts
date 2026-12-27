@@ -8,13 +8,14 @@
 import type { MedusaContainer, UpdateOrderDTO } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, Modules } from "@medusajs/framework/utils"
 
+import { creditPayment } from "../ledger/types"
 import type { Sql } from "../lib/db"
 import { fromMedusaAmount, toMedusaAmount, type MedusaAmount, type Paise } from "../lib/money"
 import { ratesFor } from "../modules/gst"
 import type { GstLine } from "../tax/gst"
 import type { Attempt } from "./attempts"
 import type { Hold, HoldLine } from "./holds"
-import type { AttemptBuyer, Snapshot } from "./snapshot"
+import { creditIn, type AttemptBuyer, type Snapshot } from "./snapshot"
 import { TryLater } from "./try-later"
 
 export type ToOrder = {
@@ -155,7 +156,7 @@ export async function makeOrder(
 export async function recordPayment(
   container: MedusaContainer,
   sql: Sql,
-  { hold, attempt, snapshot }: ToOrder,
+  { hold, attempt }: ToOrder,
 ): Promise<void> {
   if (!attempt.sessionId) throw new Error(`Attempt ${attempt.id} has no payment session`)
   const payment = await container
@@ -171,17 +172,40 @@ export async function recordPayment(
     [Modules.ORDER]: { order_id: hold.orderId },
     [Modules.PAYMENT]: { payment_collection_id: payment.payment_collection_id },
   })
+  const amount = attempt.amountPaise
+  await book(container, sql, hold.orderId, { amount, reference: "capture", id: capture.id })
+}
+
+/** C5 for the part that store credit pays, so Medusa doesn't show it as open (Task 7.3) */
+export async function recordCredit(
+  container: MedusaContainer,
+  sql: Sql,
+  { hold, snapshot }: ToOrder,
+): Promise<void> {
+  const amount = creditIn(snapshot)
+  if (amount === 0) return
+  const id = creditPayment(hold.orderId)
+  await book(container, sql, hold.orderId, { amount, reference: "store_credit", id })
+}
+
+/** Once per reference */
+async function book(
+  container: MedusaContainer,
+  sql: Sql,
+  orderId: string,
+  { amount, reference, id }: { amount: Paise; reference: string; id: string },
+): Promise<void> {
   const [booked] = await sql(
     "select id from order_transaction where order_id = ? and reference_id = ? and deleted_at is null",
-    [hold.orderId, capture.id],
+    [orderId, id],
   )
   if (booked) return
   await ordersOf(container).addOrderTransactions({
-    order_id: hold.orderId,
-    amount: toMedusaAmount(snapshot.grand_total_paise),
+    order_id: orderId,
+    amount: toMedusaAmount(amount),
     currency_code: "inr",
-    reference: "capture",
-    reference_id: capture.id,
+    reference,
+    reference_id: id,
   })
 }
 

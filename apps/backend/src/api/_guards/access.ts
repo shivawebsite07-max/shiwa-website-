@@ -122,6 +122,7 @@ export const STORE_ACCESS: Record<string, Access> = {
   "POST /store/customers/me/delete-request/code": { login: true },
   "GET /store/customers/me/addresses": { login: true },
   "POST /store/customers/me/addresses": { login: true },
+  "GET /store/customers/me/store-credit": { login: true },
   "GET /store/customers/me/addresses/:address_id": {
     login: true,
     owns: [id("address", "params", "address_id")],
@@ -161,6 +162,7 @@ export const STORE_ACCESS: Record<string, Access> = {
   },
   "POST /store/carts/:id/gift-wrap": { owns: [cart] },
   "DELETE /store/carts/:id/gift-wrap": { owns: [cart] },
+  "POST /store/carts/:id/store-credit": { owns: [cart] },
   "GET /store/carts/:id/offers": { owns: [cart] },
   "POST /store/carts/:id/coupon": { owns: [cart] },
   "DELETE /store/carts/:id/coupon": { owns: [cart] },
@@ -182,6 +184,11 @@ export const STORE_ACCESS: Record<string, Access> = {
   "GET /store/orders/summaries": { login: true },
   "GET /store/orders/:id/summary": { owns: [id("order")] },
   "POST /store/orders/:id/cancel": { owns: [id("order")] },
+  "GET /store/orders/:id/money-back": { owns: [id("order")] },
+  "POST /store/orders/:id/money-back": { owns: [id("order")] },
+  "GET /store/orders/:id/returns": { owns: [id("order")] },
+  "POST /store/orders/:id/returns": { owns: [id("order")] },
+  "POST /store/orders/:id/return-files": { owns: [id("order")] },
   "POST /store/orders/track": TRACKING,
   "POST /store/orders/track/code": TRACKING,
   "POST /store/orders/track/verify": TRACKING,
@@ -191,7 +198,7 @@ export const STORE_ACCESS: Record<string, Access> = {
   "POST /store/orders/:id/transfer/cancel": NO_TRANSFER,
   "POST /store/returns": {
     closed:
-      "In Medusa's route the browser chooses the price. Our own returns come in Phase 7 (Task 7.4).",
+      "In Medusa's route the browser chooses the price. Ours: /store/orders/:id/returns (ADR 0037)",
   },
 }
 

@@ -2,7 +2,7 @@
  * An order as the customer saw and paid it (Task 6.5; ADR 0019, 0023, 0028). The amounts come from the snapshot and are never worked out
  * again: Medusa's own tax totals aren't rounded as ours are.
  */
-import type { Snapshot } from "../checkout/snapshot"
+import { creditIn, toPayIn, type Snapshot } from "../checkout/snapshot"
 import type { Sql } from "../lib/db"
 import { showDay } from "../shipping/dates"
 import { orderNumber } from "./find-for-tracking"
@@ -56,6 +56,7 @@ export async function orderSummary(sql: Sql, orderId: string) {
     /** Until it is packed (OP-04) */
     can_cancel: canMove(row, "cancelled"),
     lines: snapshot.lines.map((line) => ({
+      order_line_id: line.order_line_id,
       title: line.title,
       variant_title: line.details.variant_title,
       handle: line.details.handle,
@@ -71,6 +72,9 @@ export async function orderSummary(sql: Sql, orderId: string) {
     shipping_paise: snapshot.shipping_paise,
     gift_wrap_paise: snapshot.gift_wrap_paise,
     cod_fee_paise: snapshot.cod_fee_paise,
+    /** The part that store credit has paid, and what was left to pay online or in cash */
+    store_credit_paise: creditIn(snapshot),
+    to_pay_paise: toPayIn(snapshot),
     /** Contained in the total */
     tax_paise: snapshot.gst.totals.tax_paise,
     delivery: delivery && { label: delivery.label, by: showDay(delivery.latest) },
