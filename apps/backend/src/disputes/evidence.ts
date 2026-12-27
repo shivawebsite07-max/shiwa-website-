@@ -7,9 +7,10 @@ import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
 import { sqlFrom, type Sql } from "../lib/db"
+import { documentPdf, fileNameOf } from "../invoicing/files"
+import { taxDocumentsOf } from "../invoicing/read"
 import { errorNote } from "../lib/error-note"
 import { zip, type ZipEntry } from "../lib/zip"
-import { invoiceNumberText } from "../orders/books"
 import { historyOf } from "../orders/order-ops"
 import { orderSummary } from "../orders/summary"
 import { listRefunds } from "../refunds/requests"
@@ -73,7 +74,7 @@ export async function evidenceOf(sql: Sql, orderId: string) {
     returns,
     disputes,
     files,
-    [invoice],
+    documents,
   ] = await Promise.all([
     buyerOf(sql, orderId),
     historyOf(sql, orderId),
@@ -101,10 +102,7 @@ export async function evidenceOf(sql: Sql, orderId: string) {
     ),
     listDisputes(sql, { state: "all", order_id: orderId }, all),
     proofFilesOf(sql, orderId),
-    sql<{ series: string; number: number }>(
-      "select series, number from invoice_number where order_id = ?",
-      [orderId],
-    ),
+    taxDocumentsOf(sql, orderId),
   ])
   return {
     order,
@@ -117,7 +115,7 @@ export async function evidenceOf(sql: Sql, orderId: string) {
     refunds,
     returns,
     disputes,
-    invoice: invoice ? invoiceNumberText(invoice.series, invoice.number) : null,
+    documents,
     files: named(files),
   }
 }
@@ -150,13 +148,24 @@ export async function evidencePack(
   logger.info(`The evidence of order ${orderId} was downloaded by ${by}`)
   return {
     name: `evidence-${found.order.number}.zip`,
-    parts: zip(entriesOf(found, logger)),
+    parts: zip(entriesOf(sqlFrom(container), found, logger)),
   }
 }
 
-async function* entriesOf(found: Evidence, logger: Logger): AsyncGenerator<ZipEntry> {
+async function* entriesOf(sql: Sql, found: Evidence, logger: Logger): AsyncGenerator<ZipEntry> {
   yield { name: "order.html", read: () => Buffer.from(evidencePage(found, new Date())) }
   const missing: string[] = []
+  // Drawn again from what is saved, so they are here also when the storage isn't
+  for (const document of found.documents) {
+    const name = `invoice/${fileNameOf(document.number_text)}`
+    try {
+      const pdf = await documentPdf(sql, document)
+      yield { name, read: () => pdf }
+    } catch (error) {
+      logger.error(`${document.number_text} isn't in the evidence: ${errorNote(error)}`)
+      missing.push(name)
+    }
+  }
   let size = 0
   for (const { id, name } of found.files) {
     // Read here and not by the ZIP: one file that is gone must not spoil the rest

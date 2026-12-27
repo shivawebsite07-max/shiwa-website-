@@ -19,7 +19,8 @@ export type PrivateFiles = {
   /** Its size and first bytes. Null: there is no such file */
   look(key: string): Promise<FileHead | null>
   read(key: string): Promise<Buffer>
-  write(key: string, bytes: Buffer, type: string): Promise<void>
+  /** `name`: what the browser calls it when somebody saves it */
+  write(key: string, bytes: Buffer, type: string, name?: string): Promise<void>
   copy(from: string, to: string, type: string): Promise<void>
   /** Also when it is gone already */
   remove(key: string): Promise<void>
@@ -30,11 +31,23 @@ export const VIEW_SECONDS = 10 * 60
 /** Enough to know every type (src/returns/file-types.ts) */
 export const HEAD_BYTES = 64
 
-export function privateFiles(env: Env = process.env): PrivateFiles {
+/** Photos and videos of parcels and returns, which end after some months */
+export const privateFiles = (env: Env = process.env): PrivateFiles =>
+  bucketOf("S3_UPLOADS_BUCKET", env)
+
+/** Invoices and credit notes (Task 8.2; ADR 0041). In a bucket of their own: nothing in it is deleted by itself for 72 months */
+export function documentFiles(env: Env = process.env): PrivateFiles {
+  if (env.S3_DOCUMENTS_BUCKET && env.S3_DOCUMENTS_BUCKET === env.S3_UPLOADS_BUCKET) {
+    throw new Error("S3_DOCUMENTS_BUCKET must be another bucket than S3_UPLOADS_BUCKET.")
+  }
+  return bucketOf("S3_DOCUMENTS_BUCKET", env)
+}
+
+function bucketOf(name: "S3_UPLOADS_BUCKET" | "S3_DOCUMENTS_BUCKET", env: Env): PrivateFiles {
   if (optionalEnv(env, "FILE_STORAGE", "local") !== "s3") return localFiles(env)
-  const bucket = requireEnv(env, "S3_UPLOADS_BUCKET")
+  const bucket = requireEnv(env, name)
   if (bucket === env.S3_BUCKET) {
-    throw new Error("S3_UPLOADS_BUCKET must be another bucket than S3_BUCKET: that one is public.")
+    throw new Error(`${name} must be another bucket than S3_BUCKET: that one is public.`)
   }
   return s3Files({
     bucket,
@@ -90,8 +103,12 @@ export function s3Files(access: S3Access): PrivateFiles {
       return { size: total ? Number(total) : bytes.length, bytes }
     },
     read: async (key) => Buffer.from(await found(await ask("GET", key)).arrayBuffer()),
-    async write(key, body, type) {
-      await ask("PUT", key, { signed: { "content-type": type }, body })
+    async write(key, body, type, name) {
+      const signed = {
+        "content-type": type,
+        ...(name ? { "content-disposition": `inline; filename="${name}"` } : {}),
+      }
+      found(await ask("PUT", key, { signed, body }))
     },
     async copy(from, to, type) {
       const source = `/${access.bucket}/${from.split("/").map(encodeURIComponent).join("/")}`

@@ -63,12 +63,11 @@ export function evidencePage(found: Evidence, now: Date): string {
     part(
       "Order and customer",
       table(
-        ["Order", "Placed", "Invoice number", "Customer", "Phone", "Email", "Delivery address"],
+        ["Order", "Placed", "Customer", "Phone", "Email", "Delivery address"],
         [
           [
             order.number,
             time(order.placed_at),
-            found.invoice,
             buyer?.name || "deleted at the customer's request",
             buyer?.phone ?? null,
             buyer?.email ?? null,
@@ -101,6 +100,19 @@ export function evidencePage(found: Evidence, now: Date): string {
           ["Total, with GST", null, formatINR(order.grand_total_paise)],
         ],
         "",
+      ),
+    ),
+    part(
+      "GST invoice and credit notes",
+      table(
+        ["Document", "Number", "Date", "Amount"],
+        found.documents.map((one) => [
+          one.kind === "invoice" ? "Invoice" : `Credit note (${words(one.reason ?? "")})`,
+          one.number_text,
+          time(one.issued_at),
+          formatINR(one.total_paise),
+        ]),
+        "No invoice yet.",
       ),
     ),
     part(

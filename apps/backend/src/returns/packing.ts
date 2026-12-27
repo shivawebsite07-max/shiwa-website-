@@ -6,6 +6,8 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { MedusaError } from "@medusajs/framework/utils"
 
 import type { Snapshot } from "../checkout/snapshot"
+import { InvoiceProblem } from "../invoicing/build"
+import { issueInvoice } from "../invoicing/issue"
 import { inTransaction, sqlFrom, type Sql } from "../lib/db"
 import { letterId } from "../lib/letter-id"
 import { formatINR } from "../lib/money"
@@ -104,6 +106,13 @@ export async function packOrder(
       actor: { type: "user", id: by },
       reason: "Packed, with its packing record",
     })
+    // The invoice travels with the parcel. A paid order has it since its payment, a cash order gets it now
+    try {
+      await issueInvoice(sql, orderId, new Date())
+    } catch (error) {
+      if (!(error instanceof InvoiceProblem)) throw error
+      throw refuse(`This order can't be packed, because it has no invoice. ${error.message}.`)
+    }
   })
   return packingOf(sqlFrom(container), orderId)
 }

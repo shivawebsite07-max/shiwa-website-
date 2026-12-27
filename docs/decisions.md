@@ -271,6 +271,9 @@ All defaults below, including the "Suggested" ones, were agreed on 21 Dec 2026. 
 | Apology coupon for a late payment on a sold piece | ₹100 | Suggested (§10) |
 | Soft-launch thank-you coupon | ₹____ / ___% | §23 (to decide) |
 | Plating promise | None until decision 22 | Decision 22 |
+| Seller on invoices | Shiva Jewel's, 324, Ground Floor, Nawada Bazar, Najafgarh, New Delhi 110043, GSTIN 07AHFPM2872A1ZM | Q6 |
+| Goodwill money lowers the GST | No (the careful way, until a CA has answered) | Part 0, item 12 |
+| Monthly GST files to the accountant | Off, no address (there is no CA yet) | AD-05, AD-10 |
 | Announcement bar | "Free shipping above ₹999 · COD available" | GL-02 |
 | Switches (emergency) | Checkout on, online payment on, COD on, no methods hidden, active gateway Razorpay | AD-22 |
 

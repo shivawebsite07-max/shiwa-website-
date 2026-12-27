@@ -15,7 +15,7 @@ import { leftOfCancelled } from "./requests"
 import type { RefundWay } from "./rules"
 import { sendRefund, takeRefund } from "./send"
 
-/** Emitted when the money is on its way for good, with { id }. Task 8.1 writes the credit note. Subscribers must bear it twice. */
+/** Emitted when the money is on its way for good, with { id }. Subscribers must bear it twice. The credit note doesn't wait for it (src/invoicing). */
 export const REFUND_COMPLETED = "refund.completed"
 
 const loggerOf = (container: MedusaContainer) =>

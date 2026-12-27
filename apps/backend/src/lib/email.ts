@@ -91,6 +91,17 @@ const messageSchema = z
     subject: z.string().min(1).max(200),
     text: z.string().min(1),
     html: z.string().min(1).optional(),
+    /** Whole files, so only small ones. A server takes about 25 MB in all */
+    attachments: z
+      .array(
+        z.strictObject({
+          filename: z.string().regex(/^[\w.-]{1,100}$/),
+          content: z.instanceof(Buffer),
+          contentType: z.string().regex(/^[\w.+/-]+$/),
+        }),
+      )
+      .max(10)
+      .optional(),
   })
   .strict()
 
@@ -105,6 +116,7 @@ export type MailTransport = {
     subject: string
     text: string
     html?: string
+    attachments?: { filename: string; content: Buffer; contentType: string }[]
   }): Promise<{ messageId: string; accepted?: unknown[]; rejected?: unknown[] }>
 }
 
@@ -137,6 +149,7 @@ export class EmailSender {
       subject: valid.subject,
       text: valid.text,
       ...(valid.html ? { html: valid.html } : {}),
+      ...(valid.attachments ? { attachments: valid.attachments } : {}),
     })
     return {
       messageId: info.messageId,

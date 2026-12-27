@@ -40,12 +40,16 @@ medusaIntegrationTestRunner({
       const { data } = await send("POST /store/customers/me/addresses", me.headers, address())
       const cart = await fullCart(getContainer(), shop(), buyer)
       const bought = await buy(getContainer(), shop(), buyer)
+      const [invoice] = await sql<{ id: string }>("select id from invoice where order_id = ?", [
+        bought.orderId,
+      ])
       const ids: Record<OwnedId["kind"], string> = {
         address: data.customer.addresses[0].id,
         cart: cart.cartId,
         cart_item: cart.itemId,
         cart_address: cart.addressId,
         order: bought.orderId,
+        tax_document: invoice?.id ?? "",
       }
       return { ...me, ids, bought }
     }

@@ -2,9 +2,9 @@
 import type { Snapshot } from "../checkout/snapshot"
 import type { Sql } from "../lib/db"
 import { listDisputes } from "../disputes/disputes"
+import { taxDocumentsOf } from "../invoicing/read"
 import { orderMoney } from "../ledger/queries"
 import { listRefunds } from "../refunds/requests"
-import { invoiceNumberText } from "./books"
 import { orderNumber } from "./find-for-tracking"
 import type { OrderStatus } from "./moves"
 import { historyOf } from "./order-ops"
@@ -47,7 +47,7 @@ export async function readOrderOps(sql: Sql, orderId: string) {
     [orderId],
   )
   if (!row) return null
-  const [history, ledger, money, payments, refunds, disputes, [invoice], [cancellation]] =
+  const [history, ledger, money, payments, refunds, disputes, documents, [cancellation]] =
     await Promise.all([
       historyOf(sql, orderId),
       sql(
@@ -62,15 +62,13 @@ export async function readOrderOps(sql: Sql, orderId: string) {
       ),
       listRefunds(sql, { status: "all", order_id: orderId }, { limit: 100, offset: 0 }),
       listDisputes(sql, { state: "all", order_id: orderId }, { limit: 100, offset: 0 }),
-      sql<{ series: string; number: number }>(
-        "select series, number from invoice_number where order_id = ?",
-        [orderId],
-      ),
+      taxDocumentsOf(sql, orderId),
       sql("select code, note, created_at from order_cancellation where order_id = ?", [orderId]),
     ])
   return {
     ...named(row),
-    invoice_number: invoice ? invoiceNumberText(invoice.series, invoice.number) : null,
+    invoice_number: documents.find(({ kind }) => kind === "invoice")?.number_text ?? null,
+    tax_documents: documents,
     cancellation: cancellation ?? null,
     history,
     payments,

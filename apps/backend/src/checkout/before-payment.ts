@@ -88,6 +88,13 @@ export async function checkedTotals(
   if (totals.lines.length > 0 && !hasAddress(totals.buyer)) {
     throw refuse("address_needed", "Please enter your delivery address first.")
   }
+  // Without the state nobody knows which GST it is, and the order could get no invoice (AD-05; ADR 0040)
+  if (totals.lines.length > 0 && totals.gst.supply === null) {
+    throw refuse(
+      "address_needed",
+      "We don't know the state of your delivery address. Please check its pincode and state.",
+    )
+  }
   if (totals.lines.length > 0 && totals.shipping_is_estimate) {
     throw refuse("delivery_needed", "Please choose how we should deliver first.")
   }

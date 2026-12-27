@@ -61,7 +61,12 @@ export async function GET(req: MedusaRequest, res: MedusaResponse): Promise<void
     res.status(404).json({ type: "not_found", message: "Not found" })
     return
   }
-  res.setHeader("Content-Type", fileType(bytes) ?? "application/octet-stream")
+  // Only the shop itself writes PDFs. An upload is never one: fileType() doesn't know them
+  const isPdf = bytes.subarray(0, 5).toString("latin1") === "%PDF-"
+  res.setHeader(
+    "Content-Type",
+    isPdf ? "application/pdf" : (fileType(bytes) ?? "application/octet-stream"),
+  )
   res.setHeader("Cache-Control", "private, no-store")
   res.setHeader("X-Content-Type-Options", "nosniff")
   res.end(bytes)

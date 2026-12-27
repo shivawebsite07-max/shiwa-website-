@@ -1,4 +1,5 @@
 /** What the ledger says (Task 7.1; PRD §11): an order's money, a customer's store credit, days and months. Days are days in India. */
+import { csvFile, csvText } from "../lib/csv"
 import type { Sql, SqlValue } from "../lib/db"
 import { fromPaise, type Paise } from "../lib/money"
 import { formatIstDateTime } from "../lib/time"
@@ -76,12 +77,6 @@ export function listLedger(sql: Sql, { limit, offset, ...filter }: LedgerFilter)
   )
 }
 
-/** Excel would run a text that starts like this as a formula */
-const cell = (text: string | null): string => {
-  const safe = /^[=+\-@\t\r]/.test(text ?? "") ? `'${text}` : (text ?? "")
-  return /[",\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe
-}
-
 type MonthRow = {
   created_at: Date
   occurred_at: Date
@@ -127,9 +122,9 @@ export async function monthSheet(sql: Sql, month: string): Promise<string> {
         row.reference,
         row.created_by,
         row.reason,
-      ].map(cell),
+      ].map(csvText),
     ]
-      .map((text, index) => (index < 2 ? cell(text) : text))
+      .map((text, index) => (index < 2 ? csvText(text) : text))
       .join(",")
   })
   const head =
@@ -137,6 +132,5 @@ export async function monthSheet(sql: Sql, month: string): Promise<string> {
   const totals = (Object.keys(DIRECTIONS) as LedgerType[])
     .filter((type) => sums.has(type))
     .map((type) => `Sum,,${type},${fromPaise(sums.get(type) as Paise)},,,,,,,`)
-  // The mark at the start tells Excel that the file is UTF-8
-  return `\uFEFF${[head, ...lines, ...totals].join("\r\n")}\r\n`
+  return csvFile([head, ...lines, ...totals])
 }

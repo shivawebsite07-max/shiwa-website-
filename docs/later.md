@@ -102,20 +102,6 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
   With all 750 unit tests at once, two slow ones (`telegram.test.ts`, `gst.test.ts`) can pass their limit of 5 seconds there; alone, or with `--testTimeout 60000`, they pass.
 - The owner runs the shop from `~/shiva-jewel` with `pnpm dev:up`, and it reads the files there at once. Work in a separate git worktree, or a half-written file stops the owner's shop (27 Dec 2026).
 
-### Task 8.1
-- The evidence pack for a dispute (`apps/backend/src/disputes/evidence.ts`, ADR 0038) names only the invoice's number: add the invoice itself. The page `order.html` can then also become a PDF with the same tool.
-- Credit note for every refund: the shop emits `refund.completed` with the id of the `refund_request` as soon as the money is on its way (`apps/backend/src/refunds/due.ts`, ADR 0035); a subscriber must bear it twice. Then T20 is
-  complete. The pieces are in `refund_request.pieces`; a refund without pieces (goodwill) needs the CA's word on how it is written.
-- A paid order that is cancelled before packing keeps its invoice number (ADR 0030): decide with the CA whether it gets an invoice and a credit note.
-- The invoice number of a paid order is taken when it is confirmed (`reserveInvoiceNumber()`, `apps/backend/src/orders/books.ts`). A cash order must get its number when it is packed (ADR 0028).
-- Print the GST saved with the order, never Medusa's tax. Refuse an invoice when the state of delivery isn't known (ADR 0019).
-- The invoice keeps its own copy of the buyer's name, address and state, because "Delete my data" empties the order (ADR 0017).
-- The PAN is in `tax_identity`, encrypted. It is kept as long as the invoice (ADR 0021).
-- An order that is edited later loses its coupon in Medusa (ADR 0022): decide what the invoice then shows.
-
-### Task 8.2
-- An invoice needs a check in `ownership.ts` (ADR 0015). Order page, account and tracking show it (AC-05, TR-01).
-
 ### Task 8.3
 - Fill in the rules that still wait in `apps/backend/src/privacy/retention.ts`: invoices 72 months, server logs 1 year,
   guests' carts 90 days. Photos of returns and bank details of cash refunds are done (Phase 7).
@@ -162,6 +148,9 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Resend's free plan sends 100 emails a day, perhaps too few for codes and orders. Show the owner the numbers. The real sender
   needs the domain.
 - Order messages pass `orderId` to `queueMessage()`. Marketing only after `preferencesOf()` says "allowed".
+
+- The email about an order takes the invoice with it: the shop emits `invoice.ready` and `credit_note.ready` with { id, order_id } once the PDF is there (`apps/backend/src/invoicing/files.ts`, ADR 0041); a subscriber must bear it twice.
+  `documentPdf()` gives the file, and `src/lib/email.ts` can send files. The queue can't yet. `TODO(Task 10.1)` in the code.
 
 ### Task 10.2
 - What the customer writes to us by WhatsApp belongs into the evidence pack for a dispute (PRD §11; `apps/backend/src/disputes/evidence.ts`). Today only our own messages are in it.
@@ -229,6 +218,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Migrate from the same build that is started. The list of finished scripts keeps the file's ending (`.ts` or `.js`); otherwise `/health/ready` answers 503, "migrations".
 - The bucket for photos of parcels and returns (`S3_UPLOADS_BUCKET`, `infra/cloudflare/README-2A.md` part 2): make it, set its CORS rule, and try an upload, a look and a deletion once with real storage; so far only a folder was used (ADR 0037).
 
+- The bucket for invoices (`S3_DOCUMENTS_BUCKET`, ADR 0041): make a third, private one, without any rule that deletes old files. The folder `apps/backend/data` (fonts) must be next to the built server. Then open one invoice with real storage.
+
 ### Task 2B.3
 - Cloudflare clears pages by the tags of `catalogue.revalidate` (ADR 0008).
 
@@ -292,6 +283,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Videos of customers keep the hidden notes of their phone (place, model); photos lose them (ADR 0037). Either say so next to the upload, or ask the owner for a package that takes them out.
 
 ### Task 13.4
+- Order page and account show the invoice and credit notes (`apps/storefront/src/modules/order/components/tax-documents`), with the starter's look. The page for tracking (TR-01) must show them too: `GET /store/orders/:id/tax-documents`, with the guest's pass.
+- The logo on the PDFs is a place holder with "SJ" (`start()` in `apps/backend/src/invoicing/pdf.ts`). Put the real one in when the owner has it.
 - Store credit in the account: balance and list (`GET /store/customers/me/store-credit`). Order page: the refunds, and for a cash order the choice (`GET` and `POST /store/orders/:id/money-back`), store credit first. The answer 401 `login_needed` means: ask a guest to log in or register.
 - "Delete my account" must say how much store credit will be lost, before the customer confirms (`store_credit_paise` in the answer of `GET /store/customers/me/delete-request`).
 - Name the UPI ID and bank account for refunds in the privacy notice, with the date in `notice.ts`.
@@ -311,6 +304,10 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
   1. GSTIN and legal name as on the GST certificate (Q6). 2. HSN 7117 and 3% for the jewellery (Q13; so built). 3. Delivery, COD fee and gift wrap (Q4; 3% and 7117, like the jewellery). 4. The four points at the end of `docs/pricing.md` (so built).
   5. Number and look of the invoice (Q5; `SJ/26-27/000001`). 6. A QR code on the invoice (none). 7. How long invoices are kept (72 months). 8. Form 97, and how long PANs are kept (Q16; orders without a PAN wait for staff).
   9. Store credit as a way of paying, not a discount (ADR 0036; so built).
+  10. Credit notes (ADR 0040): their own numbers (`CN/26-27/000001`); worth exactly what goes back, so the pickup fee of ₹99 that is kept stays taxed; one for each part when an order was paid in two ways. 11. Goodwill money: a credit note that doesn't
+  lower the GST (Shop settings → GST invoices can change it). 12. A paid order that is cancelled before packing: invoice and full credit note. 13. A cash parcel that nobody took: full credit note, though nothing was paid. 14. A lost dispute: no credit
+  note, the sale stands. 15. Money paid twice or too late: no invoice and no credit note, it was never a sale. 16. No signature on invoices and credit notes, only "made by computer". 17. The columns of the monthly files (admin → GST invoices); sales to
+  other states above ₹1 lakh one by one. 18. The e-way bill counts from ₹50,000 of the whole invoice.
 - UPI has never been tried: since 28 Feb 2026 nobody can type in a UPI ID (NPCI), and Razorpay's QR code and UPI apps only work in live mode. Among the real ₹1 orders of this gate: UPI by QR code on a computer **and** with a UPI
   app on a phone. Check the amount, the order, and what happens when the customer comes back from the app. Record the payment as a fixture (`apps/backend/tests/fixtures/razorpay/README.md`).
 - Runbook: after a restore, repeat the deletions made since that backup (ADR 0017).
