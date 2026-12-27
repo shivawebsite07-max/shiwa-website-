@@ -29,7 +29,7 @@ Owner actions (0-a to 0-h)
 - [~] 0-b "What we still need" list: dummy values for now (GSTIN, legal name, grievance officer, hours, 925 silver)
 - [x] 0-c Accounts created, credentials in Bitwarden, 2FA on (GitHub stays on the personal account, owner choice)
 - [~] 0-d Domain: **not bought yet** (owner decision: domain last). Server only in Phase 2B
-- [~] 0-e CA confirmation of GSTIN, HSN 7117 at 3%: deferred by owner (Q13, needed before Phase 8)
+- [~] 0-e CA confirmation of GSTIN, HSN 7117 at 3%: deferred by owner (Q13; no CA yet, needed before launch)
 - [x] 0-f Lawyer booked; policy drafts reached the lawyer (21 Dec 2026)
 - [~] 0-g First 20 products: **dummy** products 9001–9020 for now; real photos and data before Phase 13
 - [ ] 0-h Independent reviewer shortlisted (needed in Phases 4, 6, 7, 11 and 14)
@@ -148,7 +148,7 @@ Gate
 
 Gate
 - [x] Settings module with every value from `docs/decisions.md`, admin page, audit trail
-- [~] GST 3% inclusive; CGST + SGST in Delhi, IGST elsewhere (built; the CA confirms before Phase 8)
+- [~] GST 3% inclusive; CGST + SGST in Delhi, IGST elsewhere (built; a CA confirms before launch)
 - [x] Standard shipping (free above threshold, else ₹79); same-day for NCR before 1 pm
 - [x] COD rules: max value, blocked pincodes/numbers, refusal count, never at ₹2 lakh+; COD fee
 - [x] Prepaid saving only for online payment; total recomputed on method change
@@ -195,7 +195,7 @@ Gate
 - [x] Refunds can never exceed the captured amount, even at the same time (T36)
 - [x] Refund lifecycle with one idempotency key reused on every retry
 - [x] Approval rules (single approver up to the limit, two people above; COD refunds by the owner). Which login is the owner's: Task 11.1
-- [x] Razorpay refunds, refund webhooks, hourly stuck-refund job
+- [x] Razorpay refunds, refund webhooks, hourly stuck-refund job. First two real ones, with test money: 28 Dec 2026
 - [x] COD refunds: store credit first; UPI/bank payout recorded with UTR; bank details encrypted then deleted
 - [x] Store credit issued and redeemed through the ledger
 - [x] Returns within the window (T18), photos/video, exchange / credit / refund. Pages: Task 13.3
@@ -367,7 +367,7 @@ Gate
 | Tests on the owner's computer (Telegram, Sentry, tunnel) | Owner's computer set up (Task 1.0) |
 | R2 tokens for media, private, backups | Phase 2B |
 | WhatsApp templates submission | Meta business verification |
-| CA confirmation (Q13) | Owner, before Phase 8 |
+| CA confirmation (list in `docs/later.md`, Task 14.4) | Owner, before launch |
 | Partner signature (Q14) | Owner, before Phase 15 |
 
 ## Information needed from the owner (never commit private values; public shop details are fine)
@@ -382,7 +382,7 @@ Gate
 | Domain name you want (.in and .com) | Everything web and email | When you decide to connect it |
 | Any real 925 silver pieces? (Q9) | Product data model | Start of Phase 3 |
 | Real first 20 products: data sheet and photos | Catalogue import | Phase 3 (dummy OK); real before Phase 13 |
-| CA: GST 3%, HSN 7117, shipping/COD/gift-wrap tax, invoice number format (Q13) | Tax and invoices | Before Phase 8 |
+| CA: GST 3%, HSN 7117, shipping/COD/gift-wrap tax, invoice number format and more (`docs/later.md`, Task 14.4) | Tax and invoices | Before launch |
 | Backup person and their role (Q10) | Admin roles | Start of Phase 11 |
 | Independent reviewer (0-h) and security review date (Q12) | Reviews and Phase 12/14 | Phase 4 first review; Phase 12 date |
 | Partner signature on decisions (Q14) | Records | Before Phase 15 |

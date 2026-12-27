@@ -24,7 +24,7 @@
 - The evidence page was read in a browser. Two things were corrected: a discount has a minus now, and it says "WhatsApp".
 
 ## Not proven yet
-- **Money that really goes back:** the first two refunds go to Razorpay's test account when the owner starts this version with the test keys. Then compare them in the dashboard.
+- ~~**Money that really goes back**~~ **Proven on 28 Dec 2026 with test money:** the two waiting refunds (₹478 and ₹949) went through at Razorpay when the owner started this version. The owner reported it, and the shop's ledger has one line for each.
 - **Real messages, disputes and payouts:** 2B.2 and 14.4. The test account has no disputes and no payouts.
 - **Cloudflare's private bucket:** 2B.2. Until then photos lie in a private folder on the computer.
 - **Pages:** everything here is an API. Staff: Phase 11. Customers: Phase 13.

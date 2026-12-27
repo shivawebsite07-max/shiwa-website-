@@ -31,8 +31,9 @@ The 24 decisions and all numbers are in `docs/decisions.md`. These are the ones 
 | Store credit | Never expires (Q3) | 7.3 says "ask me" |
 | Coupons | One per order, together with the online saving (Q2). Free delivery is checked after the coupon, without the online saving (Q1) | 6.6, 13.3 |
 | Abandoned guest carts | Anonymised after 90 days (Q8) | 8.3 says "ask me for N" |
-| Invoice number | `SJ/26-27/000001`; the CA confirms (Q5) | 8.1 |
-| GST | 3% and HSN 7117 for everything until the CA answers. The owner put the CA off to before Phase 8 | 6–7: don't ask |
+| Invoice number | `SJ/26-27/000001` (Q5); a CA looks at it before launch | 8.1 |
+| Points for the CA | There is no CA yet (28 Dec 2026). Claude chooses, and a CA checks the list under Task 14.4 before launch. `docs/decisions.md` Part 0, item 12 | 8.1, 8.2, 8.3 say "ask" or "CA to confirm" |
+| GST | 3% and HSN 7117 for everything until a CA has looked at it, before launch | 6–13: don't ask |
 | Legal name, GSTIN, grievance officer, support hours | Given (Q6, Q7, Q11): `docs/decisions.md` Part 4, `content/site.json` | 8.1, 10.1, 13.1 |
 | Returns | 7 days; exchange or credit, refund only for damaged or wrong pieces; ₹99 pickup for change of mind; earrings excluded except when damaged or wrong | 7.4 |
 | Refund approval | Up to ₹2,500 one person, above it two; COD payouts always the owner | 7.2 |
@@ -58,7 +59,6 @@ Ask each one once, when it is due, and not before. Until then use the placeholde
 
 | Due | What | Until then |
 |---|---|---|
-| Before 8.1 | CA: the four points at the end of `docs/pricing.md`, the GSTIN and rates (Q4, Q13), the invoice number (Q5), how long invoices are kept, whether a QR code is needed on the invoice | 3% and HSN 7117 everywhere; 72 months; no QR code |
 | Before 9.1 | Same-day pincodes | Empty list, so same-day isn't offered |
 | Before 10.1 | May the order messages get the better wording listed under Task 10.1? Asked on 26 Dec 2026, no answer yet | Drafts (`apps/backend/src/messaging/order-templates.ts`) |
 | Before 10.1 | WhatsApp set-up at Meta and approved templates; a working email account for the shop | Everything lands in the test inbox |
@@ -74,7 +74,7 @@ Ask each one once, when it is due, and not before. Until then use the placeholde
 | Before the domain is connected (Phase 2A gate) | Is the domain bought, and which name is it? The records contradicted each other (second audit, finding 14) | Not bought; `*.pages.dev` |
 | Before 14.1 | India Post's full pincode file, loaded with `pnpm pincodes:import` (`docs/pincode-list.md`) | 10 sample pincodes, all others are refused |
 | Before 15.1 | Value of the soft-launch thank-you coupon | None |
-| Before launch | CA: Form 97 and how long PANs are kept (Q16). Lawyer: prior-price wording and the `LAWYER:` notes in `content/policies/`. Partner's signature (Q14) | Orders without a PAN wait for staff; drafts |
+| Before launch | CA: the whole list under Task 14.4 (the owner looks for a CA first). Lawyer: prior-price wording and the `LAWYER:` notes in `content/policies/`. Partner's signature (Q14) | Orders without a PAN wait for staff; drafts |
 
 Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outside code".
 
@@ -307,6 +307,10 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Stop the server while a returned piece goes back into the stock (`restock()` in `apps/backend/src/returns/check.ts`, ADR 0039): one piece is then missing in the count, on purpose. Is a line in the daily list worth it?
 
 ### Task 14.4
+- **A CA must look at these points before the shop goes live** (the owner, 28 Dec 2026: no CA yet). Until then the shop does what stands in brackets. An invoice is never changed once it is made, so this comes before the first real order:
+  1. GSTIN and legal name as on the GST certificate (Q6). 2. HSN 7117 and 3% for the jewellery (Q13; so built). 3. Delivery, COD fee and gift wrap (Q4; 3% and 7117, like the jewellery). 4. The four points at the end of `docs/pricing.md` (so built).
+  5. Number and look of the invoice (Q5; `SJ/26-27/000001`). 6. A QR code on the invoice (none). 7. How long invoices are kept (72 months). 8. Form 97, and how long PANs are kept (Q16; orders without a PAN wait for staff).
+  9. Store credit as a way of paying, not a discount (ADR 0036; so built).
 - UPI has never been tried: since 28 Feb 2026 nobody can type in a UPI ID (NPCI), and Razorpay's QR code and UPI apps only work in live mode. Among the real ₹1 orders of this gate: UPI by QR code on a computer **and** with a UPI
   app on a phone. Check the amount, the order, and what happens when the customer comes back from the app. Record the payment as a fixture (`apps/backend/tests/fixtures/razorpay/README.md`).
 - Runbook: after a restore, repeat the deletions made since that backup (ADR 0017).
