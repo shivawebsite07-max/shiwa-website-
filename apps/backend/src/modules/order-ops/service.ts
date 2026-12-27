@@ -5,6 +5,7 @@ import { CheckoutException, RefundRequest } from "./models/open-points"
 import { OrderOps, OrderOpsHistory } from "./models/order-ops"
 import { OrderCancellation } from "./models/cancellation"
 import { CounterSale } from "./models/counter-sale"
+import { PaymentDispute, SettlementItem } from "./models/disputes"
 import { ReconciliationRun } from "./models/reconciliation-run"
 import {
   PackedPiece,
@@ -38,6 +39,8 @@ class OrderOpsModuleService extends MedusaService({
   ReturnRequest,
   ReturnPiece,
   ReturnExchange,
+  PaymentDispute,
+  SettlementItem,
 }) {}
 
 export default OrderOpsModuleService

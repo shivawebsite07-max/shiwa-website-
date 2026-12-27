@@ -182,6 +182,8 @@ export default defineMiddlewares({
     },
     { matcher: "/admin/payment-events", middlewares: [ownerOnly] },
     { matcher: "/admin/ledger", middlewares: [ownerOnly] },
+    { matcher: "/admin/disputes", middlewares: [ownerOnly] },
+    { matcher: "/admin/order-ops/:id/evidence", middlewares: [ownerOnly] },
     // Bank details of customers, and money that the owner sends by hand (Task 7.3)
     { matcher: "/admin/refund-requests/:id/account", middlewares: [ownerOnly] },
     { matcher: "/admin/refund-requests/:id/account/check", middlewares: [ownerOnly] },

@@ -55,6 +55,8 @@ export const PaymentBalance = model.define(
     refunded_paise: model.number().default(0),
     /** Given back as store credit. Otherwise somebody could get credit and money for the same payment */
     credited_paise: model.number().default(0),
+    /** A customer's bank wants it back: set aside until that is decided, and for good when it is lost (Task 7.5) */
+    disputed_paise: model.number().default(0),
   },
 )
 

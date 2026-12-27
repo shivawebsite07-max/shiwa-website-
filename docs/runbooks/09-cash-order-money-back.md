@@ -1,4 +1,4 @@
-# Runbook 6: Money back for a cash order
+# Runbook 9: Money back for a cash order
 
 **For:** the owner. **Time:** 5 minutes. **Goal:** the right person gets the money once, and their account details disappear afterwards.
 

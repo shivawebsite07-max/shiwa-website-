@@ -56,6 +56,7 @@ export async function orderSummary(sql: Sql, orderId: string) {
     /** Until it is packed (OP-04) */
     can_cancel: canMove(row, "cancelled"),
     lines: snapshot.lines.map((line) => ({
+      order_line_id: line.order_line_id,
       title: line.title,
       variant_title: line.details.variant_title,
       handle: line.details.handle,

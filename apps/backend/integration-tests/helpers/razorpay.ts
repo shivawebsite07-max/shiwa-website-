@@ -25,6 +25,21 @@ export type FakeRefund = {
   created_at: number
 }
 
+export type FakeDispute = {
+  id: string
+  payment_id: string
+  amount: number
+  currency: string
+  /** Razorpay leaves it out while nothing was taken */
+  amount_deducted?: number
+  reason_code: string
+  reason_description: string
+  respond_by: number
+  status: "open" | "under_review" | "won" | "lost" | "closed"
+  phase: string
+  created_at: number
+}
+
 const outside = { id: process.env.RAZORPAY_KEY_ID, secret: process.env.RAZORPAY_KEY_SECRET }
 const KEY_SECRET = "fakeFakeFakeFakeFake1234"
 let current: ReturnType<typeof fakeRazorpay> | undefined
@@ -40,12 +55,17 @@ export function fakeRazorpay() {
   const orders = new Map<string, { id: string; amount: number; receipt: string }>()
   const payments: FakePayment[] = []
   const refunds: FakeRefund[] = []
+  const disputes: FakeDispute[] = []
+  /** What was paid into the bank, by day */
+  const settled = new Map<string, Record<string, unknown>[]>()
   /** What was sent with each key, and what came of it */
   const keys = new Map<string, { body: string; refund: FakeRefund }>()
   const fake = {
     orders,
     payments,
     refunds,
+    disputes,
+    settled,
     calls: [] as string[],
     /** Runs before each answer: wait, or throw to be unreachable */
     before: async (_call: string): Promise<void> => {},
@@ -69,6 +89,49 @@ export function fakeRazorpay() {
       }
       refunds.push(refund)
       return refund
+    },
+    /** A customer's bank wants this payment back */
+    dispute(paymentId: string, amount: number, change: Partial<FakeDispute> = {}): FakeDispute {
+      const now = Math.floor(Date.now() / 1000)
+      const dispute: FakeDispute = {
+        id: `disp_Fake${String(disputes.length + 1).padStart(6, "0")}`,
+        payment_id: paymentId,
+        amount,
+        currency: "INR",
+        reason_code: "goods_or_services_not_received",
+        reason_description: "Goods or services not received",
+        respond_by: now + 10 * 24 * 60 * 60,
+        status: "open",
+        phase: "chargeback",
+        created_at: now,
+        ...change,
+      }
+      disputes.push(dispute)
+      return dispute
+    },
+    /** A line of Razorpay's payout on this day ("2026-12-31") */
+    settle(
+      day: string,
+      line: { entity_id: string; type: string; amount: number; [more: string]: unknown },
+    ) {
+      const { type, amount, fee = 0 } = line as typeof line & { fee?: number }
+      const full = {
+        debit: type === "payment" ? 0 : amount,
+        credit: type === "payment" ? amount - fee : 0,
+        currency: "INR",
+        fee,
+        tax: 0,
+        on_hold: false,
+        settled: true,
+        settled_at: Math.floor(Date.parse(`${day}T06:00:00Z`) / 1000),
+        settlement_id: `setl_Fake${day.replaceAll("-", "")}`,
+        settlement_utr: `UTR${day.replaceAll("-", "")}`,
+        payment_id: null,
+        dispute_id: null,
+        ...line,
+      }
+      settled.set(day, [...(settled.get(day) ?? []), full])
+      return full
     },
     pay(orderId: string, change: Partial<FakePayment> = {}): FakePayment {
       const order = [...orders.values()].find(({ id }) => id === orderId)
@@ -153,6 +216,21 @@ export function fakeRazorpay() {
       const items = refunds
         .filter((one) => (what ? one.payment_id === id : one.created_at >= from))
         .slice(skip, skip + count)
+      return answer({ entity: "collection", count: items.length, items })
+    }
+    if (kind === "disputes") {
+      const one = disputes.find((dispute) => dispute.id === id)
+      if (id) return one ? answer(one) : refused("The id provided does not exist")
+      const asked = new URL(url).searchParams
+      const [skip, count] = [Number(asked.get("skip")), Number(asked.get("count"))]
+      const items = [...disputes].reverse().slice(skip, skip + count)
+      return answer({ entity: "collection", count: items.length, items })
+    }
+    if (path === "/settlements/recon/combined") {
+      const asked = new URL(url).searchParams
+      const day = ["year", "month", "day"].map((name) => asked.get(name)).join("-")
+      const [skip, count] = [Number(asked.get("skip")), Number(asked.get("count"))]
+      const items = (settled.get(day) ?? []).slice(skip, skip + count)
       return answer({ entity: "collection", count: items.length, items })
     }
     if (path === "/payments") {

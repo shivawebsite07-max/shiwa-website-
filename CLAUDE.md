@@ -153,6 +153,8 @@
   `addOrderRefund()`, which splits it. Bank details: only `src/refunds/payout-account.ts`. In tests: `giveCredit()` (`integration-tests/helpers/credit.ts`).
 - Returns and packing (ADR 0037): `src/returns`. An order gets "packed" only through `packOrder()`; what may come back says `ruleFor()`, what it brings `shareReturn()`. Private photos only through `src/lib/private-files`, shown only from their final place (`filesOf()`).
   A cart of an exchange is locked (`src/api/_guards/exchange-carts.ts`). In tests: `integration-tests/helpers/returns.ts`; `moveTo()` writes a packing record by itself.
+- Disputes and payouts (ADR 0038): `src/disputes`, `src/reconciliation/settlements.ts`. A dispute is only taken over through `syncDispute()`, which asks Razorpay; disputed money is set aside in `payment_balance`, so ask `leftOf()` or `leftToRefund()`, never the ledger.
+  The evidence pack holds personal data: new data about an order goes into `evidence-page.ts` too. Runbooks 1 to 8 are the PRD's numbers, ours begin at 9.
 - Cash orders, cancelling, counter sales (ADR 0030): confirm and cancel only through `confirmCashOrder()` and `cancelOrder()` (`src/orders/cancel.ts`), a sale in the shop only through `sellAtCounter()`. Times: `src/orders/cod-calls.ts`.
 - Ledger (ADR 0034): every movement of money goes through `LedgerService` (`src/ledger`) in the caller's transaction; what a payment still holds is in `payment_balance`, never add up rows yourself. A mistake gets a row the other way.
 - Test page for payments (ADR 0031): `/dev/checkout-harness` with `DEV_HARNESS=true`, never in production. The owner's scenarios: `docs/payment-test-script.md`. Paying from the storefront: `src/lib/data/payment.ts`.

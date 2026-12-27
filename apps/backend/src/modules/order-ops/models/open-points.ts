@@ -19,6 +19,10 @@ export const CheckoutException = model.define(
       "unknown_payment",
       "order_total_differs",
       "refund_without_request",
+      "settlement_unknown",
+      "settlement_differs",
+      "settlement_correction",
+      "payment_not_settled",
     ]),
     /** What it is about, for example Razorpay's payment id. Once per type */
     reference: model.text(),

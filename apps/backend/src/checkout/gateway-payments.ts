@@ -106,6 +106,11 @@ export type ExceptionType =
   | "unknown_payment"
   | "order_total_differs"
   | "refund_without_request"
+  // What Razorpay has paid out, against our books (src/reconciliation/settlements.ts)
+  | "settlement_unknown"
+  | "settlement_differs"
+  | "settlement_correction"
+  | "payment_not_settled"
 
 /** Something a person should know. Once per type and reference. */
 export async function noteException(

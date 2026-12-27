@@ -188,7 +188,7 @@ Gate
 - [x] 7.2 Refund engine with approvals and idempotency
 - [x] 7.3 COD refunds, store credit and payouts
 - [x] 7.4 Returns, packing record and QC
-- [ ] 7.5 Disputes, settlement import and daily money checks
+- [x] 7.5 Disputes, settlement import and daily money checks
 
 Gate
 - [x] Ledger append-only (trigger), balances, monthly CSV
@@ -200,7 +200,7 @@ Gate
 - [x] Store credit issued and redeemed through the ledger
 - [x] Returns within the window (T18), photos/video, exchange / credit / refund. Pages: Task 13.3
 - [x] Packing record and QC check (T19). Screens: Tasks 11.2, 11.3
-- [ ] Cancel-before-dispatch refund end to end (T20); dispute evidence pack
+- [x] Cancel-before-dispatch refund end to end (T20; the credit note comes in 8.1); dispute evidence pack (invoice: 8.1, courier's proof: 9.3)
 
 ## Phase 8 · GST invoices, credit notes and compliance data
 

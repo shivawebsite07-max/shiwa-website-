@@ -1,6 +1,7 @@
 /** Orders with our own status, for the staff (Task 6.5; OP-01, AD-17). The pages come in Phase 11. No names or addresses in the list. */
 import type { Snapshot } from "../checkout/snapshot"
 import type { Sql } from "../lib/db"
+import { listDisputes } from "../disputes/disputes"
 import { orderMoney } from "../ledger/queries"
 import { listRefunds } from "../refunds/requests"
 import { invoiceNumberText } from "./books"
@@ -46,25 +47,27 @@ export async function readOrderOps(sql: Sql, orderId: string) {
     [orderId],
   )
   if (!row) return null
-  const [history, ledger, money, payments, refunds, [invoice], [cancellation]] = await Promise.all([
-    historyOf(sql, orderId),
-    sql(
-      "select type, direction, amount_paise::float8 as amount_paise, reference, occurred_at from money_ledger where order_id = ? order by created_at, id",
-      [orderId],
-    ),
-    orderMoney(sql, orderId),
-    sql(
-      `select payment_id, method, amount_paise::float8 as amount_paise, outcome, source, created_at from gateway_payment
+  const [history, ledger, money, payments, refunds, disputes, [invoice], [cancellation]] =
+    await Promise.all([
+      historyOf(sql, orderId),
+      sql(
+        "select type, direction, amount_paise::float8 as amount_paise, reference, occurred_at from money_ledger where order_id = ? order by created_at, id",
+        [orderId],
+      ),
+      orderMoney(sql, orderId),
+      sql(
+        `select payment_id, method, amount_paise::float8 as amount_paise, outcome, source, created_at from gateway_payment
        where order_id = ? order by created_at, id`,
-      [orderId],
-    ),
-    listRefunds(sql, { status: "all", order_id: orderId }, { limit: 100, offset: 0 }),
-    sql<{ series: string; number: number }>(
-      "select series, number from invoice_number where order_id = ?",
-      [orderId],
-    ),
-    sql("select code, note, created_at from order_cancellation where order_id = ?", [orderId]),
-  ])
+        [orderId],
+      ),
+      listRefunds(sql, { status: "all", order_id: orderId }, { limit: 100, offset: 0 }),
+      listDisputes(sql, { state: "all", order_id: orderId }, { limit: 100, offset: 0 }),
+      sql<{ series: string; number: number }>(
+        "select series, number from invoice_number where order_id = ?",
+        [orderId],
+      ),
+      sql("select code, note, created_at from order_cancellation where order_id = ?", [orderId]),
+    ])
   return {
     ...named(row),
     invoice_number: invoice ? invoiceNumberText(invoice.series, invoice.number) : null,
@@ -72,6 +75,7 @@ export async function readOrderOps(sql: Sql, orderId: string) {
     history,
     payments,
     refunds,
+    disputes,
     ledger,
     money,
   }

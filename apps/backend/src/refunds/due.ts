@@ -163,7 +163,7 @@ export async function tellOwnerAboutRefunds(
         rows.filter(({ status }) => status === "requested"),
       ),
       ...lines(
-        "Cash orders: please send the money by UPI or bank transfer, runbook 6",
+        "Cash orders: please send the money by UPI or bank transfer, runbook 9",
         rows.filter(({ toSend }) => toSend),
       ),
       ...lines(

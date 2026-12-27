@@ -21,6 +21,8 @@ const READ_TRIES = 3
 /** Its maximum. More answers "The count may not be greater than 100." (tried 24 Dec 2026) */
 const LIST_SIZE = 100
 const LIST_PAGES = 200
+/** Of the list of settled payments. It takes up to 1000 at a time, but then the answer takes long */
+const SETTLED_SIZE = 500
 
 /** Minutes, counted from the start of the payment. Later, Razorpay sends the money back by itself (ADR 0024, 3.4). */
 const EXPIRY_MINUTES = 45
@@ -83,6 +85,52 @@ export const razorpayRefundSchema = z
   }))
 export type RazorpayRefund = z.output<typeof razorpayRefundSchema>
 const refundList = z.object({ items: z.array(razorpayRefundSchema) })
+
+const orZero = paise.nullish().transform((amount) => amount ?? 0)
+const disputeId = z.string().regex(/^disp_[A-Za-z0-9]{6,40}$/)
+/** The dispute entity (docs: api/disputes/entity and fetch-all, 27 Dec 2026) */
+export const razorpayDisputeSchema = z.object({
+  id: disputeId,
+  payment_id: paymentId,
+  amount: paise,
+  currency: z.string(),
+  /** What Razorpay has taken from our balance. It isn't there when that is nothing. Some disputes take it on the first day */
+  amount_deducted: orZero,
+  reason_code: z.string().nullish(),
+  reason_description: z.string().nullish(),
+  respond_by: z.number().int().nullish(),
+  // As with a payment: a status we don't know is an error
+  status: z.enum(["open", "under_review", "won", "lost", "closed"]),
+  phase: z.string(),
+  created_at: z.number().int(),
+})
+export type RazorpayDispute = z.output<typeof razorpayDisputeSchema>
+const disputeList = z.object({ items: z.array(razorpayDisputeSchema).default([]) })
+
+/** One line of what was paid into our bank account (docs: api/settlements/fetch-recon, 27 Dec 2026) */
+export const settledItemSchema = z.object({
+  entity_id: z.string().regex(/^[a-z]{2,12}_[A-Za-z0-9]{6,40}$/),
+  type: z.string().regex(/^[a-z_]{2,30}$/),
+  debit: orZero,
+  credit: orZero,
+  amount: paise,
+  currency: z.string(),
+  /** Contains the tax */
+  fee: orZero,
+  tax: orZero,
+  settled: z.boolean(),
+  settled_at: z.number().int(),
+  settlement_id: z.string().regex(/^setl_[A-Za-z0-9]{6,40}$/),
+  settlement_utr: z
+    .string()
+    .nullish()
+    .transform((utr) => utr ?? null),
+  payment_id: paymentId.nullish().transform((id) => id ?? null),
+  dispute_id: disputeId.nullish().transform((id) => id ?? null),
+})
+export type SettledItem = z.output<typeof settledItemSchema>
+const settledList = z.object({ items: z.array(settledItemSchema).default([]) })
+
 const refusal = z.object({
   error: z.object({ code: z.string().optional(), description: z.string().optional() }),
 })
@@ -268,6 +316,46 @@ export class RazorpayClient {
       if (items.length < LIST_SIZE) return [...found.values()]
     }
     throw new RazorpayError("odd_answer", call, `more than ${LIST_PAGES * LIST_SIZE} refunds`)
+  }
+
+  async dispute(id: string): Promise<RazorpayDispute> {
+    const call = "GET disputes"
+    const answer = await this.reading(
+      `/disputes/${this.id(disputeId, id, call)}`,
+      call,
+      READ_BUDGET_MS,
+    )
+    const found = read(razorpayDisputeSchema, answer, call)
+    if (found.id !== id) throw new RazorpayError("odd_answer", call, "another dispute came back")
+    return found
+  }
+
+  /** Every dispute there ever was, newest first */
+  async disputes(): Promise<RazorpayDispute[]> {
+    const call = "GET disputes (list)"
+    const found = new Map<string, RazorpayDispute>()
+    for (let page = 0; page < LIST_PAGES; page += 1) {
+      const path = `/disputes?count=${LIST_SIZE}&skip=${page * LIST_SIZE}`
+      const { items } = read(disputeList, await this.reading(path, call, READ_BUDGET_MS), call)
+      for (const one of items) found.set(one.id, one)
+      if (items.length < LIST_SIZE) return [...found.values()]
+    }
+    throw new RazorpayError("odd_answer", call, `more than ${LIST_PAGES * LIST_SIZE} disputes`)
+  }
+
+  /** What was paid into our bank account on this day ("2026-12-31"), line by line */
+  async settledOn(day: string): Promise<SettledItem[]> {
+    const call = "GET settlements/recon"
+    const [year, month, date] = day.split("-")
+    const found = new Map<string, SettledItem>()
+    for (let page = 0; page < LIST_PAGES; page += 1) {
+      const query = `year=${year}&month=${month}&day=${date}&count=${SETTLED_SIZE}&skip=${page * SETTLED_SIZE}`
+      const path = `/settlements/recon/combined?${query}`
+      const { items } = read(settledList, await this.reading(path, call, READ_BUDGET_MS), call)
+      for (const one of items) found.set(one.entity_id, one)
+      if (items.length < SETTLED_SIZE) return [...found.values()]
+    }
+    throw new RazorpayError("odd_answer", call, `more than ${LIST_PAGES * SETTLED_SIZE} lines`)
   }
 
   /** Ids can come from a browser and end up in an address */

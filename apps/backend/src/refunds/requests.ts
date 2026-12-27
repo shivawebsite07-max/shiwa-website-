@@ -6,6 +6,7 @@ import type { MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/utils"
 
 import type { Snapshot } from "../checkout/snapshot"
+import { isDisputed, takenByBank, WAITS_FOR_BANK } from "../disputes/disputes"
 import { balanceOf, LedgerService, TooMuchBack } from "../ledger/service"
 import { creditEnds, isCash, isCredit } from "../ledger/types"
 import { inTransaction, sqlFrom, type Sql } from "../lib/db"
@@ -205,6 +206,9 @@ async function creditUserOf(sql: Sql, paymentId: string): Promise<string> {
 /** Store credit needs no bank: once it is approved, the customer has it. Other refunds stay as they are. */
 export async function settleCredit(sql: Sql, row: RefundRow): Promise<RefundRow> {
   if (row.status !== "approved" || row.way !== "store_credit" || !row.creditCustomerId) return row
+  if (await isDisputed(sql, row.paymentId)) {
+    throw refuse(`${WAITS_FOR_BANK}. Please wait until the bank has decided (runbook 10).`)
+  }
   const { store_credit_valid_days } = await readSetting(sql, "returns")
   const now = new Date()
   try {
@@ -327,6 +331,7 @@ export async function leftToRefund(sql: Sql, paymentId: string): Promise<Paise> 
     balance.captured -
       balance.credited -
       (foreign?.paise ?? 0) -
+      (await takenByBank(sql, paymentId)) -
       (await asked(sql, "payment_id", paymentId)),
   )
 }

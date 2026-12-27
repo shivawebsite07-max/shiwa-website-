@@ -202,6 +202,12 @@ export const LedgerService = {
   releaseRefund: (sql: Sql, move: Move): Promise<void> =>
     change(sql, move, "refund_pending_paise = refund_pending_paise - ?"),
 
+  /** A bank disputes this part of the payment: until that is decided, and when it is lost, it can't go back another way. */
+  holdDispute: (sql: Sql, move: Move): Promise<void> =>
+    change(sql, move, "disputed_paise = disputed_paise + ?"),
+  releaseDispute: (sql: Sql, move: Move): Promise<void> =>
+    change(sql, move, "disputed_paise = disputed_paise - ?"),
+
   /** The money has gone back. `held`: it was set aside with `holdRefund` before. */
   async refunded(
     sql: Sql,
@@ -298,6 +304,8 @@ export type PaymentBalance = {
   pending: Paise
   refunded: Paise
   credited: Paise
+  /** Set aside for a dispute, or lost in one */
+  disputed: Paise
 }
 /** `lock`: nobody else can change it until the end of the transaction */
 export async function balanceOf(
@@ -307,11 +315,11 @@ export async function balanceOf(
 ): Promise<PaymentBalance | undefined> {
   const [row] = await sql<PaymentBalance>(
     `select payment_id as "paymentId", order_id as "orderId", captured_paise::float8 as captured, refund_pending_paise::float8 as pending,
-       refunded_paise::float8 as refunded, credited_paise::float8 as credited from payment_balance where payment_id = ?${lock ? " for update" : ""}`,
+       refunded_paise::float8 as refunded, credited_paise::float8 as credited, disputed_paise::float8 as disputed from payment_balance where payment_id = ?${lock ? " for update" : ""}`,
     [paymentId],
   )
   return row
 }
 /** What can still go back */
-export const leftOf = ({ captured, pending, refunded, credited }: PaymentBalance): Paise =>
-  captured - pending - refunded - credited
+export const leftOf = (balance: PaymentBalance): Paise =>
+  balance.captured - balance.pending - balance.refunded - balance.credited - balance.disputed

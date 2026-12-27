@@ -12,5 +12,3 @@ const notYet = (kind: RunKind) => (container: MedusaContainer) =>
 
 /** TODO(Task 9.3): ask Shiprocket for the status of parcels whose last news is old */
 export const syncShipments = notYet("shipments")
-/** TODO(Task 7.5): compare the ledger with what Razorpay has paid into the bank */
-export const checkSettlements = notYet("settlements")

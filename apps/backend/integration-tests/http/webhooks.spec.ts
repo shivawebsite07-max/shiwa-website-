@@ -105,7 +105,8 @@ medusaIntegrationTestRunner({
 
     /** What Razorpay answers when it is asked for a payment */
     let truth: { status: string; amount: number; order_id: string; currency: string }
-    let razorpay: () => Response | Promise<Response>
+    /** Answers what is asked under this path */
+    let razorpay: (path: string) => Response | Promise<Response>
     let asked: number
     const outside = { ...process.env }
     beforeEach(async () => {
@@ -122,7 +123,7 @@ medusaIntegrationTestRunner({
       jest.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
         if (!String(input).startsWith(RAZORPAY_API)) return real(input, init)
         asked += 1
-        return razorpay()
+        return razorpay(String(input).slice(RAZORPAY_API.length))
       })
       await plainHold(getContainer(), "hold_1", "cart_1")
       const attempt = await inTransaction(getContainer(), (tx) =>
@@ -330,14 +331,17 @@ medusaIntegrationTestRunner({
       })
 
       it("a dispute alerts the owner; an unknown type is saved and ignored", async () => {
-        await deliver(about(docsDispute))
+        const message = about(docsDispute)
+        // Only the dispute as Razorpay shows it now counts, not the one in the message
+        razorpay = () => Response.json({ ...message.payload.dispute?.entity, status: "won" })
+        await deliver(message)
         await deliver({ ...about(docsCaptured), event: "invoice.partially_paid" })
         const rows = await settled(2)
-        expect(rows.map(({ result }) => result).sort()).toEqual(["ignored", "noted"])
-        expect(alertKeys().filter((key) => key.startsWith("payment.dispute.created"))).toHaveLength(
-          1,
-        )
-        expect(asked).toBe(0)
+        expect(rows.map(({ result }) => result).sort()).toEqual(["dispute: won", "ignored"])
+        expect(alertKeys().filter((key) => key.startsWith("dispute:"))).toEqual([
+          "dispute:disp_EsIAlDcoUr8CaQ:won",
+        ])
+        expect(asked).toBe(1)
       })
 
       it("a signed message that we can't read is saved, and a person is told", async () => {
@@ -456,16 +460,23 @@ medusaIntegrationTestRunner({
           contact: "+919876501234",
           vpa: "asha@upi",
         }
+        // Whatever Razorpay adds to a dispute, only what we need is kept
+        const dispute = { ...docsDispute.payload.dispute.entity, evidence: secret, ...secret }
+        const payment = razorpay
+        razorpay = (path) =>
+          path.startsWith("/disputes/") ? Response.json(dispute) : payment(path)
         for (const docs of [docsCaptured, docsOrderPaid, docsRefund, docsDispute, docsFailed]) {
           await deliver(about(docs, secret))
         }
         await settled(5)
         const kept = JSON.stringify([
           await sql("select * from payment_event"),
+          await sql("select * from payment_dispute"),
           logs.map(({ mock }) => mock.calls.map((call) => call.map(String))),
           alerts.mock.calls,
         ])
         expect(kept).toContain(PAYMENT)
+        expect(kept).toContain(`dispute:${dispute.id}:open`)
         for (const word of Object.values(secret)) expect(kept).not.toContain(word)
       })
 

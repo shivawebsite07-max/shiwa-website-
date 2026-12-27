@@ -147,6 +147,8 @@ The owner approved the plan for Tasks 7.1 to 7.5 in one go ("All five in order")
 - **Store credit ends with the account:** whoever deletes their account loses what is left. The page must say so before they confirm.
 - **Exchanges and store credit need a customer account** (built in 7.4, ADR 0037), because credit belongs to an account. A guest with a damaged or wrong piece can always get the money back without one. An own rule of the build, not asked; the owner can change it.
 - **7 days to pay the difference of an exchange.** After that the value stays store credit. An own rule too (`EXCHANGE_DAYS` in `apps/backend/src/returns/exchange.ts`).
+- **Disputes** (built in 7.5, ADR 0038): the owner answers the bank, never the shop by itself. While a bank wants a payment back, refunds of it wait. Reminders from 3 days before the last day; an alert when money isn't paid out after 10 days.
+  Own rules, not asked; the owner can change them.
 - **Store credit counts as a way of paying, not as a discount** (so GST stays on the full price). Placeholder until the CA confirms it.
 
 ---

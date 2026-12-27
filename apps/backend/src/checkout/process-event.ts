@@ -5,6 +5,7 @@
 import type { Logger, MedusaContainer } from "@medusajs/framework/types"
 import { ContainerRegistrationKeys } from "@medusajs/framework/utils"
 
+import { syncDispute } from "../disputes/disputes"
 import { sqlFrom } from "../lib/db"
 import { errorNote } from "../lib/error-note"
 import { alertOwner } from "../lib/owner-alerts"
@@ -27,7 +28,6 @@ class NoUse extends Error {
 
 async function work(
   container: MedusaContainer,
-  logger: Logger,
   { type, paymentId, disputeId }: ClaimedEvent,
 ): Promise<string> {
   switch (type) {
@@ -55,13 +55,10 @@ async function work(
       throw new NoUse("The message can't be read")
   }
   if (type.startsWith("payment.dispute.")) {
-    await alertOwner(logger, {
-      severity: "critical",
-      key: `${type}:${disputeId}`,
-      title: "A customer's bank disputes a payment",
-      details: `${type}, dispute ${disputeId}, payment ${paymentId}. Open Disputes in Razorpay's dashboard and answer before its date.`,
-    })
-    return "noted"
+    if (!disputeId) throw new NoUse("The message names no dispute")
+    const client = razorpayFrom(process.env)
+    if (!client) throw new TryLater("The Razorpay keys aren't set")
+    return syncDispute(container, client, disputeId)
   }
   return "ignored"
 }
@@ -82,7 +79,7 @@ export async function processPaymentEvent(
   try {
     // More tries than there are: the last worker died on it
     if (event.tries > MAX_TRIES) throw new NoUse("The work was interrupted each time")
-    const result = await work(container, logger, event)
+    const result = await work(container, event)
     await closeEvent(sql, event, { status: "done", result })
     logger.info(`${about}: ${result}`)
   } catch (error) {

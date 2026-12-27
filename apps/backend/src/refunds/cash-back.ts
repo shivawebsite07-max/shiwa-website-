@@ -103,7 +103,7 @@ export async function chooseMoneyBack(
       severity: "info",
       key: `refund:account:${refundId}:${Date.now()}`,
       title: `Please send ${formatINR(tell.amountPaise)} back to a customer who paid in cash`,
-      details: `Refund ${refundId}. The customer has given an account. Please compare its name with the buyer's, send the money and enter the bank's number (runbook 6).`,
+      details: `Refund ${refundId}. The customer has given an account. Please compare its name with the buyer's, send the money and enter the bank's number (runbook 9).`,
     })
   }
   return true

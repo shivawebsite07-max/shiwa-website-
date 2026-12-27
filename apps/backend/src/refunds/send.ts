@@ -11,6 +11,7 @@ import { ContainerRegistrationKeys, MedusaError } from "@medusajs/framework/util
 
 import { RAZORPAY } from "../checkout/attempts"
 import { noteException } from "../checkout/gateway-payments"
+import { isDisputed, WAITS_FOR_BANK } from "../disputes/disputes"
 import { LedgerService, TooMuchBack } from "../ledger/service"
 import { inTransaction, sqlFrom, type Sql } from "../lib/db"
 import { errorNote } from "../lib/error-note"
@@ -37,7 +38,7 @@ const PENDING_MINUTES = 60
 /** After so many tries without an answer the owner hears of it */
 const TRIES_TO_ALERT = 3
 
-type Claimed = RefundRow | "none" | "too_much"
+type Claimed = RefundRow | "none" | "too_much" | "waits"
 
 /** Takes one refund that is due and sets its money aside. */
 const claim = (container: MedusaContainer, id: string | null): Promise<Claimed> =>
@@ -49,6 +50,14 @@ const claim = (container: MedusaContainer, id: string | null): Promise<Claimed> 
     )
     if (!due) return "none"
     const row = (await refundById(sql, due.id)) as RefundRow
+    // Otherwise the customer could get the money twice, from the bank and from us. `syncDispute` lets it go on
+    if (row.status !== "started" && (await isDisputed(sql, row.paymentId))) {
+      await sql(
+        "update refund_request set next_try_at = now() + interval '1 day', last_error = ?, updated_at = now() where id = ?",
+        [WAITS_FOR_BANK, row.id],
+      )
+      return "waits"
+    }
     if (row.status !== "started") {
       try {
         // A savepoint, so that a refusal of the database doesn't end this transaction
@@ -82,6 +91,7 @@ export async function sendRefund(
   if (!client) return false
   const row = await claim(container, id)
   if (row === "none") return false
+  if (row === "waits") return true
   const logger = loggerOf(container)
   if (row === "too_much") {
     await alertOwner(logger, {

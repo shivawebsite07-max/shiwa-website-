@@ -93,16 +93,14 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - C.5 is done (25 Dec 2026). It read the money code of Phase 5 only where payments use it.
 
 ### Phase 7, whole phase
-- The next free ADR number is 0038.
+- The next free ADR number is 0039.
 - On the owner's computer a Postgres 16 service of Windows answers at port 5432, so `pnpm test:integration` is refused there ("password authentication failed"). Start a Postgres of your own from the same image on another port and set
   `DB_PORT`, `DB_PASSWORD`, `DATABASE_URL`, `TEST_DATABASE_URL` and `REDIS_URL` for the run (26 Dec 2026), or ask the owner whether that service may be stopped.
   With all 750 unit tests at once, two slow ones (`telegram.test.ts`, `gst.test.ts`) can pass their limit of 5 seconds there; alone, or with `--testTimeout 60000`, they pass.
 - The owner runs the shop from `~/shiva-jewel` with `pnpm dev:up`, and it reads the files there at once. Work in a separate git worktree, or a half-written file stops the owner's shop (27 Dec 2026).
 
-### Task 7.5
-- The nightly check "settlements" runs but does nothing (`apps/backend/src/reconciliation/later.ts`): compare the ledger with what Razorpay has paid out (ADR 0029, 0034).
-
 ### Task 8.1
+- The evidence pack for a dispute (`apps/backend/src/disputes/evidence.ts`, ADR 0038) names only the invoice's number: add the invoice itself. The page `order.html` can then also become a PDF with the same tool.
 - Credit note for every refund: the shop emits `refund.completed` with the id of the `refund_request` as soon as the money is on its way (`apps/backend/src/refunds/due.ts`, ADR 0035); a subscriber must bear it twice. Then T20 is
   complete. The pieces are in `refund_request.pieces`; a refund without pieces (goodwill) needs the CA's word on how it is written.
 - A paid order that is cancelled before packing keeps its invoice number (ADR 0030): decide with the CA whether it gets an invoice and a credit note.
@@ -133,6 +131,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Pack one order at a time: Medusa locks several pieces in one call (ADR 0024, E8).
 
 ### Task 9.3
+- The evidence pack for a dispute needs the courier's number, the tracking history and the proof of delivery (`apps/backend/src/disputes/evidence-page.ts`, ADR 0038).
 - What Shiprocket has paid out for cash orders goes through `recordRemittance()` (`apps/backend/src/ledger/by-hand.ts`), its own charges as `shipping_charge` and `cod_charge` with `LedgerService.post()` (ADR 0034). The nightly check is there.
 - The hourly check of parcels runs but does nothing (`apps/backend/src/reconciliation/later.ts`): fill it in (ADR 0029).
 - The path is `/hooks/courier`, not `/hooks/shiprocket` as in the task text: Shiprocket is said to refuse addresses with its own name.
@@ -161,6 +160,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Order messages pass `orderId` to `queueMessage()`. Marketing only after `preferencesOf()` says "allowed".
 
 ### Task 10.2
+- What the customer writes to us by WhatsApp belongs into the evidence pack for a dispute (PRD §11; `apps/backend/src/disputes/evidence.ts`). Today only our own messages are in it.
 - The buttons "Confirm" and "Cancel" call `confirmCashOrder()` and `cancelOrder()` (`apps/backend/src/orders/cancel.ts`, ADR 0030). A tap that comes too late throws `MoveRefused`. T14 again with the real button.
 
 ### Task 11.1
@@ -188,6 +188,7 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Returns (AD-06, AD-20, ADR 0037): list `GET /admin/return-requests`, one with the packing record and both sets of photos `GET /admin/return-requests/:id`, steps `approve`, `refuse`, `received`, `check`, `sent-back`, `outcome`. Say on the page that reasons are read by the customer and must hold no personal data.
 
 ### Task 11.4
+- Pages for disputes (`GET /admin/disputes`, the evidence as a button on the order), and names for the new open points `settlement_unknown`, `settlement_differs`, `settlement_correction`, `payment_not_settled` (ADR 0038, runbooks 10 and 11).
 - Pages for the ledger: list, days, the month's sheet, adjustments, cash from couriers, taking a row back. The API is there, `/admin/ledger/...` (ADR 0034).
 - Page for the regular checks and for "look at this payment" (AD-18): `GET`/`POST /admin/reconciliation-runs`, `POST /admin/payment-checks`. Then rewrite step 2 of runbook 4 for the page.
 - Page for payment webhooks (AD-18): the API is `GET /admin/payment-events` with the filters `status`, `type` and `payment_id`; `failed` counts what needs a person.
@@ -199,6 +200,8 @@ Steps on websites and on the owner's computer: PROGRESS.md, "Owner actions outsi
 - Test alert (`pnpm alert:test`), a Sentry test error and `pnpm tunnel:up` once on the owner's computer.
 
 ### Task 2B.2
+- The first real payout and the first real dispute show whether ADR 0038 has read Razorpay's documentation rightly: after the first live payout, compare one night's run (`GET /admin/reconciliation-runs?kind=settlements`) with the settlement in the dashboard.
+  Is a fee contained in `fee` together with its GST? How does a line look that gives disputed money back? Then record both as fixtures.
 - The shop connects to the database as an administrator, who could switch off the rule that the ledger is never changed. Make a restricted user for the shop, without the rights to change or empty `money_ledger` and
   `payment_balance` or to switch triggers off; migrations keep the administrator (ADR 0034).
 - No real webhook of Razorpay has ever arrived: `trycloudflare.com` gets none (ADR 0026), and the owner hasn't agreed to a new service (zrok). Prove it on staging with a test payment and a refund,

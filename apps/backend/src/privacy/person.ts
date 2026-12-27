@@ -72,6 +72,7 @@ export type OrderOfPerson = {
 
 const OPEN = `(exists (select 1 from order_ops s where s.order_id = o.id and s.status not in (${DONE.map((status) => `'${status}'`).join(", ")}))
   or exists (select 1 from refund_request r where r.order_id = o.id and r.status not in ('completed', 'rejected'))
+  or exists (select 1 from payment_dispute d where d.order_id = o.id and d.ended_at is null)
   or exists (select 1 from return_request r where r.order_id = o.id and (r.status not in ('rejected', 'settled') or (r.sent_back_at is null
     and exists (select 1 from return_piece p where p.return_id = r.id and p.result = 'failed')))))`
 

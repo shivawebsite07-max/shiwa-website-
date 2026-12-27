@@ -3,10 +3,13 @@ import { http, HttpResponse } from "msw"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 import authorizedEvent from "../../../../tests/fixtures/razorpay/event-payment-authorized.docs.json"
+import disputeEvent from "../../../../tests/fixtures/razorpay/event-payment-dispute-created.docs.json"
 import capturedEvent from "../../../../tests/fixtures/razorpay/event-payment-captured.docs.json"
 import failedEvent from "../../../../tests/fixtures/razorpay/event-payment-failed.docs.json"
 import amountError from "../../../../tests/fixtures/razorpay/error-amount-zero.recorded.json"
 import unknownPayment from "../../../../tests/fixtures/razorpay/error-unknown-payment.recorded.json"
+import docsDisputes from "../../../../tests/fixtures/razorpay/disputes-list.docs.json"
+import docsPayout from "../../../../tests/fixtures/razorpay/settlement-recon.docs.json"
 import orderCreated from "../../../../tests/fixtures/razorpay/order-created.recorded.json"
 import realPayments from "../../../../tests/fixtures/razorpay/payments-list.recorded.json"
 import realRefunds from "../../../../tests/fixtures/razorpay/refunds-list.recorded.json"
@@ -329,6 +332,64 @@ describe("sending money back (docs: api/refunds, 27 Dec 2026)", () => {
     const all = await client.refundsOf(PAYMENT)
     expect(all).toHaveLength(102)
     expect(all[0]).toMatchObject({ request_id: null, bank_reference: null })
+  })
+})
+
+describe("disputes and payouts (Task 7.5)", () => {
+  const dispute = disputeEvent.payload.dispute.entity
+  it("reads the documentation's disputes; what was taken is 0 when Razorpay leaves it out", async () => {
+    answers("get", "/disputes", json(docsDisputes))
+    const found = await client.disputes()
+    expect(
+      found.map(({ status, phase, amount_deducted }) => [status, phase, amount_deducted]),
+    ).toEqual([
+      ["open", "chargeback", 0],
+      ["open", "chargeback", 100],
+      ["won", "arbitration", 0],
+      ["won", "pre_arbitration", 0],
+      ["won", "chargeback", 0],
+    ])
+    expect(Object.keys(found[0]!)).not.toContain("lifecycle")
+  })
+  it("asks for one dispute, and refuses another one, an unknown status or an id that would change the address", async () => {
+    answers(
+      "get",
+      `/disputes/${dispute.id}`,
+      json(dispute),
+      json({ ...dispute, id: "disp_Other01" }),
+    )
+    expect(await client.dispute(dispute.id)).toMatchObject({ amount: 39000, status: "open" })
+    expect((await problem(client.dispute(dispute.id))).kind).toBe("odd_answer")
+    answers("get", `/disputes/${dispute.id}`, json({ ...dispute, status: "settled" }))
+    expect((await problem(client.dispute(dispute.id))).message).toContain("unexpected status")
+    expect((await problem(client.dispute("../payments"))).kind).toBe("refused")
+  })
+  it("reads the documentation's payout of a day, page by page", async () => {
+    const asked: string[] = []
+    const [first] = docsPayout.items
+    const many = Array.from({ length: 500 }, (_, i) => ({
+      ...first,
+      entity_id: `pay_Fake${i + 10_000}`,
+    }))
+    mswServer.use(
+      http.get(`${RAZORPAY_API}/settlements/recon/combined`, ({ request }) => {
+        asked.push(new URL(request.url).search)
+        return HttpResponse.json(asked.length === 1 ? { items: many } : docsPayout)
+      }),
+    )
+    const lines = await client.settledOn("2027-01-05")
+    expect(asked).toEqual([
+      "?year=2027&month=01&day=05&count=500&skip=0",
+      "?year=2027&month=01&day=05&count=500&skip=500",
+    ])
+    expect(lines).toHaveLength(504)
+    expect(lines.slice(500)).toMatchObject([
+      { type: "payment", credit: 97100, fee: 2900, payment_id: null },
+      { type: "refund", debit: 242500, payment_id: "pay_DEXq1pACSqFxtS" },
+      { type: "transfer", fee: 296, tax: 46 },
+      { type: "adjustment", credit: 1012, dispute_id: null },
+    ])
+    expect(Object.keys(lines[0]!)).not.toContain("notes")
   })
 })
 

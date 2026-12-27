@@ -145,6 +145,15 @@ export async function filesOf(
   }))
 }
 
+export type ProofFile = Pick<ShownFile, "id" | "kind" | "purpose"> & { type: string; sentAt: Date }
+/** Everything of an order that can be seen, for the evidence pack (Task 7.5) */
+export const proofFilesOf = (sql: Sql, orderId: string): Promise<ProofFile[]> =>
+  sql<ProofFile>(
+    `select id, kind, purpose, type, sent_at as "sentAt" from proof_file where order_id = ? and status = 'ready' order by purpose, sent_at, id`,
+    [orderId],
+  )
+export const readProof = (id: string): Promise<Buffer> => privateFiles().read(place(id))
+
 const MOST_TRIES = 6
 /** Every minute: files that were handed in. Returns how many are ready now. */
 export async function prepareFiles(
@@ -259,7 +268,8 @@ export const forgetOldFiles = async (sql: Sql): Promise<number> =>
     sql,
     await sql(
       `select f.id from proof_file f left join return_request r on r.id = f.return_id join order_ops s on s.order_id = f.order_id
-       where f.status in ('sent', 'ready', 'refused') and case when f.return_id is null
+       where f.status in ('sent', 'ready', 'refused') and not exists (select 1 from payment_dispute d where d.order_id = f.order_id and d.ended_at is null)
+         and case when f.return_id is null
          then s.status in ('delivered', 'closed', 'cancelled', 'rto_received', 'refunded', 'exchanged', 'store_credit') and s.updated_at < now() - interval '${KEEP}'
          else r.status in ('rejected', 'settled') and r.updated_at < now() - interval '${KEEP}' end
        order by f.id limit 2000`,
