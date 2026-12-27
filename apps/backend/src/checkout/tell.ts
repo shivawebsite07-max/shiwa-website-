@@ -14,6 +14,7 @@ import { alertOwner } from "../lib/owner-alerts"
 import { parseIndianMobile } from "../lib/phone"
 import { queueMessage } from "../messaging/queue"
 import type { TemplateName, TemplateParams } from "../messaging/templates"
+import { needsEwayBill } from "../invoicing/eway"
 import { giveApologyCoupon } from "../offers/apology"
 import { orderNumber } from "../orders/find-for-tracking"
 import { showDay } from "../shipping/dates"
@@ -133,6 +134,14 @@ export async function announceOrder(container: MedusaContainer, holdId: string):
       key: `order:review:${orderId}`,
       title: `Order ${contact.number} must be checked before it is packed`,
       details: `Reasons: ${reasons.join(", ")}. Amount: ${formatINR(snapshot.grand_total_paise)}.`,
+    })
+  }
+  if (await needsEwayBill(sql, orderId)) {
+    await alertOwner(loggerOf(container), {
+      severity: "warning",
+      key: `order:eway:${orderId}`,
+      title: `The parcel of order ${contact.number} needs an e-way bill`,
+      details: `Amount: ${formatINR(snapshot.grand_total_paise)}. Please make the e-way bill on ewaybillgst.gov.in before the parcel leaves the shop. The courier asks for its number.`,
     })
   }
   const [differs] = await sql(

@@ -11,7 +11,8 @@ import { inTransaction, sqlFrom, type Sql, type SqlValue } from "../lib/db"
 import { errorNote } from "../lib/error-note"
 import { letterId } from "../lib/letter-id"
 import { alertOwner } from "../lib/owner-alerts"
-import { invoiceNumberText, reserveInvoiceNumber } from "../orders/books"
+import { RestList } from "../lib/rest-list"
+import { invoiceNumberText, reserveInvoiceNumber, type Clock } from "../orders/books"
 import { orderNumber } from "../orders/find-for-tracking"
 import { readSetting } from "../settings"
 import { buildInvoice, InvoiceProblem, type InvoiceDraft } from "./build"
@@ -59,7 +60,11 @@ const orderOf = async (sql: Sql, orderId: string): Promise<Order | undefined> =>
  * Call it last in the transaction: others wait for the next number until that ends. An order that has its invoice keeps it. Throws `InvoiceProblem`
  * before it has written anything when the order can't have one.
  */
-export async function issueInvoice(sql: Sql, orderId: string, at: Date): Promise<string> {
+export async function issueInvoice(
+  sql: Sql,
+  orderId: string,
+  clock: Clock = () => new Date(),
+): Promise<string> {
   const [known] = await sql<{ id: string }>("select id from invoice where order_id = ?", [orderId])
   if (known) return known.id
   const [order, shop, checks] = [
@@ -73,7 +78,7 @@ export async function issueInvoice(sql: Sql, orderId: string, at: Date): Promise
     ewayAbovePaise: checks.eway_bill_threshold_paise,
   })
 
-  const taken = await reserveInvoiceNumber(sql, orderId, at)
+  const taken = await reserveInvoiceNumber(sql, orderId, clock)
   const id = letterId("inv")
   await insertRow(sql, "invoice", {
     id,
@@ -114,10 +119,10 @@ function draftOf(
  * For the confirmation of a payment: whoever has paid gets their order, also when its invoice can't be written yet, or when the database refuses it.
  * `writeMissingInvoices` tries again every minute and tells the owner.
  */
-export async function issueInvoiceIfPossible(sql: Sql, orderId: string, at: Date): Promise<void> {
+export async function issueInvoiceIfPossible(sql: Sql, orderId: string): Promise<void> {
   await sql("savepoint invoice")
   try {
-    await issueInvoice(sql, orderId, at)
+    await issueInvoice(sql, orderId)
     // These would only be checked when the whole order is saved, and would take it with them
     await sql("set constraints invoice_sums, invoice_line_sums, invoice_number_used immediate")
     await sql("release savepoint invoice")
@@ -137,6 +142,18 @@ export const withoutInvoice = (sql: Sql, orderIds: readonly string[]): Promise<{
     [[...orderIds]],
   )
 
+/** False: another run was faster, and the order has its invoice */
+const writeMissing = (container: MedusaContainer, orderId: string): Promise<boolean> =>
+  inTransaction(container, async (sql) => {
+    // The other run holds the order until it is done
+    await sql("select 1 from order_ops where order_id = ? for update", [orderId])
+    const [there] = await sql("select 1 from invoice where order_id = ?", [orderId])
+    if (there) return false
+    await issueInvoice(sql, orderId)
+    return true
+  })
+
+const failed = new RestList()
 /** Every minute, and for the orders from before Task 8.1, which have a number but no invoice. Returns how many were written. */
 export async function writeMissingInvoices(
   container: MedusaContainer,
@@ -145,16 +162,18 @@ export async function writeMissingInvoices(
   const rows = await sqlFrom(container)<{ id: string }>(
     // In the order of their numbers; those without one at the end
     `select s.order_id as id from order_ops s left join invoice_number n on n.order_id = s.order_id where ${MISSING}
-     order by n.series nulls last, n.number, s.placed_at limit 200`,
+       and s.order_id <> all(?) order by n.series nulls last, n.number, s.placed_at limit 200`,
+    [failed.resting()],
   )
   const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
   let written = 0
   for (const { id } of rows) {
     if (Date.now() >= stopAt) break
     try {
-      await inTransaction(container, (sql) => issueInvoice(sql, id, new Date()))
-      written += 1
+      if (await writeMissing(container, id)) written += 1
+      failed.done(id)
     } catch (error) {
+      failed.failedAgain(id)
       logger.error(`Order ${id} has no invoice: ${errorNote(error)}`)
       await alertOwner(logger, {
         severity: "critical",

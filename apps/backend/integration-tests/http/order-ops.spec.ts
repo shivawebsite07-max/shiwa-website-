@@ -176,7 +176,7 @@ medusaIntegrationTestRunner({
       // Only the number. That a number without an invoice is refused at the end: invoices.spec.ts
       const take = (id: string, at: Date) =>
         inTransaction(container, async (tx) => {
-          const { series, number } = await reserveInvoiceNumber(tx, id, at)
+          const { series, number } = await reserveInvoiceNumber(tx, id, () => at)
           return invoiceNumberText(series, number)
         })
       await sql("alter table invoice_number disable trigger invoice_number_used")
@@ -197,7 +197,7 @@ medusaIntegrationTestRunner({
       // Taken and undone: the next one gets it
       await expect(
         inTransaction(container, async (tx) => {
-          await reserveInvoiceNumber(tx, "order_failed", april)
+          await reserveInvoiceNumber(tx, "order_failed", () => april)
           throw new Error("undo")
         }),
       ).rejects.toThrow("undo")

@@ -100,11 +100,12 @@ type NoteRow = Tax & {
   place_of_supply: string
   reason: string
   reduces_gst: boolean
+  goodwill_before_paise: Paise
 }
 async function creditNotes(sql: Sql, month: string): Promise<string> {
   const rows = await sql<NoteRow>(
     `select c.number_text, c.issued_at, i.number_text as invoice_number, i.issued_at as invoice_date, i.order_number, i.place_of_supply, c.reason,
-       c.reduces_gst, ${taxOf("c")}
+       c.reduces_gst, c.goodwill_before_paise::float8 as goodwill_before_paise, ${taxOf("c")}
      from credit_note c join invoice i on i.id = c.invoice_id where ${inMonth("c.issued_at")} order by c.series, c.number`,
     daysOf(month),
   )
@@ -118,6 +119,7 @@ async function creditNotes(sql: Sql, month: string): Promise<string> {
       "Place of supply",
       "Reason",
       "Lowers the GST",
+      "Goodwill before, in the total",
       ...TAX_HEAD,
     ],
     rows.map((row) => [
@@ -129,6 +131,7 @@ async function creditNotes(sql: Sql, month: string): Promise<string> {
       place(row.place_of_supply),
       row.reason,
       row.reduces_gst ? "Yes" : "No",
+      fromPaise(row.goodwill_before_paise),
       ...taxCells(row),
     ]),
     taxSums(rows),
@@ -230,26 +233,34 @@ async function hsnSummary(sql: Sql, month: string): Promise<string> {
   )
 }
 
-/** Numbers are given without gaps, so from the first to the last nothing is missing */
+/** Numbers are given without gaps, so from the first to the last nothing is missing. Only after a backup was brought back can it be more than 0 */
 async function documentsIssued(sql: Sql, month: string): Promise<string> {
-  const rows = await sql<{ kind: string; first: string; last: string; count: number }>(
+  const rows = await sql<{
+    kind: string
+    first: string
+    last: string
+    count: number
+    missing: number
+  }>(
     ["invoice", "credit_note"]
       .map(
         (table) =>
           `select '${table}' as kind, series, (array_agg(number_text order by number))[1] as first, (array_agg(number_text order by number desc))[1] as last,
-             count(*)::int as count from ${table} d where ${inMonth("d.issued_at")} group by series`,
+             count(*)::int as count, (max(number) - min(number) + 1 - count(*))::int as missing from ${table} d where ${inMonth("d.issued_at")} group by series`,
       )
       .join(" union all ") + " order by kind desc, series",
     twice(month),
   )
   return sheet(
-    ["Document", "From", "To", "Count", "Cancelled"],
+    ["Document", "From", "To", "Count", "Cancelled", "Missing"],
     rows.map((row) => [
       row.kind === "invoice" ? "Invoice" : "Credit note",
       csvText(row.first),
       csvText(row.last),
       String(row.count),
+      // An invoice is never cancelled, it gets a credit note
       "0",
+      String(row.missing),
     ]),
   )
 }
@@ -271,10 +282,15 @@ async function refunds(sql: Sql, month: string): Promise<string> {
     reference: string | null
   }
   const rows = await sql<Row>(
-    `select r.done_at, o.display_id as number, r.reason, r.way, r.amount_paise::float8 as paise, c.number_text as note,
-       coalesce(r.gateway_refund_id, r.utr) as reference
-     from refund_request r left join "order" o on o.id = r.order_id left join credit_note c on c.source = 'refund:' || r.id
-     where r.status = 'completed' and ${inMonth("r.done_at")} order by r.done_at, r.id`,
+    `select d.done_at, o.display_id as number, d.reason, d.way, d.paise::float8 as paise, c.number_text as note, d.reference
+     from (
+       select id, done_at, order_id, reason, way, amount_paise as paise, coalesce(gateway_refund_id, utr) as reference from refund_request where status = 'completed'
+       union all
+       -- Made by hand in Razorpay's dashboard: only the ledger knows it
+       select l.id, l.occurred_at, l.order_id, 'made_in_dashboard', 'original', l.amount_paise, l.reference from money_ledger l
+       where l.type = 'refund' and l.refund_id is null and l.reverses is null and not exists (select 1 from money_ledger x where x.reverses = l.id)
+     ) d left join "order" o on o.id = d.order_id left join credit_note c on c.source = 'refund:' || d.id
+     where ${inMonth("d.done_at")} order by d.done_at, d.id`,
     daysOf(month),
   )
   return sheet(
@@ -320,8 +336,9 @@ export async function documentsOfMonth(
   month: string,
   { limit, offset }: { limit: number; offset: number },
 ) {
-  const all = `(select 'invoice' as kind, id, order_id, number_text, issued_at, total_paise, tax_paise, null as reason from invoice
-    union all select 'credit_note', id, order_id, number_text, issued_at, total_paise, tax_paise, reason from credit_note)`
+  // As money goodwill counts once, also when a later note has taken it in
+  const all = `(select 'invoice' as kind, id, order_id, number_text, issued_at, total_paise, tax_paise, total_paise as back_paise, null as reason from invoice
+    union all select 'credit_note', id, order_id, number_text, issued_at, total_paise, tax_paise, total_paise - goodwill_before_paise, reason from credit_note)`
   const [documents, sums] = await Promise.all([
     sql(
       `select d.kind, d.id, d.order_id, d.number_text, d.issued_at, d.total_paise::float8 as total_paise, d.reason, f.made_at is not null as ready
@@ -330,7 +347,7 @@ export async function documentsOfMonth(
       [...daysOf(month), limit, offset],
     ),
     sql<{ kind: "invoice" | "credit_note"; count: number; total_paise: Paise; tax_paise: Paise }>(
-      `select d.kind, count(*)::int as count, sum(d.total_paise)::float8 as total_paise, sum(d.tax_paise)::float8 as tax_paise
+      `select d.kind, count(*)::int as count, sum(d.back_paise)::float8 as total_paise, sum(d.tax_paise)::float8 as tax_paise
        from ${all} d where ${inMonth("d.issued_at")} group by d.kind`,
       daysOf(month),
     ),

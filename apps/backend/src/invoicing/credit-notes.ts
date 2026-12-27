@@ -12,7 +12,8 @@ import { errorNote } from "../lib/error-note"
 import { letterId } from "../lib/letter-id"
 import type { Paise } from "../lib/money"
 import { alertOwner } from "../lib/owner-alerts"
-import { financialYear } from "../orders/books"
+import { RestList } from "../lib/rest-list"
+import { financialYear, inTurn, type Clock } from "../orders/books"
 import type { Piece } from "../refunds/amount"
 import type { RefundReason } from "../refunds/requests"
 import { readSetting } from "../settings"
@@ -63,7 +64,7 @@ type Row = Omit<Cause, "refund" | "reason"> & {
   refundId: string | null
 }
 /** Everything without its note, oldest first. Usually nothing */
-async function due(sql: Sql): Promise<Cause[]> {
+async function due(sql: Sql, resting: readonly string[]): Promise<Cause[]> {
   const rows = await sql<Row>(
     `select * from (
        select 'refund:' || r.id as source, r.order_id as "orderId", i.id as "invoiceId", r.amount_paise::float8 as "amountPaise", r.reason,
@@ -83,8 +84,8 @@ async function due(sql: Sql): Promise<Cause[]> {
        from order_ops s join invoice i on i.order_id = s.order_id
        where s.status = 'rto_received' and s.payment_method = 'cod' and i.total_paise > i.store_credit_paise
          and not exists (select 1 from payment_balance b where b.payment_id = 'cod:' || s.order_id)
-     ) d where not exists (select 1 from credit_note c where c.source = d.source) order by at, source limit 100`,
-    [Object.keys(NOTED)],
+     ) d where not exists (select 1 from credit_note c where c.source = d.source) and d.source <> all(?) order by at, source limit 100`,
+    [Object.keys(NOTED), [...resting]],
   )
   return rows.map(({ refundId, first, key, reason, ...row }) => ({
     ...row,
@@ -223,15 +224,20 @@ async function shareOf(
 }
 
 /** Writes the note, unless it is there. Returns its number. */
-export async function writeCreditNote(sql: Sql, cause: Cause, at: Date): Promise<string | null> {
+async function writeCreditNote(
+  sql: Sql,
+  cause: Cause,
+  clock: Clock = () => new Date(),
+): Promise<string | null> {
   // One after the other for each invoice, and no number is used up for a note that exists
   const [invoice] = await sql<{ total: Paise; order_number: string }>(
     "select total_paise::float8 as total, order_number from invoice where id = ? for update",
     [cause.invoiceId],
   )
   if (!invoice) throw new Error(`Invoice ${cause.invoiceId} doesn't exist`)
-  const notes = await sql<{ source: string; paise: Paise }>(
-    "select source, total_paise::float8 as paise from credit_note where invoice_id = ?",
+  // What went back with each of them. Goodwill that a later one has taken in counts once
+  const notes = await sql<{ source: string; paise: Paise; reducesGst: boolean }>(
+    `select source, (total_paise - goodwill_before_paise)::float8 as paise, reduces_gst as "reducesGst" from credit_note where invoice_id = ?`,
     [cause.invoiceId],
   )
   if (notes.some(({ source }) => source === cause.source)) return null
@@ -246,11 +252,15 @@ export async function writeCreditNote(sql: Sql, cause: Cause, at: Date): Promise
   }
   const reducesGst =
     reason !== "goodwill" || (await readSetting(sql, "invoice")).goodwill_reduces_gst
+  const sumOf = (some: typeof notes): Paise => some.reduce((sum, { paise }) => sum + paise, 0)
+  const isLast = sumOf(notes) + cause.amountPaise === invoice.total
+  // Nothing of the sale is left. Goodwill that was paid before has left its GST alone; now the goods are back, and count with their whole value
+  const goodwillBefore =
+    isLast && reason !== "goodwill" ? sumOf(notes.filter((note) => !note.reducesGst)) : 0
   let drafts: CreditLineDraft[]
   if (reducesGst) {
-    const before = notes.reduce((sum, { paise }) => sum + paise, 0)
-    const isLast = before + cause.amountPaise === invoice.total
-    const { lines, shares, pieces } = await shareOf(sql, cause, isLast)
+    const whole = { ...cause, amountPaise: cause.amountPaise + goodwillBefore }
+    const { lines, shares, pieces } = await shareOf(sql, whole, isLast)
     drafts = lines.flatMap((line) => {
       const total = shares.get(line.id) ?? 0
       return total === 0 ? [] : [creditOf(line, total, pieces.get(line.id) ?? 0)]
@@ -259,6 +269,7 @@ export async function writeCreditNote(sql: Sql, cause: Cause, at: Date): Promise
 
   const totals = totalsOf(drafts)
   const id = letterId("crn")
+  const at = await inTurn(sql, "credit_note", clock)
   const [note] = await insertRow<{ text: string }>(
     sql,
     "credit_note",
@@ -275,6 +286,7 @@ export async function writeCreditNote(sql: Sql, cause: Cause, at: Date): Promise
       reason,
       reduces_gst: reducesGst,
       ...totals,
+      goodwill_before_paise: goodwillBefore,
       total_in_words: amountInWords(totals.total_paise),
     },
     "number_text as text",
@@ -290,6 +302,7 @@ export async function writeCreditNote(sql: Sql, cause: Cause, at: Date): Promise
   return note?.text ?? null
 }
 
+const failed = new RestList()
 /** Every minute. Returns how many were written. */
 export async function writeCreditNotes(
   container: MedusaContainer,
@@ -297,13 +310,13 @@ export async function writeCreditNotes(
 ): Promise<number> {
   const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
   let written = 0
-  for (const cause of await due(sqlFrom(container))) {
+  for (const cause of await due(sqlFrom(container), failed.resting())) {
     if (Date.now() >= stopAt) break
     try {
-      if (await inTransaction(container, (sql) => writeCreditNote(sql, cause, new Date()))) {
-        written += 1
-      }
+      if (await inTransaction(container, (sql) => writeCreditNote(sql, cause))) written += 1
+      failed.done(cause.source)
     } catch (error) {
+      failed.failedAgain(cause.source)
       logger.error(`Credit note for ${cause.source} is missing: ${errorNote(error)}`)
       await alertOwner(logger, {
         severity: "critical",

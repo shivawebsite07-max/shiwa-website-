@@ -197,6 +197,9 @@ export default defineMiddlewares({
     { matcher: "/admin/payment-events", middlewares: [ownerOnly] },
     { matcher: "/admin/ledger", middlewares: [ownerOnly] },
     { matcher: "/admin/disputes", middlewares: [ownerOnly] },
+    // The month's invoices and the files for the accountant. One invoice (`/:id/file`) stays open to the staff: it travels with the parcel
+    { matcher: "/admin/tax-documents", middlewares: [ownerOnly] },
+    { matcher: "/admin/tax-documents/export", middlewares: [ownerOnly] },
     { matcher: "/admin/order-ops/:id/evidence", middlewares: [ownerOnly] },
     // Bank details of customers, and money that the owner sends by hand (Task 7.3)
     { matcher: "/admin/refund-requests/:id/account", middlewares: [ownerOnly] },

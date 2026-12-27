@@ -18,24 +18,43 @@ const TELL_AFTER = 5
 const FIRST_DAY = 2
 const dayInIndia = (now: Date): number => new Date(now.getTime() + 330 * 60_000).getUTCDate()
 
-/** Every hour. Sends a month once. Returns the month that was sent */
+type Sender = Pick<EmailSender, "send">
+/**
+ * Every hour. Sends each month once, and one that failed until the next month was due is sent before it. Returns the months that were sent. If the server
+ * stops between sending and writing that down, that month comes twice: rather twice than never.
+ */
 export async function sendMonthlyFiles(
   container: MedusaContainer,
   now = new Date(),
-  sender: Pick<EmailSender, "send"> = new EmailSender(smtpConfig(process.env)),
-): Promise<string | null> {
+  sender: Sender = new EmailSender(smtpConfig(process.env)),
+): Promise<string[]> {
   const { send_monthly_files: isOn, accountant_email: to } = await getSetting(container, "invoice")
-  if (!isOn || to === "" || dayInIndia(now) < FIRST_DAY) return null
+  if (!isOn || to === "" || dayInIndia(now) < FIRST_DAY) return []
+  const month = monthBefore(now)
+  const older = await sqlFrom(container)<{ month: string }>(
+    "select month from gst_month_mail where sent_at is null and month < ? order by month",
+    [month],
+  )
+  const sent: string[] = []
+  for (const one of [...older.map((row) => row.month), month]) {
+    if (await sendMonth(container, { month: one, to, now, sender })) sent.push(one)
+  }
+  return sent
+}
+
+async function sendMonth(
+  container: MedusaContainer,
+  { month, to, now, sender }: { month: string; to: string; now: Date; sender: Sender },
+): Promise<boolean> {
   const sql = sqlFrom(container)
   const logger = container.resolve<Logger>(ContainerRegistrationKeys.LOGGER)
-  const month = monthBefore(now)
   const [mine] = await sql<{ id: string; tries: number }>(
     `insert into gst_month_mail as m (id, month, tries, next_try_at) values (?, ?, 1, ?::timestamptz + interval '1 hour')
      on conflict (month) where deleted_at is null do update set tries = m.tries + 1, next_try_at = excluded.next_try_at + least(m.tries, 23) * interval '1 hour', updated_at = now()
        where m.sent_at is null and m.next_try_at <= ?::timestamptz returning id, tries`,
     [letterId("gstm"), month, now, now],
   )
-  if (!mine) return null
+  if (!mine) return false
   try {
     const attachments = []
     for (const name of SHEET_NAMES) {
@@ -60,7 +79,7 @@ export async function sendMonthlyFiles(
       mine.id,
     ])
     logger.info(`GST files of ${month} sent to the accountant`)
-    return month
+    return true
   } catch (error) {
     logger.error(`GST files of ${month} not sent: ${errorNote(error)}`)
     if (mine.tries >= TELL_AFTER) {
@@ -71,6 +90,6 @@ export async function sendMonthlyFiles(
         details: `The email for ${month} failed ${mine.tries} times. Please check the address in Shop settings, or download the files in admin under GST invoices and send them yourself.`,
       })
     }
-    return null
+    return false
   }
 }

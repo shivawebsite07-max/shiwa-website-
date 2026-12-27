@@ -5,6 +5,7 @@ import { expect, it } from "vitest"
 import { creditNotePdf, invoicePdf, printable } from "../pdf"
 import type { CreditNote, Invoice } from "../read"
 import { creditOf, piecesValue, totalsOf, withoutGst } from "../credit"
+import { formatINR } from "../../lib/money"
 import { amountInWords } from "../words"
 import { ADDRESS, creditable, facts, snapshotOf } from "./sample"
 import { buildInvoice } from "../build"
@@ -120,6 +121,7 @@ it("AD-05: a credit note names its invoice; goodwill says that the GST stays", a
     reason: "returned",
     reduces_gst: true,
     ...totalsOf(lines),
+    goodwill_before_paise: 0,
     total_in_words: amountInWords(totalsOf(lines).total_paise),
     invoice,
     lines,
@@ -146,6 +148,36 @@ it("AD-05: a credit note names its invoice; goodwill says that the GST stays", a
   const [other = ""] = await read(await creditNotePdf(goodwill), "goodwill")
   expect(other).toContain("The GST of the invoice stays as it was.")
   expect(other).toContain("₹50.00")
+  expect(page).not.toContain("Goodwill")
+  // Everything is back now, and the ₹50 went back before
+  const last = noteOf([creditOf(line, line.total_paise, line.quantity)], {
+    goodwill_before_paise: 50_00,
+  })
+  const [all = ""] = await read(await creditNotePdf(last), "all-back")
+  expect(all).toContain("Goodwill paid before -₹50.00")
+  expect(all).toMatch(/Credit total ₹2,948\.00 .*Paid back now ₹2,898\.00/)
+})
+
+it("long amounts stay on one line: ₹99,99,999 for one piece, with a large discount", async () => {
+  const order: Parameters<typeof snapshotOf> = [[{ unit_price_paise: 99_99_999_00, quantity: 1 }]]
+  const invoice = invoiceOf({}, order)
+  const [line] = invoice.lines
+  const long = [line?.taxable_paise, line?.cgst_paise, line?.sgst_paise, line?.total_paise]
+  const discounted = invoiceOf({
+    lines: [
+      {
+        ...(line as Invoice["lines"][number]),
+        gross_paise: 99_99_999_00 + 12_34_567_89,
+        discount_paise: 12_34_567_89,
+      },
+    ],
+  })
+  const [page = "", ...more] = await read(await invoicePdf(discounted), "long-amounts")
+  expect(more).toEqual([])
+  for (const paise of [...long, 12_34_567_89]) {
+    // Broken into two lines there would be a space in it
+    expect(page).toContain(formatINR(paise ?? 0, { alwaysShowPaise: true }))
+  }
 })
 
 it("the same document gives the same file, whenever it is made", async () => {

@@ -134,6 +134,22 @@ export async function documentLink(sql: Sql, documentId: string): Promise<string
   return file ? documentFiles().viewLink(file.key) : null
 }
 
-/** The PDF itself, drawn anew: for the evidence pack */
-export const documentPdf = (sql: Sql, { kind, id }: TaxDocument): Promise<Buffer> =>
-  pdfOf(sql, kind, id)
+/** The PDF itself, for the evidence pack: the one that the customer has. Drawn anew when there is none yet, or when the storage doesn't answer */
+export async function documentPdf(
+  sql: Sql,
+  { kind, id, number_text }: TaxDocument,
+  logger: Logger,
+): Promise<Buffer> {
+  const [file] = await sql<{ key: string }>(
+    "select object_key as key from tax_document_file where document_id = ? and made_at is not null",
+    [id],
+  )
+  if (file) {
+    try {
+      return await documentFiles().read(file.key)
+    } catch (error) {
+      logger.warn(`The saved PDF of ${number_text} can't be read: ${errorNote(error)}`)
+    }
+  }
+  return pdfOf(sql, kind, id)
+}

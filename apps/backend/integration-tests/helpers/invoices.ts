@@ -42,8 +42,8 @@ export async function copyOrder(
 }
 
 /** What the confirmation of a payment does in its last transaction */
-export const countAsPaid = (container: MedusaContainer, orderId: string, at = new Date()) =>
+export const countAsPaid = (container: MedusaContainer, orderId: string, at?: Date) =>
   inTransaction(container, async (sql) => {
     await OrderOpsService.transition(sql, orderId, "paid", { actor: { type: "webhook" } })
-    await issueInvoice(sql, orderId, at)
+    await issueInvoice(sql, orderId, at && (() => at))
   })

@@ -155,11 +155,10 @@ export async function evidencePack(
 async function* entriesOf(sql: Sql, found: Evidence, logger: Logger): AsyncGenerator<ZipEntry> {
   yield { name: "order.html", read: () => Buffer.from(evidencePage(found, new Date())) }
   const missing: string[] = []
-  // Drawn again from what is saved, so they are here also when the storage isn't
   for (const document of found.documents) {
     const name = `invoice/${fileNameOf(document.number_text)}`
     try {
-      const pdf = await documentPdf(sql, document)
+      const pdf = await documentPdf(sql, document, logger)
       yield { name, read: () => pdf }
     } catch (error) {
       logger.error(`${document.number_text} isn't in the evidence: ${errorNote(error)}`)

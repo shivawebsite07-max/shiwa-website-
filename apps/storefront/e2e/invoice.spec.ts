@@ -50,6 +50,11 @@ test("OP-03: once a cash order is packed, the customer opens its GST invoice, an
     return answer.json()
   }
   await asStaff("/confirm", { reason: "Test: confirmed on the phone" })
+  // All tests send to one address. From the third order in a day on the shop holds it, until somebody of the staff has looked
+  const seen = await (await request.get(order, { headers })).json()
+  if (seen.order.status === "on_hold") {
+    await asStaff("/release", { reason: "Test: looked at the order" })
+  }
   const files: string[] = []
   for (let count = 0; count < 2; count += 1) {
     const file = { purpose: "packing", type: "image/jpeg", size: PHOTO.length }

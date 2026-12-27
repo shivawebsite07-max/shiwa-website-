@@ -2,6 +2,7 @@
 import type { Snapshot } from "../checkout/snapshot"
 import type { Sql } from "../lib/db"
 import { listDisputes } from "../disputes/disputes"
+import { ewayAbove, NEEDS_EWAY_BILL } from "../invoicing/eway"
 import { taxDocumentsOf } from "../invoicing/read"
 import { orderMoney } from "../ledger/queries"
 import { listRefunds } from "../refunds/requests"
@@ -17,8 +18,10 @@ export type StaffFilter = {
   offset: number
 }
 
-const FROM = `from order_ops s left join "order" o on o.id = s.order_id left join checkout_attempt a on a.id = s.attempt_id`
-const COLUMNS = `s.order_id, o.display_id, s.status, s.payment_method, s.review_reasons, s.review_cleared_at, s.review_cleared_by,
+const FROM = `from order_ops s left join "order" o on o.id = s.order_id left join checkout_attempt a on a.id = s.attempt_id
+  left join invoice i on i.order_id = s.order_id`
+/** Begins with the "?" of the e-way bill */
+const COLUMNS = `${NEEDS_EWAY_BILL}, s.order_id, o.display_id, s.status, s.payment_method, s.review_reasons, s.review_cleared_at, s.review_cleared_by,
   s.placed_at, s.created_at, (a.snapshot->>'grand_total_paise')::float8 as total_paise, a.amount_paise::float8 as to_pay_paise`
 type Row = { order_id: string; display_id: number | null; status: OrderStatus }
 const named = <T extends Row>({ display_id, ...row }: T) => ({
@@ -32,7 +35,7 @@ export async function listOrderOps(sql: Sql, { status, to_check, limit, offset }
   const values = [status ?? null, status ?? null, to_check ?? false]
   const rows = await sql<Row>(
     `select ${COLUMNS} ${FROM} where ${where} order by s.created_at desc, s.order_id limit ? offset ?`,
-    [...values, limit, offset],
+    [await ewayAbove(sql), ...values, limit, offset],
   )
   const [all] = await sql<{ count: number }>(
     `select count(*)::int as count ${FROM} where ${where}`,
@@ -44,7 +47,7 @@ export async function listOrderOps(sql: Sql, { status, to_check, limit, offset }
 export async function readOrderOps(sql: Sql, orderId: string) {
   const [row] = await sql<Row & { snapshot: Snapshot | null }>(
     `select ${COLUMNS}, a.snapshot ${FROM} where s.order_id = ?`,
-    [orderId],
+    [await ewayAbove(sql), orderId],
   )
   if (!row) return null
   const [history, ledger, money, payments, refunds, disputes, documents, [cancellation]] =

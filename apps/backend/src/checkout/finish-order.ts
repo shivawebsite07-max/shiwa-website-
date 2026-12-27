@@ -160,7 +160,7 @@ async function makeItCount(
   }
   if (!paid) return
   // Last, because everybody else who buys waits for its number. A cash order gets its invoice when it is packed
-  await issueInvoiceIfPossible(sql, orderId, new Date())
+  await issueInvoiceIfPossible(sql, orderId)
 }
 
 /** Coupon and gift wrap as they were paid for, whatever a second tab has done to the cart since */

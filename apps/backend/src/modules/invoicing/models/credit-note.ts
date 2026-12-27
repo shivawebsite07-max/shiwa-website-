@@ -37,6 +37,8 @@ export const CreditNote = model.define(
     igst_paise: model.number(),
     tax_paise: model.number(),
     total_paise: model.number(),
+    /** Of the total: goodwill that was paid before with a note of its own. What goes back now is the rest */
+    goodwill_before_paise: model.number().default(0),
     total_in_words: model.text(),
   },
 )

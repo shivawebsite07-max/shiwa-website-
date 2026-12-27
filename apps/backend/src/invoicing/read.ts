@@ -46,6 +46,8 @@ export type CreditNote = TaxAmounts & {
   issued_at: Date
   reason: CreditReason
   reduces_gst: boolean
+  /** Of the total: goodwill that was paid before with a note of its own */
+  goodwill_before_paise: number
   total_in_words: string
   /** The invoice that it belongs to, and what is copied from it */
   invoice: {
@@ -64,7 +66,7 @@ export type CreditNote = TaxAmounts & {
 export async function creditNoteById(sql: Sql, id: string): Promise<CreditNote | null> {
   const [[note], lines] = await Promise.all([
     sql<Omit<CreditNote, "lines" | "invoice"> & CreditNote["invoice"] & Record<string, unknown>>(
-      `select c.id, c.order_id, c.number_text, c.issued_at, c.reason, c.reduces_gst, c.total_in_words, ${amounts(TAX, "c")}, i.number_text as invoice_number,
+      `select c.id, c.order_id, c.number_text, c.issued_at, c.reason, c.reduces_gst, c.total_in_words, ${amounts([...TAX, "goodwill_before"], "c")}, i.number_text as invoice_number,
          i.issued_at as invoice_date, i.order_number, i.seller, i.buyer, i.buyer_gstin, i.place_of_supply, i.supply
        from credit_note c join invoice i on i.id = c.invoice_id where c.id = ?`,
       [id],

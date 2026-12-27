@@ -231,9 +231,9 @@ medusaIntegrationTestRunner({
       expect(large).toHaveLength(3)
       expect(large[1]?.[0]).toBe(all[2]?.invoice?.number_text)
       expect(await read("documents-issued")).toEqual([
-        ["Document", "From", "To", "Count", "Cancelled"],
-        ["Invoice", invoices[1]?.[0], invoices[3]?.[0], "3", "0"],
-        ["Credit note", note?.number_text, note?.number_text, "1", "0"],
+        ["Document", "From", "To", "Count", "Cancelled", "Missing"],
+        ["Invoice", invoices[1]?.[0], invoices[3]?.[0], "3", "0", "0"],
+        ["Credit note", note?.number_text, note?.number_text, "1", "0", "0"],
       ])
       const refunds = await read("refunds")
       expect(refunds[1]).toContain(note?.number_text)
@@ -272,25 +272,32 @@ medusaIntegrationTestRunner({
         },
       }
       const at = (time: string) => sendMonthlyFiles(container, new Date(time), sender)
-      expect(await at("2027-01-05T10:00:00Z")).toBeNull()
+      expect(await at("2027-01-05T10:00:00Z")).toEqual([])
       const old = await getSetting(container, "invoice")
       const on = { ...old, send_monthly_files: true, accountant_email: "ca@example.com" }
       await saveSetting(container, "invoice", on, "test")
 
       // Still the 1st in India
-      expect(await at("2027-01-01T18:29:00Z")).toBeNull()
+      expect(await at("2027-01-01T18:29:00Z")).toEqual([])
       works = false
-      expect(await at("2027-01-01T18:31:00Z")).toBeNull()
+      expect(await at("2027-01-01T18:31:00Z")).toEqual([])
       works = true
-      expect(await at("2027-01-01T18:40:00Z")).toBeNull()
-      expect(await at("2027-01-01T20:31:00Z")).toBe("2026-12")
-      expect(await at("2027-01-20T10:00:00Z")).toBeNull()
+      expect(await at("2027-01-01T18:40:00Z")).toEqual([])
+      expect(await at("2027-01-01T20:31:00Z")).toEqual(["2026-12"])
+      expect(await at("2027-01-20T10:00:00Z")).toEqual([])
       expect(mails).toHaveLength(1)
       expect(mails[0]).toMatchObject({ to: "ca@example.com" })
       expect(mails[0]?.attachments?.map(({ filename }) => filename)).toEqual(
         SHEET_NAMES.map((name) => `shiva-jewel-${name}-2026-12.csv`),
       )
-      expect(await at("2027-02-02T10:00:00Z")).toBe("2027-01")
+      expect(await at("2027-02-02T10:00:00Z")).toEqual(["2027-01"])
+
+      // The mail server refuses for a whole month: nothing is left out
+      works = false
+      expect(await at("2027-03-02T10:00:00Z")).toEqual([])
+      works = true
+      expect(await at("2027-04-02T10:00:00Z")).toEqual(["2027-02", "2027-03"])
+      expect(await at("2027-04-03T10:00:00Z")).toEqual([])
     })
   },
 })

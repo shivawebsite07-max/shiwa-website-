@@ -121,7 +121,7 @@ medusaIntegrationTestRunner({
         if (!failing.has(id)) return countAsPaid(container, id)
         // The number was taken, and then the server stops
         return inTransaction(container, async (tx) => {
-          await issueInvoice(tx, id, new Date())
+          await issueInvoice(tx, id)
           throw new Error("The power went out")
         })
       })
@@ -141,7 +141,7 @@ medusaIntegrationTestRunner({
       // Twice for the same order: the one it has
       const [again] = orders.slice(-1) as [string]
       const ids = await runConcurrently(4, () =>
-        inTransaction(container, (tx) => issueInvoice(tx, again, new Date())),
+        inTransaction(container, (tx) => issueInvoice(tx, again)),
       )
       expect(new Set(ids.fulfilled).size).toBe(1)
     })
@@ -181,7 +181,9 @@ medusaIntegrationTestRunner({
         expect(await refusal(sql(change))).toContain("can not be changed or deleted")
       }
       const [copy = ""] = await copyOrder(container, orderId, 1)
-      const alone = inTransaction(container, (tx) => reserveInvoiceNumber(tx, copy, new Date()))
+      const alone = inTransaction(container, (tx) =>
+        reserveInvoiceNumber(tx, copy, () => new Date()),
+      )
       expect(await refusal(alone)).toContain("has no invoice")
       const insert = (change: string) =>
         sql(

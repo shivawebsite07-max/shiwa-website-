@@ -123,14 +123,30 @@ const party =
     if (gstin) doc.text(`GSTIN: ${gstin}`, { width })
   }
 
+const CELL = 7.5
+const SMALLEST = 5
+/** An amount stays on one line: a long one, as ₹1,03,495.15 of CGST, is printed smaller */
+function sizeOf(doc: Doc, text: string, { width, align }: Column): number {
+  let size = CELL
+  while (
+    align === "right" &&
+    size > SMALLEST &&
+    doc.fontSize(size).widthOfString(text) > width - 6
+  ) {
+    size -= 0.25
+  }
+  return size
+}
+
 /** A table that goes on over the pages, with its head on each of them */
 function table(doc: Doc, heads: readonly Column[], rows: readonly (readonly string[])[]): void {
   const row = (cells: readonly string[], isHead: boolean) => {
-    doc.font(isHead ? "bold" : "regular").fontSize(isHead ? 7 : 7.5)
+    doc.font(isHead ? "bold" : "regular")
+    const sizes = heads.map((head, at) => (isHead ? 7 : sizeOf(doc, cells[at] ?? "", head)))
     const height =
       Math.max(
-        ...cells.map((cell, at) =>
-          doc.heightOfString(cell, { width: (heads[at]?.width ?? 0) - 6 }),
+        ...heads.map(({ width }, at) =>
+          doc.fontSize(sizes[at] ?? CELL).heightOfString(cells[at] ?? "", { width: width - 6 }),
         ),
       ) + 6
     if (doc.y + height > BOTTOM && !isHead) {
@@ -139,14 +155,14 @@ function table(doc: Doc, heads: readonly Column[], rows: readonly (readonly stri
         heads.map(({ title }) => title),
         true,
       )
-      doc.font("regular").fontSize(7.5)
+      doc.font("regular")
     }
     const top = doc.y
     if (isHead) doc.rect(LEFT, top, WIDTH, height).fill("#f1ece2").fillColor("black")
     let x = LEFT
     cells.forEach((cell, at) => {
       const { width = 0, align = "left" } = heads[at] ?? {}
-      doc.text(cell, x + 3, top + 3, { width: width - 6, align })
+      doc.fontSize(sizes[at] ?? CELL).text(cell, x + 3, top + 3, { width: width - 6, align })
       x += width
     })
     doc
@@ -358,6 +374,12 @@ export async function creditNotePdf(note: CreditNote): Promise<Buffer> {
   sums(doc, [
     ...(note.reduces_gst ? taxFacts(note, invoice.supply) : []),
     ["Credit total", money(note.total_paise)],
+    ...(note.goodwill_before_paise > 0
+      ? [
+          ["Goodwill paid before", money(-note.goodwill_before_paise)] as const,
+          ["Paid back now", money(note.total_paise - note.goodwill_before_paise)] as const,
+        ]
+      : []),
   ])
   notes(doc, [
     `Amount in words: ${note.total_in_words}`,

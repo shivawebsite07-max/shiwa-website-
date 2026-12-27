@@ -28,6 +28,7 @@
     "razorpay:check": "node scripts/dev.mjs razorpay-check",
     "razorpay:events": "node scripts/dev.mjs razorpay-events",
     "razorpay:reconcile": "node scripts/dev.mjs razorpay-reconcile",
+    "invoices:continue": "node scripts/dev.mjs invoices-continue",
     "catalogue:import": "node scripts/dev.mjs catalogue-import",
     "catalogue:export": "node scripts/dev.mjs catalogue-export",
     "pincodes:import": "node scripts/dev.mjs pincodes-import",
